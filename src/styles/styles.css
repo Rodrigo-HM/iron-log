@@ -2100,3 +2100,10 @@ input[type="checkbox"]:checked::after {
   font-family: inherit;
   resize: vertical;
 }
+
+.superset-tag {
+  font-size: 11px;
+  color: var(--accent);
+  margin-top: 2px;
+  letter-spacing: 0.02em;
+}

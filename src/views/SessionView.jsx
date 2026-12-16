@@ -331,7 +331,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded, isActive, isDeloadSession, aiEnabled, onToggle, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded, isActive, isDeloadSession, aiEnabled, supersetWith, onToggle, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -370,6 +370,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
       <div className="exercise-header" onClick={onToggle} style={{ cursor: 'pointer' }}>
         <div>
           <div className="exercise-name">{exercise.name}</div>
+          {supersetWith && <div className="superset-tag">⇄ Superserie con {supersetWith}</div>}
           {!expanded && (
             <div className="exercise-collapsed-info">
               {isCompleted ? <span className="collapsed-done">✓ completado</span> : doneSets > 0 ? `${doneSets}/${totalSets} series` : `${totalSets} series`}
@@ -687,22 +688,60 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     });
   };
 
+  // Superseries: ejercicios seguidos unidos con "supersetNext" en la rutina.
+  // Tras una serie se pasa al siguiente de la superserie sin descanso; al
+  // acabar la vuelta se descansa y se vuelve al primero que tenga series.
+  const exDefAt = (i) => {
+    const ex = sessionRef.current.exercises[i];
+    return (day.exercises ?? []).find(d => d.name === ex?.name) ?? (day.exercises ?? [])[i] ?? {};
+  };
+  const supersetGroup = (i) => {
+    const n = sessionRef.current.exercises.length;
+    let start = i, end = i;
+    while (start > 0 && exDefAt(start - 1).supersetNext) start--;
+    while (end < n - 1 && exDefAt(end).supersetNext) end++;
+    return [start, end];
+  };
+
   const makeSetDoneHandler = (exIdx) => (isLast, restSec) => {
-    const endAt = Date.now() + restSec * 1000;
-    if (isLast) {
-      const nextIdx = session.exercises.findIndex((_, i) => i > exIdx);
-      const timerIdx = nextIdx !== -1 ? nextIdx : null;
-      timerRef.current = timerIdx !== null ? { seconds: restSec, exIdx: timerIdx, endAt } : null;
-      setTimerState(prev => ({ seconds: restSec, key: prev.key + 1, exIdx: timerIdx, endAt }));
-      if (nextIdx !== -1) {
-        expandedIdxRef.current = nextIdx;
-        setExpandedIdx(nextIdx);
+    const exs = sessionRef.current.exercises;
+    const [gStart, gEnd] = supersetGroup(exIdx);
+    const pending = (i) => (i === exIdx ? !isLast : exs[i].sets.some(s => s.kg === '' || s.reps === ''));
+    let target = null;
+    let rest = true;
+    for (let i = exIdx + 1; i <= gEnd; i++) {
+      if (pending(i)) { target = i; rest = false; break; }
+    }
+    if (target === null) {
+      for (let i = gStart; i <= gEnd; i++) {
+        if (pending(i)) { target = i; break; }
       }
+    }
+    if (target === null && gEnd + 1 < exs.length) target = gEnd + 1;
+
+    if (!rest) {
+      // Siguiente ejercicio de la superserie: sin descanso.
+      timerRef.current = null;
+      cancelRest();
+      setTimerState(prev => ({ seconds: null, key: prev.key + 1, exIdx: null, endAt: null }));
     } else {
-      timerRef.current = { seconds: restSec, exIdx, endAt };
-      setTimerState(prev => ({ seconds: restSec, key: prev.key + 1, exIdx, endAt }));
+      const endAt = Date.now() + restSec * 1000;
+      timerRef.current = target !== null ? { seconds: restSec, exIdx: target, endAt } : null;
+      setTimerState(prev => ({ seconds: restSec, key: prev.key + 1, exIdx: target, endAt }));
+    }
+    if (target !== null && target !== exIdx) {
+      expandedIdxRef.current = target;
+      setExpandedIdx(target);
     }
     persistNow();
+  };
+
+  const supersetPartners = (i) => {
+    const [start, end] = supersetGroup(i);
+    if (start === end) return null;
+    const names = [];
+    for (let j = start; j <= end; j++) if (j !== i) names.push(sessionRef.current.exercises[j]?.name);
+    return names.filter(Boolean).join(' y ');
   };
 
   const handleTimerDone = () => {
@@ -863,6 +902,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             timerKey={timerState.exIdx === i ? timerState.key : 0}
             timerEndAt={timerState.exIdx === i ? timerState.endAt : null}
             onTimerEndAtChange={handleTimerEndAtChange}
+            supersetWith={supersetPartners(i)}
             onSetDone={makeSetDoneHandler(i)}
             onTimerDone={handleTimerDone}
             onUpdateSet={makeUpdateSet(i)}

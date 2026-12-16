@@ -288,6 +288,15 @@ function ExerciseEditor({ ex, onChange, onRemove }) {
         </div>
       </div>
 
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13, color: 'var(--text-dim)', cursor: 'pointer' }}>
+        <input
+          type="checkbox"
+          checked={!!ex.supersetNext}
+          onChange={e => onChange({ ...ex, supersetNext: e.target.checked })}
+        />
+        Superserie con el siguiente ejercicio
+      </label>
+
       {isBasic && (
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13, color: 'var(--text-dim)', cursor: 'pointer' }}>
           <input
