@@ -7,7 +7,7 @@ import { isLoggedIn as isSpotifyLoggedIn, logout as spotifyLogout } from '../lib
 import { testRestSound } from '../lib/restTimer';
 
 const SPOTIFY_ENABLED_KEY = 'spotify_enabled';
-const AI_ENABLED_KEY = 'ai_suggestions_enabled';
+const AI_ENABLED_KEY = 'app_suggestions_enabled';
 
 function getSpotifyEnabled() {
   return localStorage.getItem(SPOTIFY_ENABLED_KEY) !== 'false';
@@ -19,7 +19,7 @@ function setSpotifyEnabled(enabled) {
 }
 
 function getAiEnabled() {
-  return localStorage.getItem(AI_ENABLED_KEY) !== 'false';
+  return localStorage.getItem(AI_ENABLED_KEY) === 'true';
 }
 
 function DragNumberInput({ value, onChange, step = 1, min = 0, placeholder }) {
@@ -277,13 +277,13 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
       <div className="setting-card">
         <div className="setting-row">
           <div>
-            <div className="setting-label">Recomendaciones IA</div>
-            <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>Sugerencias de peso y reps en cada ejercicio</div>
+            <div className="setting-label">Sugerencias de la app</div>
+            <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>Peso sugerido, peso de los back-offs y aviso de descarga. Apagado: decide el entrenador</div>
           </div>
           <button
             className={`toggle-switch ${aiEnabled ? 'on' : ''}`}
             onClick={toggleAiEnabled}
-            aria-label="Activar recomendaciones IA"
+            aria-label="Activar sugerencias de la app"
           >
             <span className="toggle-knob" />
           </button>

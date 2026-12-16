@@ -441,7 +441,11 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const [expandedIdx, setExpandedIdx] = useState(0);
   const [deloadPrompt, setDeloadPrompt] = useState(null);
   const [resumePrompt, setResumePrompt] = useState(null);
-  const [aiEnabled] = useState(() => localStorage.getItem('ai_suggestions_enabled') !== 'false');
+  // Sugerencias automáticas de la app (peso recomendado, peso de los back-offs
+  // y aviso de descarga). Desactivadas por defecto: las decisiones las toma el
+  // entrenador (repo "entrenador") con sus reglas. Se activan en Más.
+  const [aiEnabled] = useState(() => localStorage.getItem('app_suggestions_enabled') === 'true');
+  const aiEnabledRef = useRef(aiEnabled);
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const [summaryPrompt, setSummaryPrompt] = useState(null);
   const startTimeRef = useRef(null);
@@ -548,6 +552,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   }, [elapsed]);
 
   const deloadInfo = useMemo(() => {
+    if (!aiEnabled) return null;
     const lastSession = [...sessions].sort((a, b) => b.date.localeCompare(a.date))[0];
     if (lastSession?.isDeload) return null;
     const basicEx = (day.exercises ?? []).find(e => e.scheme === 'topback');
@@ -555,7 +560,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     const history = getExerciseHistory(sessions, basicEx.name);
     const result = detectDeload(history);
     return result.needed ? { reason: result.reason, exerciseName: basicEx.name } : null;
-  }, [sessions, day]);
+  }, [sessions, day, aiEnabled]);
 
   const beginSession = (isDeload) => {
     if (isDeload) {
@@ -606,7 +611,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       const ex = copy.exercises[exIdx];
       const set = ex.sets[setIdx];
 
-      if ((field === 'kg' || field === 'effort') && set.isTopSet) {
+      if (aiEnabledRef.current && (field === 'kg' || field === 'effort') && set.isTopSet) {
         const topKg = parseFloat(field === 'kg' ? value : set.kg);
         const effort = field === 'effort' ? value : set.effort;
         if (!isNaN(topKg) && effort) {
