@@ -84,7 +84,7 @@ if (typeof document !== 'undefined') {
 
 // ─── ESTADO ───────────────────────────────────────────────────────────────
 
-let current = null; // { endAt, title, body }
+let current = null; // { endAt, title, body, next }
 let finishTimeout = null;
 const finishListeners = new Set();
 
@@ -152,14 +152,17 @@ export function getRest() {
 }
 
 /** Arranca (o reinicia) el descanso. Devuelve el instante de fin (ms). */
-export async function startRest({ seconds, endAt, title = 'Descanso', body = '' }) {
+export async function startRest({ seconds, endAt, title = 'Descanso', body = '', next = null }) {
   const end = endAt ?? Date.now() + seconds * 1000;
-  current = { endAt: end, title, body };
+  current = { endAt: end, title, body, next };
   armFinishCheck();
   if (isNativeTimer()) {
     ensureNativeListener();
     try {
-      await NativeRestTimer.start({ endAt: end, title, body, beepOffsetsMs: BEEP_OFFSETS_MS });
+      await NativeRestTimer.start({
+        endAt: end, title, body, beepOffsetsMs: BEEP_OFFSETS_MS,
+        exercise: next?.exercise ?? '', setText: next?.setText ?? '', lastText: next?.lastText ?? '',
+      });
       return end;
     } catch (err) {
       // Si el plugin falla, seguimos con la versión web (con la pantalla
@@ -181,7 +184,7 @@ export async function adjustRest(deltaSeconds) {
     finishListeners.forEach(fn => { try { fn(null); } catch {} });
     return null;
   }
-  return startRest({ endAt: end, title: current.title, body: current.body });
+  return startRest({ endAt: end, title: current.title, body: current.body, next: current.next });
 }
 
 export async function cancelRest() {

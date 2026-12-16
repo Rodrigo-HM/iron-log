@@ -48,7 +48,7 @@ function fmtTime(sec) {
 
 // El descanso sigue aunque se cambie de pestaña o Android recargue la app: su
 // fin (endAt) se guarda con la sesión en curso y al volver se retoma.
-function RestTimer({ seconds, endAt, label, onDone, onEndAtChange, hidden = false }) {
+function RestTimer({ seconds, endAt, next, onDone, onEndAtChange, hidden = false }) {
   const endAtRef = useRef(endAt ?? Date.now() + seconds * 1000);
   const [remaining, setRemaining] = useState(() => Math.max(0, Math.ceil(((endAt ?? Date.now() + seconds * 1000) - Date.now()) / 1000)));
   const onDoneRef = useRef(onDone);
@@ -67,7 +67,7 @@ function RestTimer({ seconds, endAt, label, onDone, onEndAtChange, hidden = fals
     // Si ya está en marcha (se volvió de otra pestaña), no se reinicia.
     const running = getRest();
     if (!running || running.endAt !== myEnd) {
-      startRest({ endAt: myEnd, title: 'Descanso', body: label ? `Siguiente: ${label}` : '' });
+      startRest({ endAt: myEnd, title: 'Descanso', body: nextSetBody(next), next });
     }
     const off = onFinish(() => {
       setRemaining(0);
@@ -136,16 +136,23 @@ function RestTimer({ seconds, endAt, label, onDone, onEndAtChange, hidden = fals
 
 // Texto de la notificación del descanso: qué serie toca y qué se hizo la
 // última vez en esa misma serie.
-function nextSetLabel(exercise, lastSession) {
+function nextSetInfo(exercise, lastSession) {
   const sets = exercise.sets ?? [];
   const i = sets.findIndex(st => st.kg === '' || st.reps === '');
-  if (i === -1) return exercise.name;
-  let text = `${exercise.name} · serie ${i + 1} de ${sets.length}`;
+  if (i === -1) return { exercise: exercise.name, setText: '', lastText: '' };
   const prev = lastSession?.sets?.[i];
-  if (prev && prev.kg !== '' && prev.kg != null && prev.reps !== '' && prev.reps != null) {
-    text += ` · la última vez ${String(prev.kg).replace('.', ',')} kg × ${prev.reps}`;
-  }
-  return text;
+  const hasPrev = prev && prev.kg !== '' && prev.kg != null && prev.reps !== '' && prev.reps != null;
+  return {
+    exercise: exercise.name,
+    setText: `Serie ${i + 1} de ${sets.length}`,
+    lastText: hasPrev ? `Última vez: ${String(prev.kg).replace('.', ',')} kg × ${prev.reps}` : '',
+  };
+}
+
+function nextSetBody(next) {
+  if (!next) return '';
+  return ['Siguiente: ' + next.exercise, next.setText.toLowerCase(), next.lastText.replace('Última vez:', 'la última vez')]
+    .filter(Boolean).join(' · ');
 }
 
 // ─── EFFORT SELECTOR ─────────────────────────────────────────────────────
@@ -403,7 +410,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
           key={timerKey}
           seconds={timerSeconds}
           endAt={timerEndAt}
-          label={nextSetLabel(exercise, lastSession)}
+          next={nextSetInfo(exercise, lastSession)}
           onDone={onTimerDone}
           onEndAtChange={onTimerEndAtChange}
           hidden={!expanded}

@@ -70,6 +70,9 @@ public class RestTimerPlugin extends Plugin {
         intent.putExtra(RestTimerService.EXTRA_TITLE, call.getString("title", "Descanso"));
         intent.putExtra(RestTimerService.EXTRA_BODY, call.getString("body", ""));
         intent.putExtra(RestTimerService.EXTRA_OFFSETS, offsets);
+        intent.putExtra(RestTimerService.EXTRA_EXERCISE, call.getString("exercise", ""));
+        intent.putExtra(RestTimerService.EXTRA_SET_TEXT, call.getString("setText", ""));
+        intent.putExtra(RestTimerService.EXTRA_LAST_TEXT, call.getString("lastText", ""));
         try {
             ContextCompat.startForegroundService(getContext(), intent);
             call.resolve();

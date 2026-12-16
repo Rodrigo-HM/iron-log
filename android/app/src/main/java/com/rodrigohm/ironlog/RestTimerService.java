@@ -18,6 +18,9 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
+import android.view.View;
+import android.widget.RemoteViews;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -28,9 +31,11 @@ import androidx.core.app.ServiceCompat;
  * Cronómetro de descanso nativo.
  *
  * Servicio en primer plano: Android no lo congela con la pantalla bloqueada.
- * - Notificación fija con cuenta atrás, visible en la pantalla de bloqueo,
- *   con la serie que toca después y botones "−30 s", "+30 s" y "Saltar".
- *   En Android 16 se pide como "Live Update" (fija arriba, en la barra).
+ * - Notificación fija, visible en la pantalla de bloqueo, con diseño propio:
+ *   cuenta atrás grande (naranja en los últimos 10 s), la serie que toca,
+ *   lo de la última vez, barra que se vacía y botones "−30 s", "+30 s" y
+ *   "Saltar". El reloj y los móviles que no muestran diseños propios ven la
+ *   versión estándar (título y texto).
  * - Pitidos en los instantes indicados (por defecto a falta de 2 y 1 s y al
  *   final), por el canal multimedia (se oyen en los cascos, con el volumen de
  *   la música) y pidiendo foco de audio "transitorio con atenuación": Spotify
@@ -51,6 +56,10 @@ public class RestTimerService extends Service {
     static final String EXTRA_TITLE = "title";
     static final String EXTRA_BODY = "body";
     static final String EXTRA_OFFSETS = "offsets";
+    static final String EXTRA_EXERCISE = "exercise";
+    static final String EXTRA_SET_TEXT = "setText";
+    static final String EXTRA_LAST_TEXT = "lastText";
+    private static final long WARN_MS = 10_000;
 
     // Canal nuevo con importancia normal (silencioso): el antiguo, de
     // importancia baja, no salía en la pantalla de bloqueo de MIUI.
@@ -59,6 +68,7 @@ public class RestTimerService extends Service {
     private static final String CHANNEL_DONE = "rest_timer_done";
     private static final int NOTIF_RUNNING = 4101;
     private static final int NOTIF_DONE = 4102;
+    private static final int ACCENT = 0xFFFF4500;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wakeLock;
@@ -80,6 +90,10 @@ public class RestTimerService extends Service {
     private String title = "Descanso";
     private String body = "";
     private long[] offsets = new long[] { -2000, -1000, 0 };
+    private String exercise = "";
+    private String setText = "";
+    private String lastText = "";
+    private long totalMs = 1;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -103,11 +117,16 @@ public class RestTimerService extends Service {
             body = valueOr(intent.getStringExtra(EXTRA_BODY), "");
             long[] o = intent.getLongArrayExtra(EXTRA_OFFSETS);
             if (o != null && o.length > 0) offsets = o;
+            exercise = valueOr(intent.getStringExtra(EXTRA_EXERCISE), "");
+            setText = valueOr(intent.getStringExtra(EXTRA_SET_TEXT), "");
+            lastText = valueOr(intent.getStringExtra(EXTRA_LAST_TEXT), "");
+            totalMs = Math.max(1, endAt - System.currentTimeMillis());
             goForeground();
             schedule();
         } else if (ACTION_ADD_30.equals(action)) {
             if (endAt > 0) {
                 endAt += 30_000;
+                totalMs = Math.max(totalMs, endAt - System.currentTimeMillis());
                 goForeground();
                 schedule();
                 RestTimerPlugin.emit("changed", endAt);
@@ -158,6 +177,28 @@ public class RestTimerService extends Service {
             handler.postDelayed(() -> beep(last), Math.max(0, delay));
         }
         handler.postDelayed(this::finish, Math.max(0, endAt - now));
+        // Número en naranja en los últimos 10 s.
+        long warnDelay = endAt - WARN_MS - now;
+        if (warnDelay > 0) handler.postDelayed(this::refreshNotification, warnDelay);
+        // La barra se vacía: se actualiza cada segundo (solo durante el descanso).
+        handler.postDelayed(progressTick, 1000);
+    }
+
+    private final Runnable progressTick = new Runnable() {
+        @Override
+        public void run() {
+            if (endAt <= 0) return;
+            refreshNotification();
+            if (endAt - System.currentTimeMillis() > 1000) handler.postDelayed(this, 1000);
+        }
+    };
+
+    private void refreshNotification() {
+        if (endAt <= 0) return;
+        try {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            nm.notify(NOTIF_RUNNING, buildRunningNotification());
+        } catch (SecurityException ignored) {}
     }
 
     private void finish() {
@@ -282,35 +323,49 @@ public class RestTimerService extends Service {
         return PendingIntent.getService(this, requestCode, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    private RemoteViews restView(int layout, boolean expanded) {
+        RemoteViews v = new RemoteViews(getPackageName(), layout);
+        long remaining = Math.max(0, endAt - System.currentTimeMillis());
+        v.setChronometer(R.id.notif_chrono, SystemClock.elapsedRealtime() + remaining, null, true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            v.setChronometerCountDown(R.id.notif_chrono, true);
+        }
+        if (remaining <= WARN_MS) v.setTextColor(R.id.notif_chrono, ACCENT);
+        v.setTextViewText(R.id.notif_exercise, exercise.isEmpty() ? title : exercise);
+        v.setTextViewText(R.id.notif_set, setText);
+        v.setViewVisibility(R.id.notif_set, setText.isEmpty() ? View.GONE : View.VISIBLE);
+        if (expanded) {
+            v.setTextViewText(R.id.notif_last, lastText);
+            v.setViewVisibility(R.id.notif_last, lastText.isEmpty() ? View.GONE : View.VISIBLE);
+            int max = (int) Math.max(1, totalMs / 1000);
+            int left = (int) Math.min(max, Math.round(remaining / 1000.0));
+            v.setProgressBar(R.id.notif_progress, max, left, false);
+        }
+        return v;
+    }
+
     private Notification buildRunningNotification() {
         return new NotificationCompat.Builder(this, CHANNEL_RUNNING)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_ironlog)
+            .setColor(ACCENT)
             .setContentTitle(title)
             .setContentText(body)
-            .setWhen(endAt)
-            .setShowWhen(true)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
+            .setSubText(title)
+            .setShowWhen(false)
+            .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(restView(R.layout.notif_rest_collapsed, false))
+            .setCustomBigContentView(restView(R.layout.notif_rest_expanded, true))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
-            .addExtras(promotedExtras())
             .setContentIntent(openAppIntent())
             .addAction(0, "−30 s", serviceIntent(ACTION_SUB_30, 3))
             .addAction(0, "+30 s", serviceIntent(ACTION_ADD_30, 1))
             .addAction(0, "Saltar", serviceIntent(ACTION_SKIP, 2))
             .build();
-    }
-
-    // Android 16 "Live Update" (Notification.EXTRA_REQUEST_PROMOTED_ONGOING).
-    private static android.os.Bundle promotedExtras() {
-        android.os.Bundle b = new android.os.Bundle();
-        b.putBoolean("android.requestPromotedOngoing", true);
-        return b;
     }
 
     private void goForeground() {
@@ -324,7 +379,8 @@ public class RestTimerService extends Service {
     private void showDoneNotification() {
         NotificationManager nm = getSystemService(NotificationManager.class);
         Notification n = new NotificationCompat.Builder(this, CHANNEL_DONE)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_ironlog)
+            .setColor(ACCENT)
             .setContentTitle("Descanso terminado")
             .setContentText(body.isEmpty() ? "¡A por la siguiente serie!" : body)
             .setAutoCancel(true)
