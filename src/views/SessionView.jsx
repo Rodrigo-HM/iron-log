@@ -45,29 +45,45 @@ function fmtTime(sec) {
 // La cuenta atrás, los pitidos y la notificación los lleva lib/restTimer.js
 // (nativo en la app Android, web en navegador / iOS). Aquí solo se pinta.
 
-function RestTimer({ seconds, label, onDone, hidden = false }) {
-  const endAtRef = useRef(Date.now() + seconds * 1000);
-  const [remaining, setRemaining] = useState(seconds);
+// El descanso sigue aunque se cambie de pestaña o Android recargue la app: su
+// fin (endAt) se guarda con la sesión en curso y al volver se retoma.
+function RestTimer({ seconds, endAt, label, onDone, onEndAtChange, hidden = false }) {
+  const endAtRef = useRef(endAt ?? Date.now() + seconds * 1000);
+  const [remaining, setRemaining] = useState(() => Math.max(0, Math.ceil(((endAt ?? Date.now() + seconds * 1000) - Date.now()) / 1000)));
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
+  const onEndAtChangeRef = useRef(onEndAtChange);
+  onEndAtChangeRef.current = onEndAtChange;
 
   useEffect(() => {
     const myEnd = endAtRef.current;
-    startRest({ endAt: myEnd, title: 'Descanso', body: label ? `Siguiente: ${label}` : '' });
+    // Descanso que terminó mientras no se veía la sesión.
+    if (myEnd <= Date.now() + 300) {
+      setRemaining(0);
+      const t = setTimeout(() => onDoneRef.current?.(), 0);
+      return () => clearTimeout(t);
+    }
+    // Si ya está en marcha (se volvió de otra pestaña), no se reinicia.
+    const running = getRest();
+    if (!running || running.endAt !== myEnd) {
+      startRest({ endAt: myEnd, title: 'Descanso', body: label ? `Siguiente: ${label}` : '' });
+    }
     const off = onFinish(() => {
       setRemaining(0);
       setTimeout(() => onDoneRef.current?.(), 0);
     });
     const interval = setInterval(() => {
       const rest = getRest();
-      if (rest) endAtRef.current = rest.endAt;
+      if (rest && rest.endAt !== endAtRef.current) {
+        endAtRef.current = rest.endAt;
+        onEndAtChangeRef.current?.(rest.endAt);
+      }
       setRemaining(Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000)));
     }, 250);
     return () => {
+      // No se cancela: el descanso sigue (y pita) aunque esta vista desaparezca.
       off();
       clearInterval(interval);
-      const rest = getRest();
-      if (rest && rest.endAt === endAtRef.current) cancelRest();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -76,6 +92,7 @@ function RestTimer({ seconds, label, onDone, hidden = false }) {
     const end = await adjustRest(delta);
     if (end) {
       endAtRef.current = end;
+      onEndAtChangeRef.current?.(end);
       setRemaining(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
     }
   };
@@ -313,7 +330,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded, isActive, isDeloadSession, aiEnabled, onToggle, timerSeconds, timerKey, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded, isActive, isDeloadSession, aiEnabled, onToggle, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -369,8 +386,10 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
         <RestTimer
           key={timerKey}
           seconds={timerSeconds}
+          endAt={timerEndAt}
           label={exercise.name}
           onDone={onTimerDone}
+          onEndAtChange={onTimerEndAtChange}
           hidden={!expanded}
         />
       )}
@@ -437,7 +456,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   );
   const [started, setStarted] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [timerState, setTimerState] = useState({ seconds: null, key: 0, exIdx: null });
+  const [timerState, setTimerState] = useState({ seconds: null, key: 0, exIdx: null, endAt: null });
+  const timerRef = useRef(null); // { seconds, exIdx, endAt } del descanso en curso, se guarda con la sesión
   const [expandedIdx, setExpandedIdx] = useState(0);
   const [deloadPrompt, setDeloadPrompt] = useState(null);
   const [resumePrompt, setResumePrompt] = useState(null);
@@ -455,7 +475,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     return () => {
       clearInterval(intervalRef.current);
       keepScreenOn(false);
-      cancelRest();
+      // El descanso no se cancela aquí (cambiar de pestaña no debe cortarlo):
+      // se cancela al guardar o descartar la sesión.
     };
   }, []);
 
@@ -463,6 +484,11 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
 
   const doResume = useCallback((saved) => {
     setSession(saved.session);
+    const t = saved.timer;
+    if (t && t.endAt && t.endAt > Date.now()) {
+      timerRef.current = t;
+      setTimerState(prev => ({ seconds: t.seconds, key: prev.key + 1, exIdx: t.exIdx, endAt: t.endAt }));
+    }
     setExpandedIdx(saved.expandedIdx ?? 0);
     setStarted(true);
     const baseElapsed = saved.elapsed ?? 0;
@@ -498,6 +524,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const discardResume = () => {
     setResumePrompt(null);
     clearActiveSession();
+    cancelRest();
   };
 
   // Refs siempre con el último valor, para guardar de forma síncrona desde
@@ -518,6 +545,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       session: sessionRef.current,
       elapsed: elapsedRef.current,
       expandedIdx: expandedIdxRef.current,
+      timer: timerRef.current,
       lastInteractionAt: Date.now(),
       ...overrides,
     });
@@ -533,6 +561,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
         session: sessionRef.current,
         elapsed: elapsedRef.current,
         expandedIdx: expandedIdxRef.current,
+        timer: timerRef.current,
       });
     };
     const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
@@ -547,7 +576,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   // Tick del cronómetro: refresca elapsed sin tocar lastInteractionAt.
   useEffect(() => {
     if (!started) return;
-    saveActiveSession({ dayIndex, session, elapsed, expandedIdx });
+    saveActiveSession({ dayIndex, session, elapsed, expandedIdx, timer: timerRef.current });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elapsed]);
 
@@ -657,20 +686,33 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   };
 
   const makeSetDoneHandler = (exIdx) => (isLast, restSec) => {
+    const endAt = Date.now() + restSec * 1000;
     if (isLast) {
       const nextIdx = session.exercises.findIndex((_, i) => i > exIdx);
-      setTimerState(prev => ({ seconds: restSec, key: prev.key + 1, exIdx: nextIdx !== -1 ? nextIdx : null }));
+      const timerIdx = nextIdx !== -1 ? nextIdx : null;
+      timerRef.current = timerIdx !== null ? { seconds: restSec, exIdx: timerIdx, endAt } : null;
+      setTimerState(prev => ({ seconds: restSec, key: prev.key + 1, exIdx: timerIdx, endAt }));
       if (nextIdx !== -1) {
         expandedIdxRef.current = nextIdx;
         setExpandedIdx(nextIdx);
       }
     } else {
-      setTimerState(prev => ({ seconds: restSec, key: prev.key + 1, exIdx }));
+      timerRef.current = { seconds: restSec, exIdx, endAt };
+      setTimerState(prev => ({ seconds: restSec, key: prev.key + 1, exIdx, endAt }));
     }
     persistNow();
   };
 
-  const handleTimerDone = () => setTimerState({ seconds: null, key: 0, exIdx: null });
+  const handleTimerDone = () => {
+    timerRef.current = null;
+    setTimerState(prev => ({ seconds: null, key: prev.key, exIdx: null, endAt: null }));
+    persistNow();
+  };
+
+  const handleTimerEndAtChange = (endAt) => {
+    if (timerRef.current) timerRef.current = { ...timerRef.current, endAt };
+    persistNow();
+  };
 
   const handleSave = () => {
     const filtered = JSON.parse(JSON.stringify(session));
@@ -738,6 +780,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     setSummaryPrompt(null);
     clearInterval(intervalRef.current);
     clearActiveSession();
+    cancelRest();
     onSave(data.filtered);
   };
 
@@ -815,6 +858,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             onToggle={() => setExpandedIdx(expandedIdx === i ? -1 : i)}
             timerSeconds={timerState.exIdx === i ? timerState.seconds : null}
             timerKey={timerState.exIdx === i ? timerState.key : 0}
+            timerEndAt={timerState.exIdx === i ? timerState.endAt : null}
+            onTimerEndAtChange={handleTimerEndAtChange}
             onSetDone={makeSetDoneHandler(i)}
             onTimerDone={handleTimerDone}
             onUpdateSet={makeUpdateSet(i)}
@@ -843,7 +888,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             </div>
             <div className="deload-modal-buttons">
               <button className="secondary-btn" onClick={() => setDiscardPrompt(false)}>Cancelar</button>
-              <button className="danger-btn" onClick={() => { clearActiveSession(); onBack(); }}>Descartar</button>
+              <button className="danger-btn" onClick={() => { clearActiveSession(); cancelRest(); onBack(); }}>Descartar</button>
             </div>
           </div>
         </div>
