@@ -9,7 +9,8 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 const AppUpdater = registerPlugin('AppUpdater');
-const RELEASES_URL = 'https://api.github.com/repos/Rodrigo-HM/iron-log/releases?per_page=30';
+// GitHub no devuelve las versiones por orden de fecha: se leen todas (hasta 300).
+const RELEASES_URL = 'https://api.github.com/repos/Rodrigo-HM/iron-log/releases?per_page=100&page=';
 const CACHE_KEY = 'iron_log_update_check';
 const DISMISS_KEY = 'iron_log_update_dismissed';
 const CHECK_EVERY_MS = 3 * 60 * 60 * 1000;
@@ -65,9 +66,15 @@ export async function checkForUpdate({ force = false } = {}) {
   } catch {}
 
   if (!latest || force) {
-    const res = await fetch(RELEASES_URL, { headers: { Accept: 'application/vnd.github+json' } });
-    if (!res.ok) throw new Error(`GitHub respondió ${res.status}`);
-    const list = (await res.json()).map(parseRelease).filter(Boolean);
+    const all = [];
+    for (let page = 1; page <= 3; page++) {
+      const res = await fetch(RELEASES_URL + page, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!res.ok) throw new Error(`GitHub respondió ${res.status}`);
+      const batch = await res.json();
+      all.push(...batch);
+      if (batch.length < 100) break;
+    }
+    const list = all.map(parseRelease).filter(Boolean);
     latest = list.sort((a, b) => b.versionCode - a.versionCode)[0] ?? null;
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), latest })); } catch {}
   }
