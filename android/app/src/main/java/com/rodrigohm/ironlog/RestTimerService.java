@@ -28,7 +28,9 @@ import androidx.core.app.ServiceCompat;
  * Cronómetro de descanso nativo.
  *
  * Servicio en primer plano: Android no lo congela con la pantalla bloqueada.
- * - Notificación fija con cuenta atrás y botones "+30 s" y "Saltar".
+ * - Notificación fija con cuenta atrás, visible en la pantalla de bloqueo,
+ *   con la serie que toca después y botones "−30 s", "+30 s" y "Saltar".
+ *   En Android 16 se pide como "Live Update" (fija arriba, en la barra).
  * - Pitidos en los instantes indicados (por defecto a falta de 2 y 1 s y al
  *   final), por el canal multimedia (se oyen en los cascos, con el volumen de
  *   la música) y pidiendo foco de audio "transitorio con atenuación": Spotify
@@ -41,6 +43,7 @@ public class RestTimerService extends Service {
 
     static final String ACTION_START = "com.rodrigohm.ironlog.REST_START";
     static final String ACTION_ADD_30 = "com.rodrigohm.ironlog.REST_ADD_30";
+    static final String ACTION_SUB_30 = "com.rodrigohm.ironlog.REST_SUB_30";
     static final String ACTION_SKIP = "com.rodrigohm.ironlog.REST_SKIP";
     static final String ACTION_CANCEL_SILENT = "com.rodrigohm.ironlog.REST_CANCEL";
 
@@ -49,7 +52,10 @@ public class RestTimerService extends Service {
     static final String EXTRA_BODY = "body";
     static final String EXTRA_OFFSETS = "offsets";
 
-    private static final String CHANNEL_RUNNING = "rest_timer_running";
+    // Canal nuevo con importancia normal (silencioso): el antiguo, de
+    // importancia baja, no salía en la pantalla de bloqueo de MIUI.
+    private static final String CHANNEL_RUNNING = "rest_timer_live";
+    private static final String CHANNEL_RUNNING_OLD = "rest_timer_running";
     private static final String CHANNEL_DONE = "rest_timer_done";
     private static final int NOTIF_RUNNING = 4101;
     private static final int NOTIF_DONE = 4102;
@@ -102,6 +108,14 @@ public class RestTimerService extends Service {
         } else if (ACTION_ADD_30.equals(action)) {
             if (endAt > 0) {
                 endAt += 30_000;
+                goForeground();
+                schedule();
+                RestTimerPlugin.emit("changed", endAt);
+            }
+        } else if (ACTION_SUB_30.equals(action)) {
+            if (endAt > 0) {
+                long now = System.currentTimeMillis();
+                endAt = Math.max(now + 1_000, endAt - 30_000);
                 goForeground();
                 schedule();
                 RestTimerPlugin.emit("changed", endAt);
@@ -239,14 +253,19 @@ public class RestTimerService extends Service {
     private void createChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = getSystemService(NotificationManager.class);
-        NotificationChannel running = new NotificationChannel(CHANNEL_RUNNING, "Cronómetro de descanso", NotificationManager.IMPORTANCE_LOW);
+        nm.deleteNotificationChannel(CHANNEL_RUNNING_OLD);
+        NotificationChannel running = new NotificationChannel(CHANNEL_RUNNING, "Cronómetro de descanso", NotificationManager.IMPORTANCE_DEFAULT);
         running.setDescription("Cuenta atrás del descanso entre series");
         running.setShowBadge(false);
+        running.setSound(null, null);
+        running.enableVibration(false);
+        running.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         NotificationChannel done = new NotificationChannel(CHANNEL_DONE, "Fin del descanso", NotificationManager.IMPORTANCE_HIGH);
         done.setDescription("Aviso al terminar el descanso");
         done.setSound(null, null);
         done.enableVibration(true);
         done.setVibrationPattern(new long[] { 0, 250, 120, 250 });
+        done.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(running);
         nm.createNotificationChannel(done);
     }
@@ -276,11 +295,22 @@ public class RestTimerService extends Service {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .addExtras(promotedExtras())
             .setContentIntent(openAppIntent())
+            .addAction(0, "−30 s", serviceIntent(ACTION_SUB_30, 3))
             .addAction(0, "+30 s", serviceIntent(ACTION_ADD_30, 1))
             .addAction(0, "Saltar", serviceIntent(ACTION_SKIP, 2))
             .build();
+    }
+
+    // Android 16 "Live Update" (Notification.EXTRA_REQUEST_PROMOTED_ONGOING).
+    private static android.os.Bundle promotedExtras() {
+        android.os.Bundle b = new android.os.Bundle();
+        b.putBoolean("android.requestPromotedOngoing", true);
+        return b;
     }
 
     private void goForeground() {
@@ -301,6 +331,8 @@ public class RestTimerService extends Service {
             .setTimeoutAfter(60_000)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body.isEmpty() ? "¡A por la siguiente serie!" : body))
             .setContentIntent(openAppIntent())
             .build();
         try {

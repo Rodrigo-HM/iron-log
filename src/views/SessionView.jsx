@@ -134,6 +134,20 @@ function RestTimer({ seconds, endAt, label, onDone, onEndAtChange, hidden = fals
   );
 }
 
+// Texto de la notificación del descanso: qué serie toca y qué se hizo la
+// última vez en esa misma serie.
+function nextSetLabel(exercise, lastSession) {
+  const sets = exercise.sets ?? [];
+  const i = sets.findIndex(st => st.kg === '' || st.reps === '');
+  if (i === -1) return exercise.name;
+  let text = `${exercise.name} · serie ${i + 1} de ${sets.length}`;
+  const prev = lastSession?.sets?.[i];
+  if (prev && prev.kg !== '' && prev.kg != null && prev.reps !== '' && prev.reps != null) {
+    text += ` · la última vez ${String(prev.kg).replace('.', ',')} kg × ${prev.reps}`;
+  }
+  return text;
+}
+
 // ─── EFFORT SELECTOR ─────────────────────────────────────────────────────
 
 function EffortSelector({ value, prevValue, onChange }) {
@@ -389,7 +403,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
           key={timerKey}
           seconds={timerSeconds}
           endAt={timerEndAt}
-          label={exercise.name}
+          label={nextSetLabel(exercise, lastSession)}
           onDone={onTimerDone}
           onEndAtChange={onTimerEndAtChange}
           hidden={!expanded}
