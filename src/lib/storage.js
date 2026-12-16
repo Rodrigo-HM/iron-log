@@ -206,7 +206,56 @@ export async function exportAllData() {
   };
 }
 
+/**
+ * Importación que AÑADE en vez de sobrescribir (archivo con "mode": "merge"):
+ * - Rutinas: si ya hay una con el mismo nombre se actualiza; si no, se crea.
+ *   La marcada isActive pasa a ser la activa.
+ * - Sesiones: las de las fechas del archivo sustituyen a las que hubiera esas
+ *   mismas fechas; el resto de sesiones no se tocan.
+ */
+export async function mergeImportData(data) {
+  const { data: { user } } = await supabase.auth.getUser();
+  const result = { routines: 0, sessions: 0 };
+
+  if (Array.isArray(data.routines)) {
+    const existing = await getAllRoutines();
+    for (const r of data.routines) {
+      const same = existing.find(e => e.name === r.name);
+      const id = await saveRoutine({ id: same?.id, name: r.name, days: r.days });
+      if (r.isActive) await setActiveRoutine(id);
+      result.routines++;
+    }
+  }
+
+  if (Array.isArray(data.sessions) && data.sessions.length > 0) {
+    const dates = [...new Set(data.sessions.map(s => s.date))];
+    for (let i = 0; i < dates.length; i += 100) {
+      const { error } = await supabase
+        .from('sessions')
+        .delete()
+        .eq('user_id', user.id)
+        .in('date', dates.slice(i, i + 100));
+      if (error) throw error;
+    }
+    const rows = data.sessions.map(s => ({
+      user_id: user.id,
+      workout_id: s.workoutId ?? null,
+      date: s.date,
+      exercises: s.exercises,
+      duration_seconds: s.durationSeconds ?? null,
+      is_deload: s.isDeload ?? false
+    }));
+    for (let i = 0; i < rows.length; i += 100) {
+      const { error } = await supabase.from('sessions').insert(rows.slice(i, i + 100));
+      if (error) throw error;
+    }
+    result.sessions = rows.length;
+  }
+  return result;
+}
+
 export async function importAllData(data) {
+  if (data.mode === 'merge') return mergeImportData(data);
   if (!data.sessions) throw new Error('Formato inválido: falta "sessions"');
   const { data: { user } } = await supabase.auth.getUser();
 

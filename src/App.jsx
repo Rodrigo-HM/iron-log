@@ -270,7 +270,7 @@ export default function App() {
         settings={settings}
         activeRoutine={activeRoutine}
         onSettingsChange={handleSettingsChange}
-        onDataChange={refreshSessions}
+        onDataChange={async () => { await refreshSessions(); await refreshRoutines(); }}
         showToast={showToast}
       />
     );

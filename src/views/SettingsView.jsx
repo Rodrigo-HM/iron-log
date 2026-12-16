@@ -115,14 +115,18 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
         const added = await bulkAddSessions(parsed);
         showToast(`Importadas ${added} sesiones ✓`);
       } else {
-        if (!confirm('Esto SOBRESCRIBIRÁ todos tus datos actuales. ¿Continuar?')) {
+        const data = JSON.parse(text);
+        const merge = data.mode === 'merge';
+        const question = merge
+          ? `Se añadirá ${data.routines?.length ? `la rutina "${data.routines[0].name}" (quedará activa) y ` : ''}${data.sessions?.length ?? 0} sesiones. Lo demás no se borra. ¿Continuar?`
+          : 'Esto SOBRESCRIBIRÁ todos tus datos actuales. ¿Continuar?';
+        if (!confirm(question)) {
           setImporting(false);
           e.target.value = '';
           return;
         }
-        const data = JSON.parse(text);
-        await importAllData(data);
-        showToast('Datos importados ✓');
+        const res = await importAllData(data);
+        showToast(merge ? `Importadas ${res.sessions} sesiones y ${res.routines} rutina ✓` : 'Datos importados ✓');
       }
       onDataChange();
     } catch (err) {
@@ -168,7 +172,7 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
 
       <input
         type="file"
-        accept=".csv,.json"
+        accept=".csv,.json,application/json,text/csv,text/comma-separated-values,text/plain,application/octet-stream"
         ref={importRef}
         onChange={handleImportFile}
         style={{ display: 'none' }}
