@@ -5,6 +5,9 @@ import {
 } from '../lib/spotify';
 
 const POLL_MS = 5000;
+// Tras tocar un botón, Spotify tarda en reflejar el cambio: se pregunta varias
+// veces seguidas hasta verlo, en vez de esperar al siguiente sondeo de 5 s.
+const BURST_MS = [250, 600, 1000, 1500, 2200, 3200, 4500];
 
 function formatTime(ms) {
   if (!ms || ms < 0) return '0:00';
@@ -19,19 +22,69 @@ export function SpotifyMiniPlayer() {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [localProgress, setLocalProgress] = useState(0);
   const pollRef = useRef(null);
   const tickRef = useRef(null);
   const lastSyncRef = useRef(0);
+  const burstRef = useRef([]);
+  const endRef = useRef(null);
+  const stateRef = useRef(null);
+  stateRef.current = state;
 
-  const refresh = async () => {
-    const s = await getPlaybackState();
+  const apply = (s) => {
+    setSwitching(false);
     setState(s);
     if (s) {
       setLocalProgress(s.progressMs);
       lastSyncRef.current = Date.now();
     }
   };
+
+  const refresh = async () => {
+    // Durante una ráfaga manda la ráfaga (evita que un sondeo viejo pise el
+    // cambio que se acaba de mostrar).
+    if (burstRef.current.length) return stateRef.current;
+    const s = await getPlaybackState();
+    apply(s);
+    return s;
+  };
+
+  const stopBurst = () => {
+    burstRef.current.forEach(clearTimeout);
+    burstRef.current = [];
+  };
+
+  // Pregunta a Spotify en ráfaga hasta que se cumpla `done(estado)`.
+  const refreshUntil = (done) => {
+    stopBurst();
+    let finished = false;
+    burstRef.current = BURST_MS.map((ms, i) => setTimeout(async () => {
+      if (finished) return;
+      const s = await getPlaybackState();
+      if (finished) return;
+      const last = i === BURST_MS.length - 1;
+      // Mientras Spotify no refleje el cambio se mantiene lo que ya se ve.
+      if ((s && done(s)) || last) {
+        finished = true;
+        stopBurst();
+        apply(s);
+      }
+    }, ms));
+  };
+
+  useEffect(() => () => { stopBurst(); clearTimeout(endRef.current); }, []);
+
+  // Cuando la canción acaba sola, actualizar justo entonces.
+  useEffect(() => {
+    clearTimeout(endRef.current);
+    if (!state?.isPlaying || !state.durationMs) return;
+    const left = state.durationMs - state.progressMs;
+    if (left <= 0) return;
+    const prevId = state.trackId;
+    endRef.current = setTimeout(() => refreshUntil(s => s.trackId !== prevId), left + 300);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.trackId, state?.isPlaying, state?.progressMs]);
 
   useEffect(() => {
     if (!logged) return;
@@ -65,15 +118,34 @@ export function SpotifyMiniPlayer() {
     return () => window.removeEventListener('focus', onFocus);
   }, [logged]);
 
-  const wrap = (fn) => async (e) => {
+  // Play/pausa: el botón cambia al instante y luego se confirma con Spotify.
+  // Anterior/siguiente: se pregunta en ráfaga hasta que cambie la canción.
+  const wrap = (fn, kind) => async (e) => {
     e.stopPropagation();
     if (busy) return;
+    const before = stateRef.current;
+    if (kind === 'toggle' && before) {
+      const nowPlaying = !before.isPlaying;
+      setState({ ...before, isPlaying: nowPlaying, progressMs: localProgress });
+      lastSyncRef.current = Date.now();
+    }
     setBusy(true);
     try {
       await fn();
-      setTimeout(refresh, 350);
+      if (kind === 'toggle') {
+        const want = before ? !before.isPlaying : true;
+        refreshUntil(s => s.isPlaying === want);
+      } else {
+        setSwitching(true);
+        const prevId = before?.trackId;
+        const prevProgress = before ? localProgress : 0;
+        // "Anterior" a veces solo vuelve al inicio de la misma canción.
+        refreshUntil(s => s.trackId !== prevId || s.progressMs < Math.min(prevProgress, 3000));
+      }
     } catch (err) {
       console.error('Spotify error:', err);
+      setSwitching(false);
+      refresh();
     } finally {
       setBusy(false);
     }
@@ -120,20 +192,20 @@ export function SpotifyMiniPlayer() {
               ? <img src={state.image} alt="" />
               : <div className="spotify-art-empty">♪</div>}
           </div>
-          <div className="spotify-info">
+          <div className="spotify-info" style={switching ? { opacity: 0.45, transition: 'opacity 0.15s' } : { transition: 'opacity 0.15s' }}>
             <div className="spotify-title">{state?.title || 'Sin reproducción'}</div>
             <div className="spotify-artist">{state?.artist || 'Abre Spotify y dale play'}</div>
           </div>
           <div className="spotify-controls">
-            <button onClick={wrap(prev)} aria-label="Anterior" disabled={busy} className="spotify-btn">
+            <button onClick={wrap(prev, 'track')} aria-label="Anterior" disabled={busy} className="spotify-btn">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
             </button>
-            <button onClick={wrap(state?.isPlaying ? pause : play)} aria-label={state?.isPlaying ? 'Pausar' : 'Reproducir'} disabled={busy} className="spotify-play">
+            <button onClick={wrap(state?.isPlaying ? pause : play, 'toggle')} aria-label={state?.isPlaying ? 'Pausar' : 'Reproducir'} disabled={busy} className="spotify-play">
               {state?.isPlaying
                 ? <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
                 : <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>}
             </button>
-            <button onClick={wrap(next)} aria-label="Siguiente" disabled={busy} className="spotify-btn">
+            <button onClick={wrap(next, 'track')} aria-label="Siguiente" disabled={busy} className="spotify-btn">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
             </button>
           </div>

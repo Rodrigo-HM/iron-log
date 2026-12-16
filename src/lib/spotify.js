@@ -189,10 +189,12 @@ export async function getPlaybackState() {
   if (!t) return null;
   const images = t.album?.images || [];
   return {
+    trackId: t.id || t.uri || t.name,
     isPlaying: r.data.is_playing,
     title: t.name,
     artist: (t.artists || []).map(a => a.name).join(', '),
-    image: images[0]?.url ?? null,
+    // ~300 px: carga más rápido que la de 640 y se ve igual en el mini player.
+    image: (images[1] ?? images[0])?.url ?? null,
     imageSmall: images[images.length - 1]?.url ?? null,
     progressMs: r.data.progress_ms ?? 0,
     durationMs: t.duration_ms ?? 0,
