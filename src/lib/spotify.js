@@ -1,4 +1,13 @@
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
+
 const CLIENT_ID = 'ed133540052049508da54d81ee876526';
+
+// En la app Android la web vive en https://localhost, que Spotify no acepta.
+// Allí el login se abre en el navegador y vuelve con este enlace, que tiene
+// que estar en Spotify Developer Dashboard → la app → Redirect URIs.
+export const SPOTIFY_NATIVE_REDIRECT = 'com.rodrigohm.ironlog://spotify-callback';
+const isNative = () => Capacitor.isNativePlatform();
 const SCOPES = [
   'user-read-playback-state',
   'user-modify-playback-state',
@@ -9,7 +18,7 @@ const TOKEN_KEY = 'spotify_token';
 const VERIFIER_KEY = 'spotify_verifier';
 
 function getRedirectUri() {
-  return window.location.origin + '/';
+  return isNative() ? SPOTIFY_NATIVE_REDIRECT : window.location.origin + '/';
 }
 
 function base64UrlEncode(bytes) {
@@ -43,14 +52,39 @@ export async function startLogin() {
     code_challenge: challenge,
     scope: SCOPES
   });
-  window.location.href = `https://accounts.spotify.com/authorize?${params}`;
+  const authUrl = `https://accounts.spotify.com/authorize?${params}`;
+  if (isNative()) {
+    await Browser.open({ url: authUrl });
+    return;
+  }
+  window.location.href = authUrl;
+}
+
+/** Vuelta del login de Spotify en la app Android (enlace com.rodrigohm.ironlog://spotify-callback). */
+export async function handleNativeCallback(url) {
+  if (!url || !url.startsWith(SPOTIFY_NATIVE_REDIRECT)) return false;
+  try { await Browser.close(); } catch {}
+  const query = url.includes('?') ? url.split('?')[1].split('#')[0] : '';
+  const code = new URLSearchParams(query).get('code');
+  if (!code) return false;
+  const ok = await exchangeCode(code);
+  window.dispatchEvent(new Event('spotify-settings-change'));
+  return ok;
 }
 
 export async function handleAuthCallback() {
+  if (isNative()) return false;
   const url = new URL(window.location.href);
   const code = url.searchParams.get('code');
-  if (!code) return false;
+  // Sin verificador guardado el ?code= no es de Spotify (p. ej. el login de
+  // Google con Supabase): no se toca la URL.
+  if (!code || !localStorage.getItem(VERIFIER_KEY)) return false;
+  const ok = await exchangeCode(code);
+  window.history.replaceState({}, '', '/');
+  return ok;
+}
 
+async function exchangeCode(code) {
   const verifier = localStorage.getItem(VERIFIER_KEY);
   if (!verifier) return false;
 
@@ -69,13 +103,11 @@ export async function handleAuthCallback() {
   });
   if (!res.ok) {
     localStorage.removeItem(VERIFIER_KEY);
-    window.history.replaceState({}, '', '/');
     return false;
   }
   const data = await res.json();
   saveToken(data);
   localStorage.removeItem(VERIFIER_KEY);
-  window.history.replaceState({}, '', '/');
   return true;
 }
 

@@ -9,6 +9,7 @@ import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { supabase } from './supabase';
+import { handleNativeCallback as handleSpotifyCallback, SPOTIFY_NATIVE_REDIRECT } from './spotify';
 
 export const NATIVE_REDIRECT = 'com.rodrigohm.ironlog://login-callback';
 
@@ -33,6 +34,12 @@ export async function signInWithGoogle() {
 const HANDLED_KEY = 'iron_log_handled_login_url';
 
 async function handleCallback(url) {
+  if (url && url.startsWith(SPOTIFY_NATIVE_REDIRECT)) {
+    if (localStorage.getItem(HANDLED_KEY) === url) return;
+    localStorage.setItem(HANDLED_KEY, url);
+    await handleSpotifyCallback(url);
+    return;
+  }
   if (!url || !url.startsWith(NATIVE_REDIRECT)) return;
   // Si Android vuelve a abrir la app con el mismo enlace (p. ej. tras cerrarla
   // en segundo plano), no se reutiliza un código de login ya gastado.

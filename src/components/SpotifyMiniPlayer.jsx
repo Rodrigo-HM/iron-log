@@ -52,6 +52,13 @@ export function SpotifyMiniPlayer() {
     return () => clearInterval(tickRef.current);
   }, [state?.isPlaying, state?.progressMs, state?.durationMs]);
 
+  // Al volver del login de Spotify (app Android) se actualiza sin recargar.
+  useEffect(() => {
+    const sync = () => setLogged(isLoggedIn());
+    window.addEventListener('spotify-settings-change', sync);
+    return () => window.removeEventListener('spotify-settings-change', sync);
+  }, []);
+
   useEffect(() => {
     const onFocus = () => { if (logged) refresh(); };
     window.addEventListener('focus', onFocus);
