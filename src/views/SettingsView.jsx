@@ -6,6 +6,7 @@ import { useDragInput } from '../lib/useDragInput';
 import { isLoggedIn as isSpotifyLoggedIn, logout as spotifyLogout } from '../lib/spotify';
 import { testRestSound } from '../lib/restTimer';
 import { canSelfUpdate, checkForUpdate, installUpdate } from '../lib/updater';
+import { pushStatus, enablePush, disablePush, scheduleRestPush } from '../lib/webPush';
 
 const SPOTIFY_ENABLED_KEY = 'spotify_enabled';
 const AI_ENABLED_KEY = 'app_suggestions_enabled';
@@ -129,6 +130,29 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
     if (muted) showToast('El volumen multimedia está a 0: súbelo para oír los pitidos');
     else if (!ok) showToast('No se ha podido reproducir el sonido');
     else showToast('Deberías oír 3 pitidos');
+  };
+
+  const [restPush, setRestPush] = useState(() => pushStatus());
+  const [restPushBusy, setRestPushBusy] = useState(false);
+  const toggleRestPush = async () => {
+    setRestPushBusy(true);
+    try {
+      if (restPush === 'on') {
+        await disablePush();
+        showToast('Aviso del descanso desactivado');
+      } else {
+        await enablePush();
+        showToast('Aviso del descanso activado ✓');
+      }
+    } catch (err) {
+      showToast(err?.message ?? 'No se pudo activar el aviso');
+    }
+    setRestPush(pushStatus());
+    setRestPushBusy(false);
+  };
+  const handleTestPush = async () => {
+    await scheduleRestPush(Date.now() + 8000, 'Prueba de aviso', 'Si ves esto, el aviso del descanso funciona');
+    showToast('Bloquea el móvil: el aviso llega en unos 10 s');
   };
 
   const handleSpotifyLogout = () => {
@@ -386,6 +410,45 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
       <button className="secondary-btn" onClick={handleTestSound} style={{ marginTop: 10 }}>
         Probar pitidos del descanso
       </button>
+
+      {restPush !== 'native' && (
+        <>
+          <div className="section-label" style={{ marginTop: 28 }}>Aviso del descanso (iPhone)</div>
+          <div className="setting-card">
+            {restPush === 'needs-install' ? (
+              <div style={{ fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.45 }}>
+                Para que el aviso llegue con el iPhone bloqueado, abre esta web en Safari, pulsa <b>Compartir → Añadir a pantalla de inicio</b> y entra desde ese icono. Después actívalo aquí.
+              </div>
+            ) : restPush === 'unsupported' ? (
+              <div style={{ fontSize: 13, color: 'var(--text-dim)' }}>Este navegador no admite avisos push.</div>
+            ) : restPush === 'denied' ? (
+              <div style={{ fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.45 }}>
+                Las notificaciones están bloqueadas. Actívalas en Ajustes del iPhone → Notificaciones → Iron Log.
+              </div>
+            ) : (
+              <div className="setting-row">
+                <div>
+                  <div className="setting-label">Aviso al terminar el descanso</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>Lo manda el servidor: llega con el móvil bloqueado, con sonido y vibración, y también al Apple Watch</div>
+                </div>
+                <button
+                  className={`toggle-switch ${restPush === 'on' ? 'on' : ''}`}
+                  onClick={toggleRestPush}
+                  disabled={restPushBusy}
+                  aria-label="Activar aviso del descanso"
+                >
+                  <span className="toggle-knob" />
+                </button>
+              </div>
+            )}
+          </div>
+          {restPush === 'on' && (
+            <button className="secondary-btn" onClick={handleTestPush} style={{ marginTop: 10 }}>
+              Probar aviso (llega en 10 s)
+            </button>
+          )}
+        </>
+      )}
 
       <div className="section-label" style={{ marginTop: 28 }}>Reglas de progresión</div>
       <div

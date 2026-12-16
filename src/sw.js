@@ -56,6 +56,28 @@ self.addEventListener('message', (event) => {
   }
 });
 
+// Aviso del servidor al acabar el descanso (iPhone / web, ver lib/webPush.js).
+// iOS exige mostrar siempre una notificación por cada push.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch {}
+  // El aviso local del service worker ya no hace falta: así no suena dos veces.
+  if (self.__restTimerId) {
+    clearTimeout(self.__restTimerId);
+    self.__restTimerId = null;
+  }
+  self.__restEndAt = null;
+  event.waitUntil(self.registration.showNotification(data.title || 'Descanso terminado', {
+    body: data.body || '¡A por la siguiente serie!',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: 'rest-timer',
+    renotify: true,
+    vibrate: [200, 100, 200, 100, 200],
+    silent: false,
+  }));
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil(

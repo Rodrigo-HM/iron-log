@@ -31,6 +31,7 @@ import {
 } from './lib/storage';
 import { getNextWorkoutDayIndex } from './lib/workouts';
 import './styles/styles.css';
+import { refreshPushSubscription } from './lib/webPush';
 
 const DEFAULT_SETTINGS = {
   bodyWeight: 87,
@@ -104,6 +105,7 @@ export default function App() {
   useEffect(() => {
     if (!user) { setLoading(false); return; }
     coach.refresh();
+    refreshPushSubscription();
     flushPendingSessions()
       .then(() => flushPendingCheckins())
       .catch(() => {});

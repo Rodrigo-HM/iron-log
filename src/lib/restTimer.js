@@ -7,12 +7,15 @@
 // - Web / iOS (PWA): cuenta atrás por hora real, pitidos programados en el
 //   reloj de audio (no dependen de setTimeout) y aviso de respaldo del service
 //   worker. Con la pantalla bloqueada el navegador puede congelarlo: por eso la
-//   sesión mantiene la pantalla encendida (ver keepScreenOn).
+//   sesión mantiene la pantalla encendida (ver keepScreenOn). Si el aviso
+//   push está activado, el servidor manda además una notificación al acabar
+//   (ver webPush.js), que llega con el móvil bloqueado.
 //
 // La interfaz es la misma en todas: start / adjust / cancel / onFinish.
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { scheduleRestEnd, cancelRestEnd } from './restNotification';
+import { scheduleRestPush, cancelRestPush } from './webPush';
 
 // Pitidos al final del descanso, en ms respecto al final (0 = final).
 export const BEEP_OFFSETS_MS = [-2000, -1000, 0];
@@ -172,6 +175,8 @@ export async function startRest({ seconds, endAt, title = 'Descanso', body = '',
   }
   scheduleWebBeeps(end);
   scheduleRestEnd(Math.max(0, end - Date.now()));
+  // iPhone: aviso del servidor por si la web se congela con el móvil bloqueado.
+  scheduleRestPush(end, 'Descanso terminado', body);
   return end;
 }
 
@@ -193,6 +198,7 @@ export async function cancelRest() {
   finishTimeout = null;
   clearWebBeeps();
   cancelRestEnd();
+  cancelRestPush();
   if (isNativeTimer()) {
     try { await NativeRestTimer.cancel(); } catch {}
   }
