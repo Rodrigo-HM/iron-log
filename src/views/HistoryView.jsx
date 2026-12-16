@@ -26,6 +26,7 @@ function SessionSummary({ session }) {
           <div key={i} className="cal-summary-row">
             <span className="cal-summary-name">{ex.name}</span>
             <span className="cal-summary-stats">{validSets.length} series · {topKg}kg top · {totalVol}kg vol</span>
+            {ex.note && <span className="cal-summary-note">📝 {ex.note}</span>}
           </div>
         );
       })}

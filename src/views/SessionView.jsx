@@ -185,6 +185,54 @@ function nextSetBody(next) {
     .filter(Boolean).join(' · ');
 }
 
+// ─── NOTAS POR EJERCICIO ─────────────────────────────────────────────────
+// Se guardan con la sesión (campo "note" del ejercicio), salen la próxima vez
+// y le llegan al entrenador.
+
+function fmtShortDate(iso) {
+  const [, m, d] = (iso ?? '').split('-');
+  return d && m ? `${Number(d)}/${Number(m)}` : '';
+}
+
+function PrevNote({ history }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const prev = (history ?? []).find(h => h.note && h.date !== today);
+  if (!prev) return null;
+  return (
+    <div className="prev-note">
+      <span className="prev-note-label">📝 Nota del {fmtShortDate(prev.date)}:</span> {prev.note}
+    </div>
+  );
+}
+
+function NoteField({ value, onChange }) {
+  const [open, setOpen] = useState(!!value);
+  const [draft, setDraft] = useState(value);
+  useEffect(() => { setDraft(value); if (value) setOpen(true); }, [value]);
+  if (!open) {
+    return (
+      <button className="note-add-btn" onClick={() => setOpen(true)}>📝 Añadir nota</button>
+    );
+  }
+  const commit = () => {
+    const t = draft.trim();
+    if (t !== value) onChange(t);
+    if (!t) setOpen(false);
+  };
+  return (
+    <textarea
+      className="note-input"
+      rows={2}
+      autoFocus={!value}
+      placeholder="Ajustes de la máquina, molestias, cómo ha ido…"
+      value={draft}
+      maxLength={300}
+      onChange={e => setDraft(e.target.value)}
+      onBlur={commit}
+    />
+  );
+}
+
 // ─── EFFORT SELECTOR ─────────────────────────────────────────────────────
 
 function EffortSelector({ value, prevValue, onChange }) {
@@ -382,7 +430,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded, isActive, isDeloadSession, aiEnabled, targetsEnabled, supersetWith, onToggle, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded, isActive, isDeloadSession, aiEnabled, targetsEnabled, supersetWith, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -456,6 +504,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
         <div className="exercise-body">
           <ExerciseTarget exDef={exDef} />
           <GoalBox target={target} lastSession={lastSession} />
+          <PrevNote history={history} />
           {aiEnabled && <SuggestionBox suggestion={suggestion} exDef={exDef} />}
 
 
@@ -493,6 +542,8 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
               />
             );
           })}
+
+          <NoteField value={exercise.note ?? ''} onChange={onUpdateNote} />
 
           {canAddSets && started && (
             <div className="set-actions">
@@ -716,6 +767,16 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
         }
       }
 
+      sessionRef.current = copy;
+      persistNow({ session: copy });
+      return copy;
+    });
+  };
+
+  const makeUpdateNote = (exIdx) => (text) => {
+    setSession(prev => {
+      const copy = JSON.parse(JSON.stringify(prev));
+      if (text) copy.exercises[exIdx].note = text; else delete copy.exercises[exIdx].note;
       sessionRef.current = copy;
       persistNow({ session: copy });
       return copy;
@@ -967,6 +1028,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             onSetDone={makeSetDoneHandler(i)}
             onTimerDone={handleTimerDone}
             onUpdateSet={makeUpdateSet(i)}
+            onUpdateNote={makeUpdateNote(i)}
             onAddSet={() => addSet(i)}
             onRemoveSet={() => removeSet(i)}
           />
