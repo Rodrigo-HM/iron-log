@@ -35,7 +35,6 @@ public class RingView extends View {
         time.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         label.setColor(0xFF9A9A9A);
         label.setTextAlign(Paint.Align.CENTER);
-        label.setTextSize(10 * d * ctx.getResources().getConfiguration().fontScale);
     }
 
     void set(long leftMs, long totalMs) {
@@ -63,6 +62,7 @@ public class RingView extends View {
         Paint.FontMetrics fm = time.getFontMetrics();
         float cy = h / 2 - (fm.ascent + fm.descent) / 2;
         c.drawText(t, w / 2, cy, time);
+        label.setTextSize(s * 0.085f);
         c.drawText("DESCANSO", w / 2, cy - s * 0.25f, label);
     }
 }

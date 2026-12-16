@@ -17,7 +17,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.List;
 import java.util.Locale;
@@ -46,7 +45,8 @@ public class MainActivity extends Activity implements Store.Listener {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout root;
-    private ScrollView scroll;
+    /** Tamaño relativo de la pantalla (1 = 225 dp, la del Galaxy Watch de 44 mm). */
+    private float k = 1f;
     private LinearLayout column;
 
     // Serie que se está editando.
@@ -67,14 +67,18 @@ public class MainActivity extends Activity implements Store.Listener {
         store = Store.get(this);
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
-        scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setFillViewport(true);
+        // Todo se dibuja a escala de la pantalla y sin el tamaño de letra del
+        // sistema: así cabe entero en la esfera, sin tener que desplazarse.
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        float sizeDp = Math.min(m.widthPixels, m.heightPixels) / m.density;
+        k = Math.max(0.7f, Math.min(1.15f, sizeDp / 225f));
         column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setGravity(Gravity.CENTER_HORIZONTAL);
-        scroll.addView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        // Si aun así no cabe (nombres muy largos), se encoge un poco.
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, orr, ob) -> fit());
+        column.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, orr, ob) -> fit());
         setContentView(root);
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -126,12 +130,23 @@ public class MainActivity extends Activity implements Store.Listener {
 
     // ─── Pintado ────────────────────────────────────────────────────────
 
+    private void fit() {
+        int avail = root.getHeight();
+        int h = column.getHeight();
+        if (avail <= 0 || h <= 0) return;
+        float scale = Math.min(1f, avail * 0.93f / h);
+        if (Math.abs(column.getScaleX() - scale) > 0.01f) {
+            column.setScaleX(scale);
+            column.setScaleY(scale);
+        }
+    }
+
     private void render() {
         column.removeAllViews();
         ring = null;
         showingRest = false;
         int pad = dp(22);
-        column.setPadding(pad, dp(30), pad, dp(44));
+        column.setPadding(pad, dp(12), pad, dp(12));
 
         if (!store.hasSession()) {
             renderIdle();
@@ -180,9 +195,10 @@ public class MainActivity extends Activity implements Store.Listener {
 
     private void renderSet(JSONObject step) {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
-        column.setPadding(dp(30), dp(36), dp(30), dp(24));
+        column.setPadding(dp(30), dp(10), dp(30), dp(8));
         TextView name = text(step.optString("name"), 13, TEXT, true);
         name.setMaxLines(2);
+        name.setPadding(dp(8), 0, dp(8), 0);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         column.addView(name);
         String label = step.optString("label");
@@ -198,7 +214,7 @@ public class MainActivity extends Activity implements Store.Listener {
         big.setOnClickListener(v -> { editing = true; editField = 0; render(); });
         column.addView(big);
         String info = step.optString("info");
-        TextView hint = text(info.isEmpty() ? "toca para cambiar" : info + " · toca para cambiar", 10, DIM, false);
+        TextView hint = text(info.isEmpty() ? "toca para cambiar" : info, 10, DIM, false);
         hint.setOnClickListener(v -> { editing = true; editField = 0; render(); });
         column.addView(hint);
         space(8);
@@ -224,13 +240,12 @@ public class MainActivity extends Activity implements Store.Listener {
         column.addView(done, lp);
         space(6);
         column.addView(text(store.doneCount() + "/" + store.totalCount() + " series", 10, DIM, false));
-        scroll.scrollTo(0, 0);
     }
 
     /** Cambiar peso y reps: − / + o girando el bisel (cambia el campo marcado). */
     private void renderEdit(JSONObject step) {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
-        column.setPadding(dp(18), dp(30), dp(18), dp(30));
+        column.setPadding(dp(18), dp(10), dp(18), dp(10));
         TextView name = text(step.optString("name"), 12, DIM, false);
         name.setMaxLines(1);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -245,7 +260,6 @@ public class MainActivity extends Activity implements Store.Listener {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(110), dp(44));
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         column.addView(ok, lp);
-        scroll.scrollTo(0, 0);
     }
 
     private void changeKg(JSONObject step, int sign) {
@@ -291,7 +305,7 @@ public class MainActivity extends Activity implements Store.Listener {
 
     private void renderEffort(JSONObject step) {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
-        column.setPadding(dp(16), dp(32), dp(16), dp(24));
+        column.setPadding(dp(18), dp(10), dp(18), dp(6));
         column.addView(text("¿Cómo ha ido?", 14, TEXT, true));
         column.addView(text(fmtKg(kg) + " kg × " + reps, 11, DIM, false));
         space(6);
@@ -307,7 +321,7 @@ public class MainActivity extends Activity implements Store.Listener {
             for (int c = 0; c < 2; c++) {
                 String[] l = levels[r * 2 + c];
                 TextView b = button(l[1], Color.parseColor(l[2]), TEXT, 46);
-                b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                b.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(13));
                 b.setOnClickListener(v -> {
                     v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
                     finishSet(step, l[0]);
@@ -325,7 +339,6 @@ public class MainActivity extends Activity implements Store.Listener {
         back.setPadding(0, dp(2), 0, dp(6));
         back.setOnClickListener(v -> { askingEffort = false; render(); });
         column.addView(back);
-        scroll.scrollTo(0, 0);
     }
 
     private void finishSet(JSONObject step, String effort) {
@@ -339,7 +352,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private void renderRest(JSONObject rest) {
         showingRest = true;
         column.setGravity(Gravity.CENTER_HORIZONTAL);
-        column.setPadding(dp(10), dp(24), dp(10), dp(24));
+        column.setPadding(dp(12), dp(8), dp(12), dp(8));
 
         // −30 · cuenta atrás · +30
         LinearLayout row = new LinearLayout(this);
@@ -347,19 +360,19 @@ public class MainActivity extends Activity implements Store.Listener {
         row.setGravity(Gravity.CENTER);
         TextView minus = button("−30", CARD, TEXT, 40);
         TextView plus = button("+30", CARD, TEXT, 40);
-        minus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        minus.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(12));
+        plus.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(12));
         minus.setOnClickListener(v -> store.restAction("sub30"));
         plus.setOnClickListener(v -> store.restAction("add30"));
         ring = new RingView(this);
         long left = rest.optLong("endAt") - System.currentTimeMillis();
         ring.set(left, rest.optLong("total", 1));
-        row.addView(minus, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(112), dp(112));
-        rp.setMargins(dp(6), 0, dp(6), 0);
+        row.addView(minus, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(102), dp(102));
+        rp.setMargins(dp(4), 0, dp(4), 0);
         row.addView(ring, rp);
-        row.addView(plus, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(112)));
+        row.addView(plus, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(102)));
         space(4);
 
         String ex = rest.optString("exercise");
@@ -382,12 +395,11 @@ public class MainActivity extends Activity implements Store.Listener {
         }
         space(6);
         TextView skip = button("Saltar", ACCENT, TEXT, 38);
-        skip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        skip.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(13));
         skip.setOnClickListener(v -> store.restAction("skip"));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(100), dp(38));
         sp.gravity = Gravity.CENTER_HORIZONTAL;
         column.addView(skip, sp);
-        scroll.scrollTo(0, 0);
     }
 
     // ─── Piezas ─────────────────────────────────────────────────────────
@@ -400,8 +412,8 @@ public class MainActivity extends Activity implements Store.Listener {
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView minus = button("−", CARD, TEXT, 44);
         TextView plus = button("+", CARD, TEXT, 44);
-        minus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        minus.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(22));
+        plus.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(22));
         minus.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); onDelta.apply(-1); });
         plus.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); onDelta.apply(1); });
 
@@ -423,7 +435,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private TextView text(String s, int sp, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(sp));
         t.setTextColor(color);
         t.setGravity(Gravity.CENTER);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
@@ -451,8 +463,13 @@ public class MainActivity extends Activity implements Store.Listener {
         column.addView(v, new LinearLayout.LayoutParams(1, dp(heightDp)));
     }
 
+    /** Tamaño de letra en píxeles, a escala de la pantalla. */
+    private float px(float sp) {
+        return sp * getResources().getDisplayMetrics().density * k;
+    }
+
     private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
+        return Math.round(v * getResources().getDisplayMetrics().density * k);
     }
 
     private static double parse(String s) {

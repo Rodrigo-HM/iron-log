@@ -36,6 +36,8 @@ public class ScreensTest {
             .put("done", 4).put("total", 22).put("steps", steps);
     }
 
+    private String prefix = "";
+
     private void shot(ActivityController<MainActivity> c, String name) throws Exception {
         ShadowLooper.idleMainLooper();
         View root = c.get().getWindow().getDecorView();
@@ -52,13 +54,27 @@ public class ScreensTest {
         cv.drawPath(outside, clear);
         File dir = new File("build/capturas");
         dir.mkdirs();
-        try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
+        try (FileOutputStream out = new FileOutputStream(new File(dir, prefix + name + ".png"))) {
             bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
         }
     }
 
     @Test
     public void screens() throws Exception {
+        prefix = "";
+        all();
+    }
+
+    /** Galaxy Watch pequeño (40 mm) y letra del sistema grande. */
+    @Test
+    @Config(sdk = 34, qualifiers = "w192dp-h192dp-round-watch-xhdpi")
+    public void small() throws Exception {
+        prefix = "p-";
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f);
+        all();
+    }
+
+    private void all() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         Store store = Store.get(c.get());
         store.onSnapshot(null);
