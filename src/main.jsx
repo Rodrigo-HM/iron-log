@@ -1,11 +1,21 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
+import { Capacitor } from '@capacitor/core';
 import App from './App.jsx';
+import { initNativeAuth } from './lib/nativeAuth';
 
 const ACTIVE_SESSION_KEY = 'iron_log_active_session';
 
-const updateSW = registerSW({
+// En la app Android los archivos van dentro del APK: el service worker solo
+// serviría versiones viejas tras actualizar, así que allí no se registra.
+const isNativeApp = Capacitor.isNativePlatform();
+if (isNativeApp && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
+}
+initNativeAuth();
+
+const updateSW = isNativeApp ? () => {} : registerSW({
   onNeedRefresh() {
     const tryApply = () => {
       const hasActive = !!localStorage.getItem(ACTIVE_SESSION_KEY);

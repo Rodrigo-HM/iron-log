@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { signInWithGoogle } from '../lib/nativeAuth';
 
 export function LoginView() {
   const [email, setEmail] = useState('');
@@ -10,11 +11,9 @@ export function LoginView() {
 
   const handleGoogle = async () => {
     setLoading(true);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin }
-    });
-    if (error) { setMessage(error.message); setLoading(false); }
+    const { error } = await signInWithGoogle();
+    if (error) { setMessage(error.message); }
+    setLoading(false);
   };
 
   const handleSubmit = async (e) => {
