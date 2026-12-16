@@ -1,0 +1,299 @@
+package com.rodrigohm.ironlog;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
+
+/**
+ * Cronómetro de descanso nativo.
+ *
+ * Servicio en primer plano: Android no lo congela con la pantalla bloqueada.
+ * - Notificación fija con cuenta atrás y botones "+30 s" y "Saltar".
+ * - Pitidos en los instantes indicados (por defecto a falta de 2 y 1 s y al
+ *   final), por el canal de música (se oyen en los cascos) y pidiendo foco de
+ *   audio "transitorio con atenuación": Spotify baja el volumen, no se para.
+ * - Al terminar: vibración y aviso "Descanso terminado" (sale también en el
+ *   reloj si está emparejado).
+ */
+public class RestTimerService extends Service {
+
+    static final String ACTION_START = "com.rodrigohm.ironlog.REST_START";
+    static final String ACTION_ADD_30 = "com.rodrigohm.ironlog.REST_ADD_30";
+    static final String ACTION_SKIP = "com.rodrigohm.ironlog.REST_SKIP";
+    static final String ACTION_CANCEL_SILENT = "com.rodrigohm.ironlog.REST_CANCEL";
+
+    static final String EXTRA_END_AT = "endAt";
+    static final String EXTRA_TITLE = "title";
+    static final String EXTRA_BODY = "body";
+    static final String EXTRA_OFFSETS = "offsets";
+
+    private static final String CHANNEL_RUNNING = "rest_timer_running";
+    private static final String CHANNEL_DONE = "rest_timer_done";
+    private static final int NOTIF_RUNNING = 4101;
+    private static final int NOTIF_DONE = 4102;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private PowerManager.WakeLock wakeLock;
+    private AudioManager audioManager;
+    private AudioFocusRequest focusRequest;
+    private ToneGenerator toneGenerator;
+
+    private long endAt = 0;
+    private String title = "Descanso";
+    private String body = "";
+    private long[] offsets = new long[] { -2000, -1000, 0 };
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        createChannels();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent != null ? intent.getAction() : null;
+        if (ACTION_START.equals(action)) {
+            endAt = intent.getLongExtra(EXTRA_END_AT, System.currentTimeMillis());
+            title = valueOr(intent.getStringExtra(EXTRA_TITLE), "Descanso");
+            body = valueOr(intent.getStringExtra(EXTRA_BODY), "");
+            long[] o = intent.getLongArrayExtra(EXTRA_OFFSETS);
+            if (o != null && o.length > 0) offsets = o;
+            goForeground();
+            schedule();
+        } else if (ACTION_ADD_30.equals(action)) {
+            if (endAt > 0) {
+                endAt += 30_000;
+                goForeground();
+                schedule();
+                RestTimerPlugin.emit("changed", endAt);
+            }
+        } else if (ACTION_SKIP.equals(action)) {
+            stopTimer();
+            RestTimerPlugin.emit("cancelled", null);
+        } else if (ACTION_CANCEL_SILENT.equals(action)) {
+            stopTimer();
+        } else {
+            // Reinicio del sistema sin datos: no hay cronómetro que mantener.
+            stopTimer();
+        }
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        releaseAudio();
+        releaseWakeLock();
+        super.onDestroy();
+    }
+
+    // ─── Programación ───────────────────────────────────────────────────
+
+    private void schedule() {
+        handler.removeCallbacksAndMessages(null);
+        long now = System.currentTimeMillis();
+        acquireWakeLock(Math.max(0, endAt - now) + 10_000);
+        for (int i = 0; i < offsets.length; i++) {
+            final boolean last = offsets[i] >= 0;
+            long at = endAt + offsets[i];
+            long delay = at - now;
+            if (delay < -500) continue;
+            handler.postDelayed(() -> beep(last), Math.max(0, delay));
+        }
+        handler.postDelayed(this::finish, Math.max(0, endAt - now));
+    }
+
+    private void finish() {
+        handler.removeCallbacksAndMessages(null);
+        vibrate();
+        showDoneNotification();
+        // Deja sonar el último pitido antes de soltar el foco de audio.
+        handler.postDelayed(() -> {
+            stopTimer();
+        }, 700);
+        RestTimerPlugin.emit("finished", endAt);
+        endAt = 0;
+    }
+
+    private void stopTimer() {
+        handler.removeCallbacksAndMessages(null);
+        endAt = 0;
+        releaseAudio();
+        releaseWakeLock();
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        stopSelf();
+    }
+
+    // ─── Sonido y vibración ─────────────────────────────────────────────
+
+    private void beep(boolean last) {
+        try {
+            requestFocus();
+            if (toneGenerator == null) toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
+            toneGenerator.startTone(last ? ToneGenerator.TONE_PROP_BEEP2 : ToneGenerator.TONE_PROP_BEEP, last ? 350 : 180);
+        } catch (Exception ignored) {
+            // Sin sonido: queda la vibración y el aviso.
+        }
+    }
+
+    private void requestFocus() {
+        if (audioManager == null || focusRequest != null) return;
+        AudioAttributes attrs = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(attrs)
+                .setOnAudioFocusChangeListener(change -> {})
+                .build();
+            audioManager.requestAudioFocus(focusRequest);
+        }
+    }
+
+    private void releaseAudio() {
+        if (audioManager != null && focusRequest != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioManager.abandonAudioFocusRequest(focusRequest);
+        }
+        focusRequest = null;
+        if (toneGenerator != null) {
+            toneGenerator.release();
+            toneGenerator = null;
+        }
+    }
+
+    private void vibrate() {
+        long[] pattern = new long[] { 0, 250, 120, 250, 120, 400 };
+        try {
+            Vibrator v;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                v = vm.getDefaultVibrator();
+            } else {
+                v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (v != null) v.vibrate(VibrationEffect.createWaveform(pattern, -1));
+        } catch (Exception ignored) {}
+    }
+
+    // ─── Notificaciones ─────────────────────────────────────────────────
+
+    private void createChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        NotificationChannel running = new NotificationChannel(CHANNEL_RUNNING, "Cronómetro de descanso", NotificationManager.IMPORTANCE_LOW);
+        running.setDescription("Cuenta atrás del descanso entre series");
+        running.setShowBadge(false);
+        NotificationChannel done = new NotificationChannel(CHANNEL_DONE, "Fin del descanso", NotificationManager.IMPORTANCE_HIGH);
+        done.setDescription("Aviso al terminar el descanso");
+        done.setSound(null, null);
+        done.enableVibration(true);
+        done.setVibrationPattern(new long[] { 0, 250, 120, 250 });
+        nm.createNotificationChannel(running);
+        nm.createNotificationChannel(done);
+    }
+
+    private PendingIntent openAppIntent() {
+        Intent open = new Intent(this, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private PendingIntent serviceIntent(String action, int requestCode) {
+        Intent i = new Intent(this, RestTimerService.class);
+        i.setAction(action);
+        return PendingIntent.getService(this, requestCode, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private Notification buildRunningNotification() {
+        return new NotificationCompat.Builder(this, CHANNEL_RUNNING)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setWhen(endAt)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(openAppIntent())
+            .addAction(0, "+30 s", serviceIntent(ACTION_ADD_30, 1))
+            .addAction(0, "Saltar", serviceIntent(ACTION_SKIP, 2))
+            .build();
+    }
+
+    private void goForeground() {
+        Notification n = buildRunningNotification();
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            : 0;
+        ServiceCompat.startForeground(this, NOTIF_RUNNING, n, type);
+    }
+
+    private void showDoneNotification() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        Notification n = new NotificationCompat.Builder(this, CHANNEL_DONE)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Descanso terminado")
+            .setContentText(body.isEmpty() ? "¡A por la siguiente serie!" : body)
+            .setAutoCancel(true)
+            .setTimeoutAfter(60_000)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(openAppIntent())
+            .build();
+        try {
+            nm.notify(NOTIF_DONE, n);
+        } catch (SecurityException ignored) {
+            // Sin permiso de notificaciones: quedan los pitidos y la vibración.
+        }
+    }
+
+    // ─── Wake lock ──────────────────────────────────────────────────────
+
+    private void acquireWakeLock(long timeoutMs) {
+        releaseWakeLock();
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm == null) return;
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "IronLog:RestTimer");
+        wakeLock.setReferenceCounted(false);
+        wakeLock.acquire(timeoutMs);
+    }
+
+    private void releaseWakeLock() {
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        wakeLock = null;
+    }
+
+    private static String valueOr(String s, String fallback) {
+        return s == null ? fallback : s;
+    }
+}

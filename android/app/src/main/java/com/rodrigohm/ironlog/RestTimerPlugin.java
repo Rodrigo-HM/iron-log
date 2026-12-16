@@ -1,0 +1,99 @@
+package com.rodrigohm.ironlog;
+
+import android.Manifest;
+import android.content.Intent;
+import android.os.Build;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+
+/**
+ * Puente entre la web (src/lib/restTimer.js) y RestTimerService.
+ * Eventos hacia la web: "finished", "changed" {endAt} y "cancelled".
+ */
+@CapacitorPlugin(
+    name = "RestTimer",
+    permissions = { @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }) }
+)
+public class RestTimerPlugin extends Plugin {
+
+    private static RestTimerPlugin instance;
+
+    @Override
+    public void load() {
+        instance = this;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (instance == this) instance = null;
+    }
+
+    static void emit(String event, Long endAt) {
+        RestTimerPlugin p = instance;
+        if (p == null) return;
+        JSObject data = new JSObject();
+        if (endAt != null) data.put("endAt", endAt);
+        p.notifyListeners(event, data, true);
+    }
+
+    @PluginMethod
+    public void start(PluginCall call) {
+        Double endAtD = call.getDouble("endAt");
+        if (endAtD == null) {
+            call.reject("endAt requerido");
+            return;
+        }
+        long[] offsets = new long[] { -2000, -1000, 0 };
+        JSArray arr = call.getArray("beepOffsetsMs");
+        if (arr != null) {
+            try {
+                offsets = new long[arr.length()];
+                for (int i = 0; i < arr.length(); i++) offsets[i] = arr.getLong(i);
+            } catch (Exception ignored) {
+                offsets = new long[] { -2000, -1000, 0 };
+            }
+        }
+        Intent intent = new Intent(getContext(), RestTimerService.class);
+        intent.setAction(RestTimerService.ACTION_START);
+        intent.putExtra(RestTimerService.EXTRA_END_AT, endAtD.longValue());
+        intent.putExtra(RestTimerService.EXTRA_TITLE, call.getString("title", "Descanso"));
+        intent.putExtra(RestTimerService.EXTRA_BODY, call.getString("body", ""));
+        intent.putExtra(RestTimerService.EXTRA_OFFSETS, offsets);
+        try {
+            ContextCompat.startForegroundService(getContext(), intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("No se pudo arrancar el cronómetro: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void cancel(PluginCall call) {
+        Intent intent = new Intent(getContext(), RestTimerService.class);
+        intent.setAction(RestTimerService.ACTION_CANCEL_SILENT);
+        try {
+            getContext().startService(intent);
+        } catch (Exception ignored) {
+            // Si el servicio no está en marcha no hay nada que cancelar.
+        }
+        call.resolve();
+    }
+
+    @Override
+    @PluginMethod
+    public void requestPermissions(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            JSObject res = new JSObject();
+            res.put("notifications", "granted");
+            call.resolve(res);
+            return;
+        }
+        super.requestPermissions(call);
+    }
+}

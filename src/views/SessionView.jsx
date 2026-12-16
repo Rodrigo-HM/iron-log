@@ -3,26 +3,7 @@ import { getExerciseHistory, DEFAULT_INCREMENT } from '../lib/workouts';
 import { generateSuggestion, calcBackoffWeight, EFFORT_LEVELS, detectDeload } from '../lib/progression';
 import { saveActiveSession, loadActiveSession, clearActiveSession } from '../lib/storage';
 import { useTapInput } from '../lib/useTapInput';
-import { scheduleRestEnd, cancelRestEnd, pingRestEnd, ensureNotificationPermission } from '../lib/restNotification';
-
-// ─── BEEP ─────────────────────────────────────────────────────────────────
-
-function beep({ frequency = 880, duration = 80, volume = 0.3, type = 'sine' } = {}) {
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.type = type;
-    osc.frequency.value = frequency;
-    gain.gain.setValueAtTime(volume, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration / 1000);
-    osc.start(ctx.currentTime);
-    osc.stop(ctx.currentTime + duration / 1000);
-    osc.onended = () => ctx.close();
-  } catch {}
-}
+import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn } from '../lib/restTimer';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────
 
@@ -61,94 +42,47 @@ function fmtTime(sec) {
 }
 
 // ─── REST TIMER ───────────────────────────────────────────────────────────
+// La cuenta atrás, los pitidos y la notificación los lleva lib/restTimer.js
+// (nativo en la app Android, web en navegador / iOS). Aquí solo se pinta.
 
-function RestTimer({ seconds, onDone, hidden = false }) {
-  const endTimeRef = useRef(Date.now() + seconds * 1000);
+function RestTimer({ seconds, label, onDone, hidden = false }) {
+  const endAtRef = useRef(Date.now() + seconds * 1000);
   const [remaining, setRemaining] = useState(seconds);
   const onDoneRef = useRef(onDone);
-  const finalSequenceFiredRef = useRef(false);
-  const finalSequenceTimeoutsRef = useRef([]);
   onDoneRef.current = onDone;
 
-  const fireFinalSequence = useCallback((msUntilEnd) => {
-    if (finalSequenceFiredRef.current) return;
-    finalSequenceFiredRef.current = true;
-    const finalDelay = Math.max(0, msUntilEnd);
-    const beepSoft = () => beep({ frequency: 880, duration: 180, volume: 0.35 });
-    const beepEnd = () => beep({ frequency: 1760, duration: 300, volume: 0.4 });
-    finalSequenceTimeoutsRef.current.push(setTimeout(beepSoft, 0));
-    finalSequenceTimeoutsRef.current.push(setTimeout(beepSoft, 1000));
-    finalSequenceTimeoutsRef.current.push(setTimeout(beepEnd, finalDelay));
-  }, []);
-
   useEffect(() => {
+    const myEnd = endAtRef.current;
+    startRest({ endAt: myEnd, title: 'Descanso', body: label ? `Siguiente: ${label}` : '' });
+    const off = onFinish(() => {
+      setRemaining(0);
+      setTimeout(() => onDoneRef.current?.(), 0);
+    });
+    const interval = setInterval(() => {
+      const rest = getRest();
+      if (rest) endAtRef.current = rest.endAt;
+      setRemaining(Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000)));
+    }, 250);
     return () => {
-      finalSequenceTimeoutsRef.current.forEach(clearTimeout);
-      finalSequenceTimeoutsRef.current = [];
-    };
-  }, []);
-
-  // Programar notificación al montar y cancelarla al desmontar.
-  // Heartbeat: re-pingear al SW periódicamente y al volver a primer plano,
-  // para que re-arme su setTimeout si el navegador lo había suspendido.
-  useEffect(() => {
-    scheduleRestEnd(seconds * 1000);
-    const heartbeat = setInterval(() => { pingRestEnd(); }, 10000);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') pingRestEnd();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      clearInterval(heartbeat);
-      document.removeEventListener('visibilitychange', onVisible);
-      cancelRestEnd();
+      off();
+      clearInterval(interval);
+      const rest = getRest();
+      if (rest && rest.endAt === endAtRef.current) cancelRest();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    const tick = () => {
-      const msLeft = endTimeRef.current - Date.now();
-      const left = Math.round(msLeft / 1000);
-      if (msLeft <= 2000) {
-        fireFinalSequence(msLeft);
-      }
-      if (msLeft <= 0) {
-        clearInterval(interval);
-        setRemaining(0);
-        setTimeout(() => onDoneRef.current?.(), 0);
-        return;
-      }
-      setRemaining(left);
-    };
-    const interval = setInterval(tick, 500);
-    return () => clearInterval(interval);
-  }, [fireFinalSequence]);
-
-  // Al volver de background, recalcular inmediatamente sin esperar al próximo tick
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        const left = Math.max(0, Math.round((endTimeRef.current - Date.now()) / 1000));
-        setRemaining(left);
-        if (left === 0) setTimeout(() => onDoneRef.current?.(), 0);
-      }
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, []);
-
-  const handleAdjust = (delta) => {
-    endTimeRef.current += delta * 1000;
-    setRemaining(r => Math.max(0, r + delta));
-    const newDelay = endTimeRef.current - Date.now();
-    if (newDelay > 2000 && finalSequenceFiredRef.current) {
-      finalSequenceTimeoutsRef.current.forEach(clearTimeout);
-      finalSequenceTimeoutsRef.current = [];
-      finalSequenceFiredRef.current = false;
+  const handleAdjust = async (delta) => {
+    const end = await adjustRest(delta);
+    if (end) {
+      endAtRef.current = end;
+      setRemaining(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
     }
-    if (newDelay > 0) scheduleRestEnd(newDelay);
-    else cancelRestEnd();
+  };
+
+  const handleSkip = async () => {
+    await cancelRest();
+    onDoneRef.current?.();
   };
 
   const pct = Math.max(0, remaining / seconds);
@@ -167,7 +101,7 @@ function RestTimer({ seconds, onDone, hidden = false }) {
           strokeDasharray={circumference}
           strokeDashoffset={dashoffset}
           strokeLinecap="round"
-          style={{ transform: 'rotate(-90deg)', transformOrigin: '32px 32px', transition: 'stroke-dashoffset 1s linear' }}
+          style={{ transform: 'rotate(-90deg)', transformOrigin: '32px 32px', transition: 'stroke-dashoffset 0.25s linear' }}
         />
         <text x="32" y="37" textAnchor="middle" fill="var(--text)" fontSize="14" fontFamily="'JetBrains Mono', monospace" fontWeight="700">
           {fmtTime(remaining)}
@@ -176,7 +110,7 @@ function RestTimer({ seconds, onDone, hidden = false }) {
       <div className="timer-controls">
         <button className="timer-adj-btn" onClick={() => handleAdjust(-30)}>−30s</button>
         <button className="timer-adj-btn" onClick={() => handleAdjust(30)}>+30s</button>
-        <button className="timer-skip-btn" onClick={onDone}>Saltar</button>
+        <button className="timer-skip-btn" onClick={handleSkip}>Saltar</button>
       </div>
     </div>
   );
@@ -435,6 +369,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
         <RestTimer
           key={timerKey}
           seconds={timerSeconds}
+          label={exercise.name}
           onDone={onTimerDone}
           hidden={!expanded}
         />
@@ -513,7 +448,11 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const intervalRef = useRef(null);
 
   useEffect(() => {
-    return () => clearInterval(intervalRef.current);
+    return () => {
+      clearInterval(intervalRef.current);
+      keepScreenOn(false);
+      cancelRest();
+    };
   }, []);
 
   const RESUME_AUTO_MS = 30 * 60 * 1000;
@@ -525,6 +464,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     const baseElapsed = saved.elapsed ?? 0;
     startTimeRef.current = Date.now() - baseElapsed * 1000;
     setElapsed(baseElapsed);
+    keepScreenOn(true);
     intervalRef.current = setInterval(() => {
       setElapsed(Math.floor((Date.now() - startTimeRef.current) / 1000));
     }, 1000);
@@ -626,7 +566,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     intervalRef.current = setInterval(() => {
       setElapsed(Math.floor((Date.now() - startTimeRef.current) / 1000));
     }, 1000);
-    ensureNotificationPermission();
+    ensureTimerPermissions();
+    keepScreenOn(true);
   };
 
   const handleStart = () => {

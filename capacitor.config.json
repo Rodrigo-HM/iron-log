@@ -1,0 +1,8 @@
+{
+  "appId": "com.rodrigohm.ironlog",
+  "appName": "Iron Log",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#0a0a0a"
+  }
+}

@@ -1,0 +1,81 @@
+name: App Android (APK)
+
+# Compila el APK en cada cambio de la app y lo publica como versión
+# descargable desde el móvil (pestaña Releases del repo).
+on:
+  push:
+    branches: [master, 'claude/**']
+    paths:
+      - 'src/**'
+      - 'android/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - 'vite.config.js'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Web
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Clave de firma
+        env:
+          KEYSTORE_B64: ${{ secrets.IRONLOG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ironlog.keystore"
+            echo "IRONLOG_KEYSTORE=$RUNNER_TEMP/ironlog.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin el secreto IRONLOG_KEYSTORE_B64: el APK no se podrá instalar encima de versiones anteriores."
+          fi
+
+      - name: APK
+        env:
+          IRONLOG_KEYSTORE_PASSWORD: ${{ secrets.IRONLOG_KEYSTORE_PASSWORD }}
+          IRONLOG_KEY_ALIAS: ironlog
+          IRONLOG_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          cd android
+          ./gradlew assembleRelease --no-daemon
+          mkdir -p ../salida
+          cp app/build/outputs/apk/release/app-release.apk "../salida/iron-log-${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iron-log-apk
+          path: salida/*.apk
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Iron Log Android ${{ github.run_number }} (${{ github.ref_name }})
+          prerelease: ${{ github.ref_name != 'master' }}
+          files: salida/*.apk
+          body: |
+            APK de Iron Log compilado desde `${{ github.ref_name }}` (${{ github.sha }}).
+            Para instalar: descárgalo desde el móvil y ábrelo (permite "instalar apps desconocidas" la primera vez).
