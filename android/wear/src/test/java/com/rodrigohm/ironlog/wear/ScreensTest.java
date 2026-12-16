@@ -1,0 +1,109 @@
+package com.rodrigohm.ironlog.wear;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.View;
+import java.io.File;
+import java.io.FileOutputStream;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowLooper;
+
+/** Pinta las pantallas del reloj en PNG (build/capturas) para revisarlas. */
+@RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = 34, qualifiers = "w225dp-h225dp-round-watch-xhdpi")
+public class ScreensTest {
+
+    private static JSONObject step(int ex, int set, String name, String label, String setText, String kg, String reps, double kgStep, boolean effort, int rest, String info) throws Exception {
+        return new JSONObject().put("ex", ex).put("set", set).put("name", name).put("label", label).put("setText", setText)
+            .put("kg", kg).put("reps", reps).put("kgStep", kgStep).put("effort", effort).put("rest", rest).put("info", info);
+    }
+
+    private static JSONObject snapshot() throws Exception {
+        JSONArray steps = new JSONArray()
+            .put(step(0, 0, "Press banca plano con barra", "TOP", "Serie 1 de 3", "100", "8", 2.5, true, 240, "Objetivo: 100 kg × 8"))
+            .put(step(0, 1, "Press banca plano con barra", "B1", "Serie 2 de 3", "90", "9", 2.5, false, 180, "Objetivo: 90 kg × 9"))
+            .put(step(1, 0, "Elevaciones laterales en polea", "1", "Serie 1 de 3", "7.5", "15", 1, false, 90, "Última vez: 7,5 kg × 14"));
+        return new JSONObject().put("v", 1).put("sid", "0-2026-12-16").put("title", "Torso A").put("ack", 0)
+            .put("done", 4).put("total", 22).put("steps", steps);
+    }
+
+    private void shot(ActivityController<MainActivity> c, String name) throws Exception {
+        ShadowLooper.idleMainLooper();
+        View root = c.get().getWindow().getDecorView();
+        int w = root.getWidth(), h = root.getHeight();
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(bmp));
+        // Máscara redonda, como la pantalla del reloj.
+        android.graphics.Paint clear = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        clear.setColor(0xFF444444);
+        Canvas cv = new Canvas(bmp);
+        android.graphics.Path outside = new android.graphics.Path();
+        outside.setFillType(android.graphics.Path.FillType.INVERSE_WINDING);
+        outside.addCircle(w / 2f, h / 2f, Math.min(w, h) / 2f, android.graphics.Path.Direction.CW);
+        cv.drawPath(outside, clear);
+        File dir = new File("build/capturas");
+        dir.mkdirs();
+        try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+
+    @Test
+    public void screens() throws Exception {
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        Store store = Store.get(c.get());
+        store.onSnapshot(null);
+        shot(c, "1-sin-entreno");
+
+        store.onSnapshot(snapshot());
+        shot(c, "2-serie");
+
+        findByText(c.get().getWindow().getDecorView(), "100 kg × 8").performClick();
+        shot(c, "2b-cambiar");
+        findByText(c.get().getWindow().getDecorView(), "+").performClick();
+        findByText(c.get().getWindow().getDecorView(), "OK").performClick();
+        shot(c, "2c-cambiado");
+        // "Hecha" en un básico → pregunta el esfuerzo.
+        View done = findByText(c.get().getWindow().getDecorView(), "✓  Hecha");
+        done.performClick();
+        shot(c, "3-esfuerzo");
+
+        View hard = findByText(c.get().getWindow().getDecorView(), "Justo");
+        hard.performClick();
+        ShadowLooper.idleMainLooper();
+        shot(c, "4-descanso");
+
+        store.restAction("skip");
+        shot(c, "5-siguiente");
+        JSONObject sn = snapshot();
+        sn.put("steps", new JSONArray().put(step(3, 1, "Extensión de cuádriceps en máquina", "2", "Serie 2 de 4", "", "", 5, false, 90, "")));
+        store.onSnapshot(sn);
+        shot(c, "5b-sin-peso");
+
+        JSONObject last = snapshot();
+        last.put("steps", new JSONArray());
+        store.onSnapshot(last);
+        shot(c, "6-fin");
+    }
+
+    private static View findByText(View v, String text) {
+        if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) return v;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View r = findByText(g.getChildAt(i), text);
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+}

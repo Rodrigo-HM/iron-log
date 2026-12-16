@@ -51,6 +51,9 @@ public class RestTimerService extends Service {
     static final String ACTION_SUB_30 = "com.rodrigohm.ironlog.REST_SUB_30";
     static final String ACTION_SKIP = "com.rodrigohm.ironlog.REST_SKIP";
     static final String ACTION_CANCEL_SILENT = "com.rodrigohm.ironlog.REST_CANCEL";
+    /** Entreno con reloj: extra "active". Ver goIdle(). */
+    static final String ACTION_SESSION = "com.rodrigohm.ironlog.REST_SESSION";
+    static final String EXTRA_ACTIVE = "active";
 
     static final String EXTRA_END_AT = "endAt";
     static final String EXTRA_TITLE = "title";
@@ -95,6 +98,16 @@ public class RestTimerService extends Service {
     private String lastText = "";
     private long totalMs = 1;
 
+    /** El servicio está en marcha (en primer plano). */
+    static volatile boolean running = false;
+    /**
+     * Entreno con el reloj conectado: entre descansos el servicio no se para,
+     * se queda en primer plano con un aviso discreto ("Entreno en curso").
+     * Así, cuando el reloj marca una serie con el móvil bloqueado, Android
+     * deja arrancar el siguiente descanso aquí.
+     */
+    private static volatile boolean watchSession = false;
+
     @Override
     public IBinder onBind(Intent intent) {
         return null;
@@ -121,14 +134,21 @@ public class RestTimerService extends Service {
             setText = valueOr(intent.getStringExtra(EXTRA_SET_TEXT), "");
             lastText = valueOr(intent.getStringExtra(EXTRA_LAST_TEXT), "");
             totalMs = Math.max(1, endAt - System.currentTimeMillis());
-            goForeground();
+            if (!goForeground()) {
+                // Android no deja ponerlo en primer plano desde segundo plano
+                // (orden del reloj con la app cerrada): el reloj lleva su descanso.
+                stopTimer();
+                return START_NOT_STICKY;
+            }
             schedule();
+            publishRest("start");
         } else if (ACTION_ADD_30.equals(action)) {
             if (endAt > 0) {
                 endAt += 30_000;
                 totalMs = Math.max(totalMs, endAt - System.currentTimeMillis());
                 goForeground();
                 schedule();
+                publishRest("changed");
                 RestTimerPlugin.emit("changed", endAt);
             }
         } else if (ACTION_SUB_30.equals(action)) {
@@ -137,13 +157,22 @@ public class RestTimerService extends Service {
                 endAt = Math.max(now + 1_000, endAt - 30_000);
                 goForeground();
                 schedule();
+                publishRest("changed");
                 RestTimerPlugin.emit("changed", endAt);
             }
         } else if (ACTION_SKIP.equals(action)) {
-            stopTimer();
+            boolean wasResting = endAt > 0;
+            stopOrIdle();
+            if (wasResting) publishRest("skip");
             RestTimerPlugin.emit("cancelled", null);
         } else if (ACTION_CANCEL_SILENT.equals(action)) {
-            stopTimer();
+            boolean wasResting = endAt > 0;
+            stopOrIdle();
+            if (wasResting) publishRest("cancel");
+        } else if (ACTION_SESSION.equals(action)) {
+            watchSession = intent.getBooleanExtra(EXTRA_ACTIVE, false);
+            if (endAt <= 0) stopOrIdle();
+            else goForeground(); // ya en primer plano: solo se repite el aviso
         } else {
             // Reinicio del sistema sin datos: no hay cronómetro que mantener.
             stopTimer();
@@ -153,6 +182,7 @@ public class RestTimerService extends Service {
 
     @Override
     public void onDestroy() {
+        running = false;
         handler.removeCallbacksAndMessages(null);
         releaseAudio();
         releaseWakeLock();
@@ -206,11 +236,50 @@ public class RestTimerService extends Service {
         vibrate();
         showDoneNotification();
         // Deja sonar el último pitido antes de soltar el foco de audio.
-        handler.postDelayed(() -> {
-            stopTimer();
-        }, 900);
+        handler.postDelayed(this::stopOrIdle, 900);
         RestTimerPlugin.emit("finished", endAt);
         endAt = 0;
+        publishRest("finished");
+    }
+
+    /** Sin descanso: se para, o se queda esperando si hay entreno con reloj. */
+    private void stopOrIdle() {
+        if (!watchSession) {
+            stopTimer();
+            return;
+        }
+        handler.removeCallbacksAndMessages(null);
+        endAt = 0;
+        releaseAudio();
+        releaseWakeLock();
+        Notification n = new NotificationCompat.Builder(this, CHANNEL_RUNNING)
+            .setSmallIcon(R.drawable.ic_stat_ironlog)
+            .setColor(ACCENT)
+            .setContentTitle("Entreno en curso")
+            .setContentText("Reloj conectado: marca las series desde la muñeca")
+            .setShowWhen(false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(openAppIntent())
+            .build();
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            : 0;
+        try {
+            ServiceCompat.startForeground(this, NOTIF_RUNNING, n, type);
+            running = true;
+        } catch (Exception e) {
+            stopTimer();
+        }
+    }
+
+    /** El reloj ve el mismo descanso (empieza, cambia, termina o se salta). */
+    private void publishRest(String reason) {
+        if (!watchSession) return;
+        WearRest.publish(this, endAt, totalMs, reason, exercise, setText, lastText);
     }
 
     private void stopTimer() {
@@ -219,6 +288,7 @@ public class RestTimerService extends Service {
         releaseAudio();
         releaseWakeLock();
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        running = false;
         stopSelf();
     }
 
@@ -368,12 +438,18 @@ public class RestTimerService extends Service {
             .build();
     }
 
-    private void goForeground() {
+    private boolean goForeground() {
         Notification n = buildRunningNotification();
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
             ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             : 0;
-        ServiceCompat.startForeground(this, NOTIF_RUNNING, n, type);
+        try {
+            ServiceCompat.startForeground(this, NOTIF_RUNNING, n, type);
+        } catch (Exception e) {
+            return false;
+        }
+        running = true;
+        return true;
     }
 
     private void showDoneNotification() {

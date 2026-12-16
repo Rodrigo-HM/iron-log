@@ -36,6 +36,14 @@
             />
         </service>
 
+        <!-- Series y descansos marcados en el reloj (app del módulo "wear"). -->
+        <service android:name=".WearListenerService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/ironlog/action" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

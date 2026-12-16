@@ -199,6 +199,16 @@ export async function cancelRest() {
 }
 
 /**
+ * Entreno con reloj: el cronómetro nativo se queda en primer plano entre
+ * descansos para poder arrancar el siguiente aunque el móvil esté bloqueado
+ * (la serie se marca en el reloj). Hay que llamarlo con la app delante.
+ */
+export async function setWatchSession(active) {
+  if (!isNativeTimer()) return;
+  try { await NativeRestTimer.session({ active }); } catch {}
+}
+
+/**
  * Prueba de sonido: tres pitidos en ~2 s, por el mismo camino que un descanso.
  * Devuelve { ok, muted } (muted = volumen multimedia a 0 en Android).
  */

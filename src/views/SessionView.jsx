@@ -5,7 +5,8 @@ import { saveActiveSession, loadActiveSession, clearActiveSession } from '../lib
 import { useTapInput } from '../lib/useTapInput';
 import { CheckInForm, cleanCheckin, mainExerciseName } from '../components/CheckInForm';
 import { computeTarget, fmtKg } from '../lib/target';
-import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn } from '../lib/restTimer';
+import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../lib/restTimer';
+import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet, buildWatchSnapshot } from '../lib/watch';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────
 
@@ -430,11 +431,16 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded, isActive, isDeloadSession, aiEnabled, targetsEnabled, supersetWith, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded, isActive, isDeloadSession, aiEnabled, targetsEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
   });
+
+  // Serie marcada desde el reloj: se pasa a la siguiente igual que con ✓.
+  useEffect(() => {
+    if (forceActive) setActiveSet(forceActive.set);
+  }, [forceActive?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const suggestion = useMemo(() => {
     if (history.length === 0) return null;
@@ -639,6 +645,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     setResumePrompt(null);
     clearActiveSession();
     cancelRest();
+    clearWatch();
+    setWatchSession(false);
   };
 
   // Refs siempre con el último valor, para guardar de forma síncrona desde
@@ -824,21 +832,10 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     return [start, end];
   };
 
-  const makeSetDoneHandler = (exIdx) => (isLast, restSec) => {
+  // endAtOverride: fin del descanso que ya empezó en el reloj.
+  const makeSetDoneHandler = (exIdx) => (isLast, restSec, endAtOverride) => {
     const exs = sessionRef.current.exercises;
-    const [gStart, gEnd] = supersetGroup(exIdx);
-    const pending = (i) => (i === exIdx ? !isLast : exs[i].sets.some(s => s.kg === '' || s.reps === ''));
-    let target = null;
-    let rest = true;
-    for (let i = exIdx + 1; i <= gEnd; i++) {
-      if (pending(i)) { target = i; rest = false; break; }
-    }
-    if (target === null) {
-      for (let i = gStart; i <= gEnd; i++) {
-        if (pending(i)) { target = i; break; }
-      }
-    }
-    if (target === null && gEnd + 1 < exs.length) target = gEnd + 1;
+    const { target, rest } = nextAfterSet(exs, exDefAt, exIdx, isLast);
 
     if (!rest) {
       // Siguiente ejercicio de la superserie: sin descanso.
@@ -846,7 +843,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       cancelRest();
       setTimerState(prev => ({ seconds: null, key: prev.key + 1, exIdx: null, endAt: null }));
     } else {
-      const endAt = Date.now() + restSec * 1000;
+      const endAt = endAtOverride ?? Date.now() + restSec * 1000;
       timerRef.current = target !== null ? { seconds: restSec, exIdx: target, endAt } : null;
       setTimerState(prev => ({ seconds: restSec, key: prev.key + 1, exIdx: target, endAt }));
     }
@@ -863,6 +860,107 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     const names = [];
     for (let j = start; j <= end; j++) if (j !== i) names.push(sessionRef.current.exercises[j]?.name);
     return names.filter(Boolean).join(' y ');
+  };
+
+  // ─── RELOJ (Galaxy Watch) ──────────────────────────────────────────────
+  // Con un reloj conectado: el reloj enseña la serie que toca y el descanso,
+  // y las series marcadas en él se apuntan aquí (al momento, o al volver a la
+  // app si el móvil estaba bloqueado).
+  const [watchOn, setWatchOn] = useState(false);
+  const [watchAck, setWatchAck] = useState(0);
+  const [forcedActive, setForcedActive] = useState({});
+  const watchSid = `${dayIndex}-${session.date}`;
+  const watchSidRef = useRef(watchSid);
+  watchSidRef.current = watchSid;
+
+  useEffect(() => {
+    if (!started || existingSession) return;
+    let alive = true;
+    const check = () => watchStatus().then(st => {
+      if (!alive) return;
+      const on = (st?.nodes ?? 0) > 0;
+      setWatchOn(prev => prev || on);
+      if (on) setWatchSession(true);
+    });
+    check();
+    const onVis = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { alive = false; document.removeEventListener('visibilitychange', onVis); };
+  }, [started, existingSession]);
+
+  const applyWatchAction = (a) => {
+    if (!a || a.type !== 'set' || a.sid !== watchSidRef.current) return;
+    const cur = sessionRef.current;
+    const ex = cur.exercises[a.ex];
+    if (!ex || !ex.sets[a.set]) return;
+    const copy = JSON.parse(JSON.stringify(cur));
+    const st = copy.exercises[a.ex].sets[a.set];
+    st.kg = String(a.kg ?? '');
+    st.reps = String(a.reps ?? '');
+    if (a.effort) st.effort = a.effort;
+    sessionRef.current = copy;
+    setSession(copy);
+    persistNow({ session: copy });
+    const isLast = a.set === copy.exercises[a.ex].sets.length - 1;
+    const endAt = a.rest > 0 && a.endAt ? a.endAt : undefined;
+    makeSetDoneHandler(a.ex)(isLast, Math.max(1, a.rest || 0), endAt);
+    setForcedActive(prev => ({ ...prev, [a.ex]: { set: a.set + 1, n: (prev[a.ex]?.n ?? 0) + 1 } }));
+  };
+  const applyWatchRef = useRef(applyWatchAction);
+  applyWatchRef.current = applyWatchAction;
+
+  useEffect(() => {
+    if (!watchOn || !started) return;
+    let busy = false;
+    const take = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const { actions, lastId } = await takeWatchActions();
+        actions.forEach(a => applyWatchRef.current(a));
+        if (lastId) setWatchAck(lastId);
+      } finally {
+        busy = false;
+      }
+    };
+    take();
+    const off = onWatchAction(take);
+    const onVis = () => { if (document.visibilityState === 'visible') take(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { off(); document.removeEventListener('visibilitychange', onVis); };
+  }, [watchOn, started]);
+
+  const watchHistories = useMemo(
+    () => session.exercises.map(ex => getExerciseHistory(sessions, ex.name)),
+    // Solo cambian los nombres de los ejercicios, no las series.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sessions, session.exercises.map(e => e.name).join('|')]
+  );
+
+  useEffect(() => {
+    if (!watchOn || !started) return;
+    const defAt = (i) => (day.exercises ?? []).find(d => d.name === session.exercises[i]?.name) ?? (day.exercises ?? [])[i] ?? {};
+    const targetAt = (i) => {
+      if (!targetsEnabled || session.isDeload) return null;
+      try { return computeTarget(defAt(i), watchHistories[i]); } catch { return null; }
+    };
+    const startIdx = timerState.exIdx ?? expandedIdx;
+    syncWatch(buildWatchSnapshot({
+      sid: watchSid,
+      title: day.name,
+      exercises: session.exercises,
+      defAt,
+      historyAt: (i) => watchHistories[i],
+      targetAt,
+      startIdx,
+      ack: watchAck,
+    }));
+  }, [watchOn, started, session, timerState.exIdx, expandedIdx, watchAck, watchHistories, targetsEnabled, day, watchSid]);
+
+  const endWatch = () => {
+    if (!watchOn) return;
+    clearWatch();
+    setWatchSession(false);
   };
 
   const handleTimerDone = () => {
@@ -943,6 +1041,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     clearInterval(intervalRef.current);
     clearActiveSession();
     cancelRest();
+    endWatch();
     const diary = cleanCheckin(checkin);
     onSave(diary ? { ...data.filtered, checkin: diary } : data.filtered);
   };
@@ -1025,6 +1124,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             timerEndAt={timerState.exIdx === i ? timerState.endAt : null}
             onTimerEndAtChange={handleTimerEndAtChange}
             supersetWith={supersetPartners(i)}
+            forceActive={forcedActive[i]}
             onSetDone={makeSetDoneHandler(i)}
             onTimerDone={handleTimerDone}
             onUpdateSet={makeUpdateSet(i)}
@@ -1054,7 +1154,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             </div>
             <div className="deload-modal-buttons">
               <button className="secondary-btn" onClick={() => setDiscardPrompt(false)}>Cancelar</button>
-              <button className="danger-btn" onClick={() => { clearActiveSession(); cancelRest(); onBack(); }}>Descartar</button>
+              <button className="danger-btn" onClick={() => { clearActiveSession(); cancelRest(); endWatch(); onBack(); }}>Descartar</button>
             </div>
           </div>
         </div>

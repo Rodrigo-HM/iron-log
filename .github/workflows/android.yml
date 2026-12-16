@@ -66,6 +66,8 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           mkdir -p ../salida
           cp app/build/outputs/apk/release/app-release.apk "../salida/iron-log-${{ github.run_number }}.apk"
+          # App del reloj (Wear OS): se instala a mano en el reloj, no desde el móvil.
+          cp wear/build/outputs/apk/release/wear-release.apk "../salida/iron-log-reloj-${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -87,5 +89,6 @@ jobs:
 
             APK de Iron Log compilado desde `${{ github.ref_name }}` (${{ github.sha }}).
             Para instalar: descárgalo desde el móvil y ábrelo (permite "instalar apps desconocidas" la primera vez).
+            `iron-log-reloj-N.apk` es la app del Galaxy Watch: se instala en el reloj con depuración inalámbrica (no en el móvil).
 
             firma: ironlog

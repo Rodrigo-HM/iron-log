@@ -1,0 +1,472 @@
+package com.rodrigohm.ironlog.wear;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.util.List;
+import java.util.Locale;
+import org.json.JSONObject;
+
+/**
+ * Pantalla del reloj. Cuatro estados:
+ *  - sin entreno: "empieza en el móvil";
+ *  - serie: ejercicio, objetivo, kg y reps con − / + y "Hecha";
+ *  - esfuerzo (básicos y compuestos): Fácil / Regular / Justo / Al límite;
+ *  - descanso: cuenta atrás grande, lo siguiente y −30 / +30 / Saltar.
+ * Las decisiones (orden, pesos propuestos, descansos) las toma el móvil: el
+ * reloj solo enseña y apunta. Así casi nunca hará falta actualizarlo.
+ */
+public class MainActivity extends Activity implements Store.Listener {
+
+    static volatile boolean visible = false;
+
+    private static final int BG = Color.BLACK;
+    private static final int TEXT = Color.WHITE;
+    private static final int DIM = 0xFF9A9A9A;
+    private static final int ACCENT = 0xFFFF4500;
+    private static final int CARD = 0xFF1E1E1E;
+
+    private Store store;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    private FrameLayout root;
+    private ScrollView scroll;
+    private LinearLayout column;
+
+    // Serie que se está editando.
+    private String stepKey = null;
+    private String kg = "";
+    private String reps = "";
+    private boolean askingEffort = false;
+    private boolean editing = false;
+    private int editField = 0; // 0 = kg, 1 = reps
+
+    // Descanso: vistas que se refrescan cada segundo.
+    private RingView ring;
+    private boolean showingRest = false;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        store = Store.get(this);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
+        scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
+        column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        scroll.addView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        visible = true;
+        store.addListener(this);
+        PhoneLink.refresh(this);
+        render();
+        handler.post(tick);
+    }
+
+    @Override
+    protected void onPause() {
+        visible = false;
+        store.removeListener(this);
+        handler.removeCallbacks(tick);
+        super.onPause();
+    }
+
+    @Override
+    public void onChange() {
+        render();
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            JSONObject r = store.rest();
+            if (showingRest) {
+                if (r == null) {
+                    // Terminó (o lo saltaron desde el móvil).
+                    render();
+                } else if (ring != null) {
+                    long left = r.optLong("endAt") - System.currentTimeMillis();
+                    ring.set(left, r.optLong("total", 1));
+                }
+            } else if (r != null) {
+                render();
+            }
+            handler.postDelayed(this, 250);
+        }
+    };
+
+    // ─── Pintado ────────────────────────────────────────────────────────
+
+    private void render() {
+        column.removeAllViews();
+        ring = null;
+        showingRest = false;
+        int pad = dp(22);
+        column.setPadding(pad, dp(30), pad, dp(44));
+
+        if (!store.hasSession()) {
+            renderIdle();
+            return;
+        }
+        JSONObject rest = store.rest();
+        if (rest != null) {
+            renderRest(rest);
+            return;
+        }
+        List<JSONObject> steps = store.steps();
+        if (steps.isEmpty()) {
+            renderFinished();
+            return;
+        }
+        JSONObject step = steps.get(0);
+        String key = step.optInt("ex") + ":" + step.optInt("set");
+        if (!key.equals(stepKey)) {
+            stepKey = key;
+            kg = step.optString("kg", "");
+            reps = step.optString("reps", "");
+            askingEffort = false;
+            editing = false;
+        }
+        if (askingEffort) renderEffort(step);
+        else if (editing) renderEdit(step);
+        else renderSet(step);
+    }
+
+    private void renderIdle() {
+        column.setGravity(Gravity.CENTER);
+        column.addView(text("IRON LOG", 14, ACCENT, true));
+        space(8);
+        column.addView(text("Empieza el entreno en el móvil y aparecerá aquí.", 14, TEXT, false));
+        space(10);
+        column.addView(text("El móvil tiene que estar cerca (Bluetooth).", 11, DIM, false));
+    }
+
+    private void renderFinished() {
+        column.setGravity(Gravity.CENTER);
+        column.addView(text("✓", 34, ACCENT, true));
+        column.addView(text("Entreno completo", 16, TEXT, true));
+        space(8);
+        column.addView(text("Guarda la sesión en el móvil (y el diario).", 12, DIM, false));
+    }
+
+    private void renderSet(JSONObject step) {
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        column.setPadding(dp(30), dp(36), dp(30), dp(24));
+        TextView name = text(step.optString("name"), 13, TEXT, true);
+        name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        column.addView(name);
+        String label = step.optString("label");
+        String meta = step.optString("setText");
+        if (!label.isEmpty() && !label.matches("\\d+")) meta = meta + " · " + label;
+        column.addView(text(meta, 12, ACCENT, true));
+        space(4);
+
+        // Peso × reps en grande: un toque para cambiarlos.
+        String shown = (kg.isEmpty() ? "–" : fmtKg(kg)) + " kg × " + (reps.isEmpty() ? "–" : reps);
+        TextView big = text(shown, 25, TEXT, true);
+        big.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        big.setOnClickListener(v -> { editing = true; editField = 0; render(); });
+        column.addView(big);
+        String info = step.optString("info");
+        TextView hint = text(info.isEmpty() ? "toca para cambiar" : info + " · toca para cambiar", 10, DIM, false);
+        hint.setOnClickListener(v -> { editing = true; editField = 0; render(); });
+        column.addView(hint);
+        space(8);
+
+        boolean ready = !kg.isEmpty() && !reps.isEmpty();
+        TextView done = button(ready ? "✓  Hecha" : "Pon peso y reps", ready ? ACCENT : CARD, ready ? TEXT : DIM, 48);
+        done.setOnClickListener(v -> {
+            if (kg.isEmpty() || reps.isEmpty()) {
+                editing = true;
+                render();
+                return;
+            }
+            v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+            if (step.optBoolean("effort", false)) {
+                askingEffort = true;
+                render();
+            } else {
+                finishSet(step, null);
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(150), dp(48));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(done, lp);
+        space(6);
+        column.addView(text(store.doneCount() + "/" + store.totalCount() + " series", 10, DIM, false));
+        scroll.scrollTo(0, 0);
+    }
+
+    /** Cambiar peso y reps: − / + o girando el bisel (cambia el campo marcado). */
+    private void renderEdit(JSONObject step) {
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        column.setPadding(dp(18), dp(30), dp(18), dp(30));
+        TextView name = text(step.optString("name"), 12, DIM, false);
+        name.setMaxLines(1);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        column.addView(name);
+        space(4);
+        column.addView(stepper(fmtKg(kg), "kg", editField == 0, () -> { editField = 0; render(); }, v -> changeKg(step, v)));
+        space(4);
+        column.addView(stepper(reps, "reps", editField == 1, () -> { editField = 1; render(); }, v -> changeReps(v)));
+        space(8);
+        TextView ok = button("OK", ACCENT, TEXT, 44);
+        ok.setOnClickListener(v -> { editing = false; render(); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(110), dp(44));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(ok, lp);
+        scroll.scrollTo(0, 0);
+    }
+
+    private void changeKg(JSONObject step, int sign) {
+        double kgStep = step.optDouble("kgStep", 2.5);
+        double cur = parse(kg);
+        double next = Math.max(0, Math.round((cur + sign * kgStep) * 100) / 100.0);
+        kg = fmtNum(next);
+        render();
+    }
+
+    private void changeReps(int sign) {
+        int cur = (int) parse(reps);
+        reps = String.valueOf(Math.max(1, cur + sign));
+        render();
+    }
+
+    // Bisel o corona: en la pantalla de cambiar, sube o baja el campo marcado.
+    private float rotaryAcc = 0;
+
+    @Override
+    public boolean onGenericMotionEvent(android.view.MotionEvent ev) {
+        if (editing && ev.getAction() == android.view.MotionEvent.ACTION_SCROLL
+                && ev.isFromSource(android.view.InputDevice.SOURCE_ROTARY_ENCODER)) {
+            List<JSONObject> steps = store.steps();
+            if (steps.isEmpty()) return false;
+            rotaryAcc += -ev.getAxisValue(android.view.MotionEvent.AXIS_SCROLL);
+            float detent = 0.9f;
+            int clicks = 0;
+            while (rotaryAcc >= detent) { clicks++; rotaryAcc -= detent; }
+            while (rotaryAcc <= -detent) { clicks--; rotaryAcc += detent; }
+            if (clicks != 0) {
+                root.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                int sign = clicks > 0 ? 1 : -1;
+                for (int i = 0; i < Math.abs(clicks); i++) {
+                    if (editField == 0) changeKg(steps.get(0), sign);
+                    else changeReps(sign);
+                }
+            }
+            return true;
+        }
+        return super.onGenericMotionEvent(ev);
+    }
+
+    private void renderEffort(JSONObject step) {
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        column.setPadding(dp(16), dp(32), dp(16), dp(24));
+        column.addView(text("¿Cómo ha ido?", 14, TEXT, true));
+        column.addView(text(fmtKg(kg) + " kg × " + reps, 11, DIM, false));
+        space(6);
+        String[][] levels = {
+            { "easy", "Fácil", "#2E7D32" },
+            { "good", "Regular", "#8A7800" },
+            { "hard", "Justo", "#E65100" },
+            { "limit", "Al límite", "#B71C1C" },
+        };
+        for (int r = 0; r < 2; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 2; c++) {
+                String[] l = levels[r * 2 + c];
+                TextView b = button(l[1], Color.parseColor(l[2]), TEXT, 46);
+                b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                b.setOnClickListener(v -> {
+                    v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+                    finishSet(step, l[0]);
+                });
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(46), 1);
+                cp.setMargins(dp(3), 0, dp(3), 0);
+                row.addView(b, cp);
+            }
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+            int side = r == 0 ? dp(4) : dp(14); // la fila de abajo, más estrecha (pantalla redonda)
+            rp.setMargins(side, 0, side, dp(6));
+            column.addView(row, rp);
+        }
+        TextView back = text("← Volver", 12, DIM, false);
+        back.setPadding(0, dp(2), 0, dp(6));
+        back.setOnClickListener(v -> { askingEffort = false; render(); });
+        column.addView(back);
+        scroll.scrollTo(0, 0);
+    }
+
+    private void finishSet(JSONObject step, String effort) {
+        askingEffort = false;
+        editing = false;
+        stepKey = null;
+        store.completeSet(step, kg, reps, effort);
+        // Store avisa y se vuelve a pintar (descanso o siguiente serie).
+    }
+
+    private void renderRest(JSONObject rest) {
+        showingRest = true;
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        column.setPadding(dp(10), dp(24), dp(10), dp(24));
+
+        // −30 · cuenta atrás · +30
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        TextView minus = button("−30", CARD, TEXT, 40);
+        TextView plus = button("+30", CARD, TEXT, 40);
+        minus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        minus.setOnClickListener(v -> store.restAction("sub30"));
+        plus.setOnClickListener(v -> store.restAction("add30"));
+        ring = new RingView(this);
+        long left = rest.optLong("endAt") - System.currentTimeMillis();
+        ring.set(left, rest.optLong("total", 1));
+        row.addView(minus, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(112), dp(112));
+        rp.setMargins(dp(6), 0, dp(6), 0);
+        row.addView(ring, rp);
+        row.addView(plus, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(112)));
+        space(4);
+
+        String ex = rest.optString("exercise");
+        if (!ex.isEmpty()) {
+            TextView n = text(ex, 12, TEXT, true);
+            n.setMaxLines(1);
+            n.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            n.setPadding(dp(16), 0, dp(16), 0);
+            column.addView(n);
+        }
+        String set = rest.optString("setText");
+        String last = rest.optString("lastText").replace("Objetivo: ", "");
+        String line = set + (set.isEmpty() || last.isEmpty() ? "" : " · ") + last;
+        if (!line.isEmpty()) {
+            TextView l = text(line, 10, DIM, false);
+            l.setMaxLines(1);
+            l.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            l.setPadding(dp(20), 0, dp(20), 0);
+            column.addView(l);
+        }
+        space(6);
+        TextView skip = button("Saltar", ACCENT, TEXT, 38);
+        skip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        skip.setOnClickListener(v -> store.restAction("skip"));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(100), dp(38));
+        sp.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(skip, sp);
+        scroll.scrollTo(0, 0);
+    }
+
+    // ─── Piezas ─────────────────────────────────────────────────────────
+
+    private interface Delta { void apply(int sign); }
+
+    private View stepper(String value, String unit, boolean selected, Runnable onSelect, Delta onDelta) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView minus = button("−", CARD, TEXT, 44);
+        TextView plus = button("+", CARD, TEXT, 44);
+        minus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        minus.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); onDelta.apply(-1); });
+        plus.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); onDelta.apply(1); });
+
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.setGravity(Gravity.CENTER);
+        TextView val = text(value.isEmpty() ? "–" : value, 24, selected ? ACCENT : TEXT, true);
+        val.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        mid.addView(val);
+        mid.addView(text(unit, 10, DIM, false));
+        mid.setOnClickListener(v -> onSelect.run());
+
+        row.addView(minus, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        row.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(plus, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        return row;
+    }
+
+    private TextView text(String s, int sp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        t.setGravity(Gravity.CENTER);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return t;
+    }
+
+    private TextView button(String s, int bg, int fg, int heightDp) {
+        TextView b = text(s, 15, fg, true);
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(bg);
+        d.setCornerRadius(dp(heightDp) / 2f);
+        b.setBackground(d);
+        b.setClickable(true);
+        b.setFocusable(true);
+        return b;
+    }
+
+    private LinearLayout.LayoutParams full(int heightDp) {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp));
+    }
+
+    private void space(int heightDp) {
+        View v = new View(this);
+        column.addView(v, new LinearLayout.LayoutParams(1, dp(heightDp)));
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private static double parse(String s) {
+        if (s == null || s.isEmpty()) return 0;
+        try { return Double.parseDouble(s.replace(',', '.')); } catch (NumberFormatException e) { return 0; }
+    }
+
+    /** 22.5 → "22.5", 100.0 → "100" (como lo guarda la app del móvil). */
+    private static String fmtNum(double v) {
+        if (v == Math.rint(v)) return String.valueOf((long) v);
+        return String.format(Locale.ROOT, "%s", Math.round(v * 100) / 100.0);
+    }
+
+    private static String fmtKg(String s) {
+        return s == null ? "" : s.replace('.', ',');
+    }
+}

@@ -34,7 +34,8 @@ function parseRelease(r) {
   if (!m || r.draft) return null;
   // Solo versiones firmadas con la clave de Iron Log (marca del workflow).
   if (!/^firma: ironlog$/m.test(r.body ?? '')) return null;
-  const asset = (r.assets ?? []).find(a => a.name?.endsWith('.apk'));
+  // El APK del reloj (iron-log-reloj-N.apk) no es para el móvil.
+  const asset = (r.assets ?? []).find(a => a.name?.endsWith('.apk') && !a.name.includes('reloj'));
   if (!asset) return null;
   const notes = (r.body ?? '')
     .split('\n')
