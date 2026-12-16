@@ -57,8 +57,10 @@ jobs:
         env:
           IRONLOG_KEYSTORE_PASSWORD: ${{ secrets.IRONLOG_KEYSTORE_PASSWORD }}
           IRONLOG_KEY_ALIAS: ironlog
-          IRONLOG_VERSION_CODE: ${{ github.run_number }}
         run: |
+          # Las versiones 1-9 se compilaron a mano: las de GitHub empiezan en 100
+          # para que siempre se puedan instalar encima.
+          export IRONLOG_VERSION_CODE=$((100 + ${{ github.run_number }}))
           cd android
           ./gradlew assembleRelease --no-daemon
           mkdir -p ../salida
