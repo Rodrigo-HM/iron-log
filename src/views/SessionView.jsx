@@ -1,9 +1,10 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { getExerciseHistory, DEFAULT_INCREMENT } from '../lib/workouts';
 import { generateSuggestion, calcBackoffWeight, EFFORT_LEVELS, detectDeload } from '../lib/progression';
-import { saveActiveSession, loadActiveSession, clearActiveSession } from '../lib/storage';
+import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../lib/storage';
+import { SessionDone } from '../components/SessionDone';
 import { useTapInput } from '../lib/useTapInput';
-import { CheckInForm, cleanCheckin, mainExerciseName } from '../components/CheckInForm';
+import { mainExerciseName } from '../components/CheckInForm';
 import { computeTarget, fmtKg } from '../lib/target';
 import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../lib/restTimer';
 import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet, buildWatchSnapshot } from '../lib/watch';
@@ -587,7 +588,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const aiEnabledRef = useRef(aiEnabled);
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const [summaryPrompt, setSummaryPrompt] = useState(null);
-  const [checkin, setCheckin] = useState({});
+  const [done, setDone] = useState(null); // entreno guardado: pantalla de "¡completado!"
   const startTimeRef = useRef(null);
   const intervalRef = useRef(null);
 
@@ -1034,6 +1035,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     });
   };
 
+  // Terminar: se guarda YA (primero en el móvil, luego se sube) y sale la
+  // pantalla de entreno completado; el diario, ahora o más tarde.
   const handleConfirmSave = () => {
     const data = summaryPrompt;
     if (!data) return;
@@ -1042,9 +1045,25 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     clearActiveSession();
     cancelRest();
     endWatch();
-    const diary = cleanCheckin(checkin);
-    onSave(diary ? { ...data.filtered, checkin: diary } : data.filtered);
+    if (existingSession) {
+      onSave(data.filtered);
+      return;
+    }
+    onSave(data.filtered, null, { stay: true });
+    const todo = {
+      date: data.filtered.date,
+      workoutId: data.filtered.workoutId,
+      dayName: day.name,
+      mainExercise: mainExerciseName(day.exercises),
+      showHunger: settings?.phase !== 'bulk',
+    };
+    addDiaryTodo(todo);
+    setDone({ ...data, todo });
   };
+
+  if (done) {
+    return <SessionDone data={done} sessions={sessions} onExit={onBack} />;
+  }
 
   return (
     <div className="page">
@@ -1161,51 +1180,15 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       )}
 
       {summaryPrompt && (
-        <div className="deload-modal-overlay">
-          <div className="deload-modal session-summary" onClick={e => e.stopPropagation()}>
-            <div className="summary-emoji">💪</div>
-            <div className="deload-modal-title">¡Buen trabajo!</div>
-            <div className="summary-stats">
-              {summaryPrompt.durationSeconds !== null && (
-                <div className="summary-stat">
-                  <span className="summary-stat-label">Duración</span>
-                  <span className="summary-stat-value">{fmtTime(summaryPrompt.durationSeconds)}</span>
-                </div>
-              )}
-              <div className="summary-stat">
-                <span className="summary-stat-label">Volumen</span>
-                <span className="summary-stat-value">{summaryPrompt.totalVolume.toLocaleString('es-ES')} kg</span>
-              </div>
-              <div className="summary-stat">
-                <span className="summary-stat-label">Series</span>
-                <span className="summary-stat-value">{summaryPrompt.totalSets}</span>
-              </div>
-              <div className="summary-stat">
-                <span className="summary-stat-label">Reps totales</span>
-                <span className="summary-stat-value">{summaryPrompt.totalReps}</span>
-              </div>
+        <div className="deload-modal-overlay" onClick={() => setSummaryPrompt(null)}>
+          <div className="deload-modal" onClick={e => e.stopPropagation()}>
+            <div className="deload-modal-title">¿Terminar el entreno?</div>
+            <div className="deload-modal-text">
+              {summaryPrompt.totalSets} {summaryPrompt.totalSets === 1 ? 'serie apuntada' : 'series apuntadas'}. Se guarda ahora mismo; el diario lo puedes responder ahora o más tarde.
             </div>
-            {summaryPrompt.prs.length > 0 && (
-              <div className="summary-prs">
-                <div className="summary-prs-title">🏆 Récords nuevos</div>
-                {summaryPrompt.prs.map((pr, i) => (
-                  <div key={i} className="summary-pr">
-                    <span className="summary-pr-name">{pr.name}</span>
-                    <span className="summary-pr-value">
-                      {pr.type === 'weight' ? `${pr.value} kg` : `${pr.value} reps`}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-            <CheckInForm
-              values={checkin}
-              onChange={setCheckin}
-              mainExercise={mainExerciseName(day.exercises)}
-              showHunger={settings?.phase !== 'bulk'}
-            />
             <div className="deload-modal-buttons">
-              <button className="primary-btn" onClick={handleConfirmSave}>Guardar sesión</button>
+              <button className="secondary-btn" onClick={() => setSummaryPrompt(null)}>Seguir entrenando</button>
+              <button className="primary-btn" onClick={handleConfirmSave}>Terminar y guardar</button>
             </div>
           </div>
         </div>

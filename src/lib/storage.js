@@ -106,8 +106,59 @@ async function writeCheckin(userId, date, workoutId, checkin) {
   query = workoutId === null || workoutId === undefined
     ? query.is('workout_id', null)
     : query.eq('workout_id', workoutId);
-  const { error } = await query;
+  const { data, error } = await query.select('id');
   if (error) throw error;
+  // La sesión aún no está subida: el diario sigue pendiente.
+  if (!data?.length) throw new Error('sesión aún no subida');
+}
+
+/**
+ * Guarda el diario de una sesión. Primero en el móvil (no se pierde aunque no
+ * haya red) y después se sube. Devuelve true si ya está en la nube.
+ */
+export async function saveDiary(date, workoutId, checkin) {
+  const same = (p) => p.date === date && p.workoutId === workoutId;
+  // Si la sesión aún está en el móvil, el diario se sube con ella.
+  const pend = loadPendingSessions();
+  if (pend.some(same)) savePendingSessions(pend.map(p => (same(p) ? { ...p, checkin } : p)));
+  const rest = loadPendingCheckins().filter(p => !same(p));
+  savePendingCheckins([...rest, { date, workoutId, checkin }]);
+  removeDiaryTodo(date, workoutId);
+  try {
+    await withTimeout(flushPendingSessions(), 25000);
+    const left = await withTimeout(flushPendingCheckins(), 15000);
+    return left === 0;
+  } catch {
+    return false;
+  }
+}
+
+export function isSessionPending(date, workoutId) {
+  return loadPendingSessions().some(p => p.date === date && p.workoutId === workoutId);
+}
+
+// ─── Diarios por responder ("más tarde") ───────────────────────────────
+const DIARY_TODO_KEY = 'iron_log_diary_todo';
+
+export function loadDiaryTodos() {
+  try { return JSON.parse(localStorage.getItem(DIARY_TODO_KEY) ?? '[]'); } catch { return []; }
+}
+
+function saveDiaryTodos(list) {
+  try {
+    if (list.length) localStorage.setItem(DIARY_TODO_KEY, JSON.stringify(list));
+    else localStorage.removeItem(DIARY_TODO_KEY);
+  } catch {}
+}
+
+/** todo: { date, workoutId, dayName, mainExercise, showHunger } */
+export function addDiaryTodo(todo) {
+  const rest = loadDiaryTodos().filter(t => !(t.date === todo.date && t.workoutId === todo.workoutId));
+  saveDiaryTodos([...rest, todo]);
+}
+
+export function removeDiaryTodo(date, workoutId) {
+  saveDiaryTodos(loadDiaryTodos().filter(t => !(t.date === date && t.workoutId === workoutId)));
 }
 
 /** Sube los diarios pendientes. Devuelve cuántos quedan sin subir. */

@@ -11,11 +11,11 @@ import { LoginView } from './views/LoginView';
 import { SpotifyMiniPlayer } from './components/SpotifyMiniPlayer';
 import { UpdateBanner } from './components/UpdateBanner';
 import { CoachCard, CoachView, useCoachMessages } from './components/Coach';
+import { DiaryTodoCard } from './components/DiaryTodo';
 import { handleAuthCallback } from './lib/spotify';
 import { supabase } from './lib/supabase';
 import {
   getAllSessions,
-  saveSession as saveSessionToDb,
   getSetting,
   setSetting,
   getAllRoutines,
@@ -209,32 +209,34 @@ export default function App() {
     localStorage.setItem('iron_log_session_day', String(dayIndex));
   };
 
-  const handleSaveSession = async (session, errorMsg) => {
+  // Guardar un entreno: primero en el móvil (al instante, no se pierde aunque
+  // no haya red ni se cierre la app) y después se sube en segundo plano.
+  // Con stay, la pantalla del entreno se queda (enseña "¡completado!").
+  const handleSaveSession = (session, errorMsg, opts = {}) => {
     if (errorMsg) { showToast(errorMsg); return; }
-    const goHome = () => setTimeout(() => {
-      setTab('home');
-      setSessionDayIndex(null);
-      localStorage.setItem('iron_log_tab', 'home');
-      localStorage.removeItem('iron_log_session_day');
-    }, 600);
-    try {
-      const res = await withTimeout(saveSessionToDb(session), 15000);
-      try { await withTimeout(refreshSessions(), 10000); } catch {}
-      showToast(res?.checkinPending
-        ? 'Sesión guardada ✓ (el diario se subirá más tarde)'
-        : session.checkin ? 'Sesión y diario guardados ✓' : 'Sesión guardada ✓');
-      goHome();
-    } catch (err) {
-      // Sin red o muy lenta: la sesión no se pierde, se queda en el móvil.
-      console.error(err);
-      queuePendingSession(session);
-      setSessions(prev => {
-        const next = withPendingSessions(prev);
-        saveAppCache({ sessions: next, routines: routinesRef.current, settings: settingsRef.current });
-        return next;
-      });
-      showToast('Sin conexión: guardada en el móvil, se subirá sola');
-      goHome();
+    queuePendingSession(session);
+    setSessions(prev => {
+      const next = withPendingSessions(prev);
+      saveAppCache({ sessions: next, routines: routinesRef.current, settings: settingsRef.current });
+      return next;
+    });
+    (async () => {
+      try {
+        await flushPendingSessions();
+        await flushPendingCheckins();
+        await withTimeout(refreshSessions(), 10000);
+      } catch (err) {
+        console.error(err); // sigue en el móvil; se reintenta solo
+      }
+    })();
+    if (!opts.stay) {
+      showToast('Sesión guardada ✓');
+      setTimeout(() => {
+        setTab('home');
+        setSessionDayIndex(null);
+        localStorage.setItem('iron_log_tab', 'home');
+        localStorage.removeItem('iron_log_session_day');
+      }, 600);
     }
   };
 
@@ -294,6 +296,7 @@ export default function App() {
       <>
       <UpdateBanner showToast={showToast} />
       <CoachCard messages={coach.messages} onOpen={() => { setTab('coach'); localStorage.setItem('iron_log_tab', 'coach'); }} />
+      <DiaryTodoCard sessions={sessions} showToast={showToast} onSaved={() => refreshSessions().catch(() => {})} />
       <HomeView
         sessions={sessions}
         settings={settings}
