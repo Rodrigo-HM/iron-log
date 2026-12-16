@@ -10,6 +10,7 @@ import { RoutinesView } from './views/RoutinesView';
 import { LoginView } from './views/LoginView';
 import { SpotifyMiniPlayer } from './components/SpotifyMiniPlayer';
 import { UpdateBanner } from './components/UpdateBanner';
+import { CoachCard, CoachView, useCoachMessages } from './components/Coach';
 import { handleAuthCallback } from './lib/spotify';
 import { supabase } from './lib/supabase';
 import {
@@ -62,6 +63,7 @@ export default function App() {
     localStorage.getItem('spotify_enabled') !== 'false'
   );
   const { toast, showToast, hideToast } = useToast();
+  const coach = useCoachMessages();
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
 
@@ -101,6 +103,7 @@ export default function App() {
 
   useEffect(() => {
     if (!user) { setLoading(false); return; }
+    coach.refresh();
     flushPendingSessions()
       .then(() => flushPendingCheckins())
       .catch(() => {});
@@ -290,6 +293,7 @@ export default function App() {
     currentView = (
       <>
       <UpdateBanner showToast={showToast} />
+      <CoachCard messages={coach.messages} onOpen={() => { setTab('coach'); localStorage.setItem('iron_log_tab', 'coach'); }} />
       <HomeView
         sessions={sessions}
         settings={settings}
@@ -300,6 +304,16 @@ export default function App() {
         showToast={showToast}
       />
       </>
+    );
+  } else if (tab === 'coach') {
+    currentView = (
+      <CoachView
+        messages={coach.messages}
+        setMessages={coach.setMessages}
+        refresh={coach.refresh}
+        showToast={showToast}
+        onBack={() => { setTab('home'); localStorage.setItem('iron_log_tab', 'home'); }}
+      />
     );
   } else if (tab === 'history') {
     currentView = <HistoryView sessions={sessions} />;

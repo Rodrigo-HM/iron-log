@@ -2154,3 +2154,46 @@ input[type="checkbox"]:checked::after {
 }
 .note-input:focus { outline: none; border-color: var(--accent); }
 .cal-summary-note { display: block; width: 100%; font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+
+/* Entrenador */
+.coach-card {
+  display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  margin: 0 0 14px; padding: 12px 14px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.coach-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.coach-card-title { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.coach-badge { background: var(--accent); color: #000; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.coach-card .coach-msg { padding: 0; border: 0; background: none; margin: 0; }
+.coach-card-pending { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--yellow); }
+.coach-msg { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+.coach-msg.unread { border-color: rgba(255, 69, 0, 0.5); }
+.coach-msg.is-proposal { border-color: rgba(251, 191, 36, 0.45); }
+.coach-msg-meta { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-dim); text-transform: capitalize; }
+.coach-kind { font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .06em; }
+.coach-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: auto; }
+.coach-msg-title { font-weight: 700; font-size: 15px; margin-top: 4px; }
+.coach-msg-preview { font-size: 13px; color: var(--text-dim); margin-top: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.coach-body { font-size: 14px; line-height: 1.5; margin-top: 6px; color: var(--text); }
+.coach-body p { margin: 0 0 8px; }
+.coach-body p.coach-body-h { font-weight: 700; margin-top: 10px; }
+.coach-body ul { margin: 0 0 8px; padding-left: 18px; }
+.coach-body li { margin: 2px 0; }
+.coach-proposal { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.coach-status { font-size: 12px; font-weight: 700; color: var(--text-dim); }
+.coach-status-pending { color: var(--yellow); }
+.coach-status-accepted, .coach-status-applied { color: var(--green); }
+.coach-status-rejected { color: var(--red); }
+.coach-applied { font-size: 13px; color: var(--text-dim); margin-top: 4px; }
+.coach-note {
+  margin-top: 8px; width: 100%; box-sizing: border-box; background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px;
+}
+.coach-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.coach-btn { border-radius: 8px; padding: 10px 0; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
+.coach-btn.accept.chosen { background: var(--green); color: #000; border-color: var(--green); }
+.coach-btn.reject.chosen { background: var(--red); color: #000; border-color: var(--red); }
+.coach-btn.accept:not(.chosen) { border-color: rgba(74, 222, 128, 0.5); }
+.coach-back { background: none; border: 0; color: var(--text-dim); font: inherit; font-size: 14px; padding: 4px 0; cursor: pointer; }
+.coach-page-title { margin: 6px 0 14px; font-size: 22px; }
+.coach-empty { color: var(--text-dim); font-size: 14px; line-height: 1.5; }

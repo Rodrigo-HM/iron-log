@@ -456,3 +456,46 @@ export function clearActiveSession() {
     localStorage.removeItem(ACTIVE_SESSION_KEY);
   } catch {}
 }
+
+// ───────────────────────────────────────────────────────────────────────────
+//   MENSAJES DEL ENTRENADOR (tabla coach_messages; los escribe el entrenador)
+// ───────────────────────────────────────────────────────────────────────────
+
+const COACH_CACHE_KEY = 'iron_log_coach_messages';
+
+export function loadCachedCoachMessages() {
+  try { return JSON.parse(localStorage.getItem(COACH_CACHE_KEY) ?? '[]'); } catch { return []; }
+}
+
+export async function getCoachMessages() {
+  const { data, error } = await supabase
+    .from('coach_messages')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(60);
+  if (error) {
+    // Sin la tabla (SQL aún sin ejecutar) o sin red: lo último guardado.
+    if (error.code === '42P01' || /coach_messages/.test(error.message ?? '')) return [];
+    throw error;
+  }
+  try { localStorage.setItem(COACH_CACHE_KEY, JSON.stringify(data)); } catch {}
+  return data;
+}
+
+export async function markCoachMessagesRead(ids) {
+  if (!ids.length) return;
+  const { error } = await supabase
+    .from('coach_messages')
+    .update({ read_at: new Date().toISOString() })
+    .in('id', ids)
+    .is('read_at', null);
+  if (error) throw error;
+}
+
+export async function respondCoachProposal(id, status, note) {
+  const { error } = await supabase
+    .from('coach_messages')
+    .update({ status, response_note: note || null })
+    .eq('id', id);
+  if (error) throw error;
+}
