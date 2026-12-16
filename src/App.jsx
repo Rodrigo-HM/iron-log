@@ -20,6 +20,11 @@ import {
   saveAppCache,
   loadAppCache,
   flushPendingCheckins,
+  flushPendingSessions,
+  queuePendingSession,
+  withPendingSessions,
+  withTimeout,
+  loadPendingSessions,
   loadActiveSession
 } from './lib/storage';
 import { getNextWorkoutDayIndex } from './lib/workouts';
@@ -56,6 +61,8 @@ export default function App() {
     localStorage.getItem('spotify_enabled') !== 'false'
   );
   const { toast, showToast, hideToast } = useToast();
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
 
   useEffect(() => {
     const sync = () => setSpotifyEnabledState(localStorage.getItem('spotify_enabled') !== 'false');
@@ -93,7 +100,9 @@ export default function App() {
 
   useEffect(() => {
     if (!user) { setLoading(false); return; }
-    flushPendingCheckins().catch(() => {});
+    flushPendingSessions()
+      .then(() => flushPendingCheckins())
+      .catch(() => {});
     let cancelled = false;
     const safety = setTimeout(() => { if (!cancelled) setLoading(false); }, 8000);
     (async () => {
@@ -130,6 +139,29 @@ export default function App() {
     setSessions(allSessions);
     saveAppCache({ sessions: allSessions, routines: routinesRef.current, settings: settingsRef.current });
   }, []);
+
+  // Reintenta subir lo pendiente al volver la red o al volver a la app.
+  useEffect(() => {
+    if (!user) return;
+    const retry = async () => {
+      if (!loadPendingSessions().length) return;
+      try {
+        const left = await flushPendingSessions();
+        await flushPendingCheckins();
+        await refreshSessions();
+        if (left === 0) showToastRef.current('Sesión pendiente subida ✓');
+      } catch {}
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible') retry(); };
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', onVisible);
+    const interval = setInterval(retry, 60000);
+    return () => {
+      window.removeEventListener('online', retry);
+      document.removeEventListener('visibilitychange', onVisible);
+      clearInterval(interval);
+    };
+  }, [user, refreshSessions]);
 
   const handleSettingsChange = async (newSettings) => {
     setSettings(newSettings);
@@ -175,21 +207,30 @@ export default function App() {
 
   const handleSaveSession = async (session, errorMsg) => {
     if (errorMsg) { showToast(errorMsg); return; }
+    const goHome = () => setTimeout(() => {
+      setTab('home');
+      setSessionDayIndex(null);
+      localStorage.setItem('iron_log_tab', 'home');
+      localStorage.removeItem('iron_log_session_day');
+    }, 600);
     try {
-      const res = await saveSessionToDb(session);
-      await refreshSessions();
+      const res = await withTimeout(saveSessionToDb(session), 15000);
+      try { await withTimeout(refreshSessions(), 10000); } catch {}
       showToast(res?.checkinPending
         ? 'Sesión guardada ✓ (el diario se subirá más tarde)'
         : session.checkin ? 'Sesión y diario guardados ✓' : 'Sesión guardada ✓');
-      setTimeout(() => {
-        setTab('home');
-        setSessionDayIndex(null);
-        localStorage.setItem('iron_log_tab', 'home');
-        localStorage.removeItem('iron_log_session_day');
-      }, 600);
+      goHome();
     } catch (err) {
+      // Sin red o muy lenta: la sesión no se pierde, se queda en el móvil.
       console.error(err);
-      showToast('Error al guardar');
+      queuePendingSession(session);
+      setSessions(prev => {
+        const next = withPendingSessions(prev);
+        saveAppCache({ sessions: next, routines: routinesRef.current, settings: settingsRef.current });
+        return next;
+      });
+      showToast('Sin conexión: guardada en el móvil, se subirá sola');
+      goHome();
     }
   };
 

@@ -12,7 +12,7 @@ export async function getAllSessions() {
     .eq('user_id', user.id)
     .order('date', { ascending: false });
   if (error) throw error;
-  return data.map(row => ({
+  const rows = data.map(row => ({
     id: row.id,
     date: row.date,
     workoutId: row.workout_id,
@@ -21,6 +21,66 @@ export async function getAllSessions() {
     isDeload: row.is_deload ?? false,
     checkin: row.checkin ?? null
   }));
+  return withPendingSessions(rows);
+}
+
+// ─── Sesiones pendientes de subir (sin cobertura en el gym) ─────────────
+// Si guardar falla o tarda demasiado, la sesión se queda en el móvil y se
+// sube sola en cuanto haya red (flushPendingSessions). Mientras tanto se
+// muestra en el historial como una sesión más.
+
+const PENDING_SESSIONS_KEY = 'iron_log_pending_sessions';
+const sameSession = (a, b) => a.date === b.date && a.workoutId === b.workoutId;
+
+export function loadPendingSessions() {
+  try { return JSON.parse(localStorage.getItem(PENDING_SESSIONS_KEY) ?? '[]'); } catch { return []; }
+}
+
+function savePendingSessions(list) {
+  try {
+    if (list.length) localStorage.setItem(PENDING_SESSIONS_KEY, JSON.stringify(list));
+    else localStorage.removeItem(PENDING_SESSIONS_KEY);
+  } catch {}
+}
+
+export function queuePendingSession(session) {
+  const rest = loadPendingSessions().filter(p => !sameSession(p, session));
+  savePendingSessions([...rest, { ...session, pending: true }]);
+}
+
+// Junta las sesiones del servidor con las pendientes (la pendiente manda).
+export function withPendingSessions(sessions) {
+  const pending = loadPendingSessions();
+  if (!pending.length) return sessions;
+  const merged = [...pending, ...sessions.filter(s => !pending.some(p => sameSession(p, s)))];
+  return merged.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
+let flushing = null;
+export function flushPendingSessions() {
+  if (flushing) return flushing;
+  flushing = (async () => {
+    const pending = loadPendingSessions();
+    if (!pending.length) return 0;
+    let left = [...pending];
+    for (const p of pending) {
+      try {
+        const { pending: _p, ...session } = p;
+        await withTimeout(saveSession(session), 20000);
+        left = left.filter(x => !sameSession(x, p));
+        savePendingSessions(left);
+      } catch { /* sigue pendiente */ }
+    }
+    return left.length;
+  })().finally(() => { flushing = null; });
+  return flushing;
+}
+
+export function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms)),
+  ]);
 }
 
 // ─── Diario (columna "checkin" de sessions) ─────────────────────────────
