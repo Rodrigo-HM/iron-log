@@ -4,6 +4,7 @@ import { generateSuggestion, calcBackoffWeight, EFFORT_LEVELS, detectDeload } fr
 import { saveActiveSession, loadActiveSession, clearActiveSession } from '../lib/storage';
 import { useTapInput } from '../lib/useTapInput';
 import { CheckInForm, cleanCheckin, mainExerciseName } from '../components/CheckInForm';
+import { computeTarget, fmtKg } from '../lib/target';
 import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn } from '../lib/restTimer';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────
@@ -136,17 +137,46 @@ function RestTimer({ seconds, endAt, next, onDone, onEndAtChange, hidden = false
 
 // Texto de la notificación del descanso: qué serie toca y qué se hizo la
 // última vez en esa misma serie.
-function nextSetInfo(exercise, lastSession) {
+function nextSetInfo(exercise, lastSession, target) {
   const sets = exercise.sets ?? [];
   const i = sets.findIndex(st => st.kg === '' || st.reps === '');
   if (i === -1) return { exercise: exercise.name, setText: '', lastText: '' };
+  const goal = target?.sets?.[i];
   const prev = lastSession?.sets?.[i];
   const hasPrev = prev && prev.kg !== '' && prev.kg != null && prev.reps !== '' && prev.reps != null;
+  let lastText = '';
+  if (goal) lastText = goal.kg != null ? `Objetivo: ${fmtKg(goal.kg)} kg × ${goal.reps}` : `Objetivo: sube peso × ${goal.reps}`;
+  else if (hasPrev) lastText = `Última vez: ${String(prev.kg).replace('.', ',')} kg × ${prev.reps}`;
   return {
     exercise: exercise.name,
     setText: `Serie ${i + 1} de ${sets.length}`,
-    lastText: hasPrev ? `Última vez: ${String(prev.kg).replace('.', ',')} kg × ${prev.reps}` : '',
+    lastText,
   };
+}
+
+// Lo que se hizo la última vez, en una línea: "100 × 10 · 10 · 9 · 8".
+function lastSummary(lastSession) {
+  const sets = (lastSession?.sets ?? []).filter(st => st.kg !== '' && st.kg != null && st.reps !== '' && st.reps != null);
+  if (!sets.length) return '';
+  const groups = [];
+  for (const st of sets) {
+    const kg = String(st.kg).replace('.', ',');
+    const g = groups[groups.length - 1];
+    if (g && g.kg === kg) g.reps.push(st.reps); else groups.push({ kg, reps: [st.reps] });
+  }
+  return groups.map(g => `${g.kg} × ${g.reps.join(' · ')}`).join(' + ');
+}
+
+function GoalBox({ target, lastSession }) {
+  if (!target) return null;
+  const last = lastSummary(lastSession);
+  return (
+    <div className={`exercise-goal${target.stale ? ' stale' : ''}`}>
+      <div className="exercise-goal-text">{target.text}</div>
+      <div className="exercise-goal-reason">{target.reason}</div>
+      {last && <div className="exercise-goal-last">Última vez: {last}</div>}
+    </div>
+  );
 }
 
 function nextSetBody(next) {
@@ -301,7 +331,7 @@ function TapInput({ value, fallback, onChange, step, min, inputMode, editable })
   );
 }
 
-function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev, loadType, onUpdate, onDone }) {
+function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev, goal, loadType, onUpdate, onDone }) {
   const editable = started && isActive;
   const kgStep = loadType === 'machine' ? 1 : (DEFAULT_INCREMENT[loadType] ?? 2.5);
 
@@ -314,7 +344,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
         <span className="set-num">{label}</span>
         <TapInput
           value={set.kg}
-          fallback={prev?.kg}
+          fallback={goal ? (goal.kg != null ? String(goal.kg) : undefined) : prev?.kg}
           onChange={v => onUpdate(si, 'kg', v)}
           step={kgStep}
           min={0}
@@ -323,7 +353,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
         />
         <TapInput
           value={set.reps}
-          fallback={prev?.reps}
+          fallback={goal ? String(goal.reps) : prev?.reps}
           onChange={v => onUpdate(si, 'reps', v)}
           step={1}
           min={1}
@@ -352,7 +382,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded, isActive, isDeloadSession, aiEnabled, supersetWith, onToggle, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded, isActive, isDeloadSession, aiEnabled, targetsEnabled, supersetWith, onToggle, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -362,6 +392,11 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
     if (history.length === 0) return null;
     return generateSuggestion(history, exDef, { applyDeload: isDeloadSession });
   }, [history, exDef, isDeloadSession]);
+
+  const target = useMemo(() => {
+    if (!targetsEnabled || isDeloadSession) return null;
+    try { return computeTarget(exDef, history); } catch { return null; }
+  }, [targetsEnabled, isDeloadSession, exDef, history]);
 
   const useEffort = exercise.type !== 'iso';
 
@@ -410,7 +445,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
           key={timerKey}
           seconds={timerSeconds}
           endAt={timerEndAt}
-          next={nextSetInfo(exercise, lastSession)}
+          next={nextSetInfo(exercise, lastSession, target)}
           onDone={onTimerDone}
           onEndAtChange={onTimerEndAtChange}
           hidden={!expanded}
@@ -420,6 +455,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
       {expanded && (
         <div className="exercise-body">
           <ExerciseTarget exDef={exDef} />
+          <GoalBox target={target} lastSession={lastSession} />
           {aiEnabled && <SuggestionBox suggestion={suggestion} exDef={exDef} />}
 
 
@@ -450,6 +486,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
                 started={started}
                 isActive={si === activeSet}
                 prev={prev}
+                goal={target?.sets?.[si]}
                 loadType={exDef.loadType}
                 onUpdate={handleUpdateSet}
                 onDone={() => handleSetDone(si)}
@@ -488,6 +525,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   // y aviso de descarga). Desactivadas por defecto: las decisiones las toma el
   // entrenador (repo "entrenador") con sus reglas. Se activan en Más.
   const [aiEnabled] = useState(() => localStorage.getItem('app_suggestions_enabled') === 'true');
+  // Objetivo del día con la regla del programa (doble progresión). Activado por defecto.
+  const [targetsEnabled] = useState(() => localStorage.getItem('program_targets_enabled') !== 'false');
   const aiEnabledRef = useRef(aiEnabled);
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const [summaryPrompt, setSummaryPrompt] = useState(null);
@@ -916,6 +955,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             started={started}
             isDeloadSession={!!session.isDeload}
             aiEnabled={aiEnabled}
+            targetsEnabled={targetsEnabled}
             expanded={expandedIdx === i}
             isActive={timerState.exIdx === i || (timerState.exIdx === null && expandedIdx === i)}
             onToggle={() => setExpandedIdx(expandedIdx === i ? -1 : i)}

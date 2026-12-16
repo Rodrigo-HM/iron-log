@@ -8,6 +8,7 @@ import { testRestSound } from '../lib/restTimer';
 
 const SPOTIFY_ENABLED_KEY = 'spotify_enabled';
 const AI_ENABLED_KEY = 'app_suggestions_enabled';
+const TARGETS_KEY = 'program_targets_enabled';
 
 function getSpotifyEnabled() {
   return localStorage.getItem(SPOTIFY_ENABLED_KEY) !== 'false';
@@ -63,6 +64,12 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
   const [spotifyEnabled, setSpotifyEnabledState] = useState(getSpotifyEnabled());
   const [spotifyLogged, setSpotifyLogged] = useState(isSpotifyLoggedIn());
   const [aiEnabled, setAiEnabledState] = useState(getAiEnabled());
+  const [targetsEnabled, setTargetsEnabled] = useState(() => localStorage.getItem(TARGETS_KEY) !== 'false');
+  const toggleTargets = () => {
+    const next = !targetsEnabled;
+    localStorage.setItem(TARGETS_KEY, next ? 'true' : 'false');
+    setTargetsEnabled(next);
+  };
   const [showResetModal, setShowResetModal] = useState(false);
   const [progressionOpen, setProgressionOpen] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -277,7 +284,20 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
       <div className="setting-card">
         <div className="setting-row">
           <div>
-            <div className="setting-label">Sugerencias de la app</div>
+            <div className="setting-label">Objetivo del programa</div>
+            <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>Peso y reps de hoy con la doble progresión de tu programa: reps hasta el tope del rango en todas las series y luego subir el salto de peso</div>
+          </div>
+          <button
+            className={`toggle-switch ${targetsEnabled ? 'on' : ''}`}
+            onClick={toggleTargets}
+            aria-label="Activar objetivo del programa"
+          >
+            <span className="toggle-knob" />
+          </button>
+        </div>
+        <div className="setting-row">
+          <div>
+            <div className="setting-label">Sugerencias antiguas de la app</div>
             <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>Peso sugerido, peso de los back-offs y aviso de descarga. Apagado: decide el entrenador</div>
           </div>
           <button

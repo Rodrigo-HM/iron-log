@@ -288,6 +288,29 @@ function ExerciseEditor({ ex, onChange, onRemove }) {
         </div>
       </div>
 
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6, alignItems: 'end' }}>
+        <div>
+          <div className="routine-field-label">Salto de peso (kg)</div>
+          <input
+            type="number"
+            inputMode="decimal"
+            className="setting-input"
+            style={{ width: '100%' }}
+            value={ex.increment ?? ''}
+            placeholder={ex.loadType === 'dumbbell' ? '2' : ex.loadType === 'machine' ? 'auto' : '2,5'}
+            onChange={e => {
+              const v = parseFloat(e.target.value.replace(',', '.'));
+              const next = { ...ex };
+              if (Number.isFinite(v) && v > 0) next.increment = v; else delete next.increment;
+              onChange(next);
+            }}
+          />
+        </div>
+        <div style={{ fontSize: 11, color: 'var(--text-faint)', paddingBottom: 6 }}>
+          Lo que sube el peso cuando toca. Vacío: barra 2,5, mancuernas 2; máquina, el salto que más usas.
+        </div>
+      </div>
+
       <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13, color: 'var(--text-dim)', cursor: 'pointer' }}>
         <input
           type="checkbox"

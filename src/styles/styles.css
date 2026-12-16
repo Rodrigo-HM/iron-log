@@ -2107,3 +2107,17 @@ input[type="checkbox"]:checked::after {
   margin-top: 2px;
   letter-spacing: 0.02em;
 }
+
+/* Objetivo del día (regla del programa) */
+.exercise-goal {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 69, 0, 0.08);
+  border: 1px solid rgba(255, 69, 0, 0.35);
+}
+.exercise-goal.stale { background: var(--surface-2); border-color: var(--border); }
+.exercise-goal-text { font-weight: 700; font-size: 15px; color: var(--text); }
+.exercise-goal-reason { font-size: 12px; color: var(--accent); margin-top: 2px; }
+.exercise-goal.stale .exercise-goal-reason { color: var(--text-dim); }
+.exercise-goal-last { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
