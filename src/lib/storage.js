@@ -18,12 +18,56 @@ export async function getAllSessions() {
     workoutId: row.workout_id,
     exercises: row.exercises,
     durationSeconds: row.duration_seconds ?? null,
-    isDeload: row.is_deload ?? false
+    isDeload: row.is_deload ?? false,
+    checkin: row.checkin ?? null
   }));
+}
+
+// ─── Diario (columna "checkin" de sessions) ─────────────────────────────
+// Se guarda aparte de la sesión: si la columna aún no existe en Supabase o
+// falla la red, la sesión se guarda igual y el diario queda pendiente en el
+// dispositivo hasta que se pueda subir (flushPendingCheckins).
+
+const PENDING_CHECKINS_KEY = 'iron_log_pending_checkins';
+
+function loadPendingCheckins() {
+  try { return JSON.parse(localStorage.getItem(PENDING_CHECKINS_KEY) ?? '[]'); } catch { return []; }
+}
+
+function savePendingCheckins(list) {
+  try {
+    if (list.length) localStorage.setItem(PENDING_CHECKINS_KEY, JSON.stringify(list));
+    else localStorage.removeItem(PENDING_CHECKINS_KEY);
+  } catch {}
+}
+
+async function writeCheckin(userId, date, workoutId, checkin) {
+  let query = supabase.from('sessions').update({ checkin }).eq('user_id', userId).eq('date', date);
+  query = workoutId === null || workoutId === undefined
+    ? query.is('workout_id', null)
+    : query.eq('workout_id', workoutId);
+  const { error } = await query;
+  if (error) throw error;
+}
+
+/** Sube los diarios pendientes. Devuelve cuántos quedan sin subir. */
+export async function flushPendingCheckins() {
+  const pending = loadPendingCheckins();
+  if (!pending.length) return 0;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return pending.length;
+  const left = [];
+  for (const p of pending) {
+    try { await writeCheckin(user.id, p.date, p.workoutId, p.checkin); }
+    catch { left.push(p); }
+  }
+  savePendingCheckins(left);
+  return left.length;
 }
 
 export async function saveSession(session) {
   const { data: { user } } = await supabase.auth.getUser();
+  const result = { checkinPending: false };
 
   const existing = await getSession(session.date, session.workoutId);
 
@@ -50,6 +94,18 @@ export async function saveSession(session) {
       });
     if (error) throw error;
   }
+
+  if (session.checkin) {
+    try {
+      await writeCheckin(user.id, session.date, session.workoutId, session.checkin);
+    } catch (err) {
+      console.warn('Diario pendiente de subir:', err);
+      const rest = loadPendingCheckins().filter(p => !(p.date === session.date && p.workoutId === session.workoutId));
+      savePendingCheckins([...rest, { date: session.date, workoutId: session.workoutId, checkin: session.checkin }]);
+      result.checkinPending = true;
+    }
+  }
+  return result;
 }
 
 async function getSession(date, workoutId) {

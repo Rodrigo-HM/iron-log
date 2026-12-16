@@ -3,6 +3,7 @@ import { getExerciseHistory, DEFAULT_INCREMENT } from '../lib/workouts';
 import { generateSuggestion, calcBackoffWeight, EFFORT_LEVELS, detectDeload } from '../lib/progression';
 import { saveActiveSession, loadActiveSession, clearActiveSession } from '../lib/storage';
 import { useTapInput } from '../lib/useTapInput';
+import { CheckInForm, cleanCheckin, mainExerciseName } from '../components/CheckInForm';
 import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn } from '../lib/restTimer';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────
@@ -468,6 +469,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const aiEnabledRef = useRef(aiEnabled);
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const [summaryPrompt, setSummaryPrompt] = useState(null);
+  const [checkin, setCheckin] = useState({});
   const startTimeRef = useRef(null);
   const intervalRef = useRef(null);
 
@@ -781,7 +783,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     clearInterval(intervalRef.current);
     clearActiveSession();
     cancelRest();
-    onSave(data.filtered);
+    const diary = cleanCheckin(checkin);
+    onSave(diary ? { ...data.filtered, checkin: diary } : data.filtered);
   };
 
   return (
@@ -932,6 +935,12 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
                 ))}
               </div>
             )}
+            <CheckInForm
+              values={checkin}
+              onChange={setCheckin}
+              mainExercise={mainExerciseName(day.exercises)}
+              showHunger={settings?.phase !== 'bulk'}
+            />
             <div className="deload-modal-buttons">
               <button className="primary-btn" onClick={handleConfirmSave}>Guardar sesión</button>
             </div>

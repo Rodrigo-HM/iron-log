@@ -2036,3 +2036,67 @@ input[type="checkbox"]:checked::after {
   transform: translateX(20px);
   background: #000;
 }
+
+/* ─── Diario después de entrenar ─────────────────────────────────────── */
+.deload-modal.session-summary {
+  max-height: 88vh;
+  overflow-y: auto;
+}
+.checkin {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+}
+.checkin-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.checkin-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-bottom: 10px;
+}
+.checkin-q {
+  margin-bottom: 12px;
+}
+.checkin-label {
+  font-size: 12px;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.checkin-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.checkin-chip {
+  flex: 1 1 0;
+  min-width: 64px;
+  padding: 9px 6px;
+  font-size: 13px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.checkin-chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+.checkin-text {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 9px;
+  font-size: 13px;
+  font-family: inherit;
+  resize: vertical;
+}

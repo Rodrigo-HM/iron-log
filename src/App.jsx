@@ -19,6 +19,7 @@ import {
   getAllRoutines,
   saveAppCache,
   loadAppCache,
+  flushPendingCheckins,
   loadActiveSession
 } from './lib/storage';
 import { getNextWorkoutDayIndex } from './lib/workouts';
@@ -92,6 +93,7 @@ export default function App() {
 
   useEffect(() => {
     if (!user) { setLoading(false); return; }
+    flushPendingCheckins().catch(() => {});
     let cancelled = false;
     const safety = setTimeout(() => { if (!cancelled) setLoading(false); }, 8000);
     (async () => {
@@ -174,9 +176,11 @@ export default function App() {
   const handleSaveSession = async (session, errorMsg) => {
     if (errorMsg) { showToast(errorMsg); return; }
     try {
-      await saveSessionToDb(session);
+      const res = await saveSessionToDb(session);
       await refreshSessions();
-      showToast('Sesión guardada ✓');
+      showToast(res?.checkinPending
+        ? 'Sesión guardada ✓ (el diario se subirá más tarde)'
+        : session.checkin ? 'Sesión y diario guardados ✓' : 'Sesión guardada ✓');
       setTimeout(() => {
         setTab('home');
         setSessionDayIndex(null);
