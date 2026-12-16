@@ -42,7 +42,7 @@ export function UpdateBanner({ showToast }) {
   return (
     <div className="update-banner">
       <div className="update-banner-text">
-        <div className="update-banner-title">Nueva versión de Iron Log</div>
+        <div className="update-banner-title">Nueva versión de Iron Log disponible</div>
         {update.notes && <div className="update-banner-notes">{update.notes.split('\n')[0]}</div>}
       </div>
       <div className="update-banner-actions">
