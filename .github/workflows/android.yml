@@ -49,6 +49,7 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ironlog.keystore"
             echo "IRONLOG_KEYSTORE=$RUNNER_TEMP/ironlog.keystore" >> "$GITHUB_ENV"
+            echo "IRONLOG_SIGNED=1" >> "$GITHUB_ENV"
           else
             echo "::warning::Sin el secreto IRONLOG_KEYSTORE_B64: el APK no se podrá instalar encima de versiones anteriores."
           fi
@@ -71,7 +72,10 @@ jobs:
           name: iron-log-apk
           path: salida/*.apk
 
+      # Solo se publican las versiones firmadas con la clave de Iron Log: son las
+      # que la app ofrece como actualización (busca la marca del final).
       - name: Publicar en Releases
+        if: env.IRONLOG_SIGNED == '1'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
@@ -79,5 +83,9 @@ jobs:
           prerelease: ${{ github.ref_name != 'master' }}
           files: salida/*.apk
           body: |
+            ${{ github.event.head_commit.message }}
+
             APK de Iron Log compilado desde `${{ github.ref_name }}` (${{ github.sha }}).
             Para instalar: descárgalo desde el móvil y ábrelo (permite "instalar apps desconocidas" la primera vez).
+
+            firma: ironlog

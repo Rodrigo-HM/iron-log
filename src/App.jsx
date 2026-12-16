@@ -9,6 +9,7 @@ import { SettingsView } from './views/SettingsView';
 import { RoutinesView } from './views/RoutinesView';
 import { LoginView } from './views/LoginView';
 import { SpotifyMiniPlayer } from './components/SpotifyMiniPlayer';
+import { UpdateBanner } from './components/UpdateBanner';
 import { handleAuthCallback } from './lib/spotify';
 import { supabase } from './lib/supabase';
 import {
@@ -287,6 +288,8 @@ export default function App() {
       ? activeSession.dayIndex
       : null;
     currentView = (
+      <>
+      <UpdateBanner showToast={showToast} />
       <HomeView
         sessions={sessions}
         settings={settings}
@@ -296,6 +299,7 @@ export default function App() {
         onGoToRoutines={() => setTab('routines')}
         showToast={showToast}
       />
+      </>
     );
   } else if (tab === 'history') {
     currentView = <HistoryView sessions={sessions} />;

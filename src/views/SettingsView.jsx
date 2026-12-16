@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useDragInput } from '../lib/useDragInput';
 import { isLoggedIn as isSpotifyLoggedIn, logout as spotifyLogout } from '../lib/spotify';
 import { testRestSound } from '../lib/restTimer';
+import { canSelfUpdate, checkForUpdate, installUpdate } from '../lib/updater';
 
 const SPOTIFY_ENABLED_KEY = 'spotify_enabled';
 const AI_ENABLED_KEY = 'app_suggestions_enabled';
@@ -64,6 +65,34 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
   const [spotifyEnabled, setSpotifyEnabledState] = useState(getSpotifyEnabled());
   const [spotifyLogged, setSpotifyLogged] = useState(isSpotifyLoggedIn());
   const [aiEnabled, setAiEnabledState] = useState(getAiEnabled());
+  const [appInfo, setAppInfo] = useState(null);
+  const [updateState, setUpdateState] = useState(null); // null | 'checking' | {latest, available} | number (descargando %)
+  useEffect(() => {
+    if (!canSelfUpdate()) return;
+    checkForUpdate().then(r => { setAppInfo(r.current); setUpdateState({ latest: r.latest, available: r.available }); }).catch(() => {});
+  }, []);
+  const handleCheckUpdate = async () => {
+    setUpdateState('checking');
+    try {
+      const r = await checkForUpdate({ force: true });
+      setAppInfo(r.current);
+      setUpdateState({ latest: r.latest, available: r.available });
+      if (!r.available) showToast?.('Tienes la última versión ✓');
+    } catch (err) {
+      setUpdateState(null);
+      showToast?.('No se pudo comprobar: ' + (err?.message ?? 'sin conexión'));
+    }
+  };
+  const handleInstallUpdate = async (latest) => {
+    setUpdateState(0);
+    try {
+      const status = await installUpdate(latest, p => setUpdateState(p));
+      if (status === 'permission') showToast?.('Permite "instalar apps" para Iron Log y vuelve a pulsar');
+    } catch (err) {
+      showToast?.(err?.message ?? 'No se pudo actualizar');
+    }
+    setUpdateState({ latest, available: true });
+  };
   const [targetsEnabled, setTargetsEnabled] = useState(() => localStorage.getItem(TARGETS_KEY) !== 'false');
   const toggleTargets = () => {
     const next = !targetsEnabled;
@@ -279,6 +308,33 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
           <div className="setting-value">{sortedDates.length > 0 ? formatDate(sortedDates[sortedDates.length - 1].date) : '—'}</div>
         </div>
       </div>
+
+      {canSelfUpdate() && (
+        <>
+          <div className="section-label" style={{ marginTop: 28 }}>App</div>
+          <div className="setting-card">
+            <div className="setting-row">
+              <div>
+                <div className="setting-label">Versión instalada</div>
+                <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
+                  {appInfo ? `${appInfo.versionName} (${appInfo.versionCode})` : '—'}
+                  {updateState && typeof updateState === 'object' && updateState.available && updateState.latest
+                    ? ` · nueva: compilación ${updateState.latest.versionCode}` : ''}
+                </div>
+              </div>
+              {updateState && typeof updateState === 'object' && updateState.available ? (
+                <button className="primary-btn" style={{ width: 'auto', padding: '8px 14px' }} onClick={() => handleInstallUpdate(updateState.latest)}>
+                  Actualizar
+                </button>
+              ) : (
+                <button className="secondary-btn" style={{ width: 'auto', padding: '8px 14px' }} onClick={handleCheckUpdate} disabled={updateState === 'checking' || typeof updateState === 'number'}>
+                  {updateState === 'checking' ? 'Buscando…' : typeof updateState === 'number' ? `${updateState} %` : 'Buscar'}
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
 
       <div className="section-label" style={{ marginTop: 28 }}>Durante el entreno</div>
       <div className="setting-card">

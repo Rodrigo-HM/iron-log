@@ -2121,3 +2121,18 @@ input[type="checkbox"]:checked::after {
 .exercise-goal-reason { font-size: 12px; color: var(--accent); margin-top: 2px; }
 .exercise-goal.stale .exercise-goal-reason { color: var(--text-dim); }
 .exercise-goal-last { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+/* Aviso de versión nueva */
+.update-banner {
+  display: flex; align-items: center; gap: 12px;
+  margin: 0 0 14px; padding: 12px 14px; border-radius: 12px;
+  background: rgba(255, 69, 0, 0.1); border: 1px solid rgba(255, 69, 0, 0.4);
+}
+.update-banner-text { flex: 1; min-width: 0; }
+.update-banner-title { font-weight: 700; font-size: 14px; }
+.update-banner-notes { font-size: 12px; color: var(--text-dim); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.update-banner-actions { display: flex; gap: 8px; flex: none; }
+.update-banner button { border: 0; border-radius: 8px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.update-now { background: var(--accent); color: #000; min-width: 92px; }
+.update-now:disabled { opacity: .8; }
+.update-later { background: transparent; color: var(--text-dim); }
