@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Fondo oscuro de la app, para que nunca se vea gris mientras carga. -->
+        <item name="android:windowBackground">@color/ironlog_bg</item>
     </style>
 
 

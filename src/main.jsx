@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { Capacitor } from '@capacitor/core';
 import App from './App.jsx';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { initNativeAuth } from './lib/nativeAuth';
 
 const ACTIVE_SESSION_KEY = 'iron_log_active_session';
@@ -31,6 +32,8 @@ const updateSW = isNativeApp ? () => {} : registerSW({
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>
 );

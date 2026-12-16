@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.media.SoundPool;
 import android.media.ToneGenerator;
 import android.os.Build;
 import android.os.Handler;
@@ -29,8 +30,10 @@ import androidx.core.app.ServiceCompat;
  * Servicio en primer plano: Android no lo congela con la pantalla bloqueada.
  * - Notificación fija con cuenta atrás y botones "+30 s" y "Saltar".
  * - Pitidos en los instantes indicados (por defecto a falta de 2 y 1 s y al
- *   final), por el canal de música (se oyen en los cascos) y pidiendo foco de
- *   audio "transitorio con atenuación": Spotify baja el volumen, no se para.
+ *   final), por el canal multimedia (se oyen en los cascos, con el volumen de
+ *   la música) y pidiendo foco de audio "transitorio con atenuación": Spotify
+ *   baja el volumen, no se para. Suenan dos archivos incluidos en la app
+ *   (res/raw); si fallan, se usa el generador de tonos del sistema.
  * - Al terminar: vibración y aviso "Descanso terminado" (sale también en el
  *   reloj si está emparejado).
  */
@@ -56,6 +59,16 @@ public class RestTimerService extends Service {
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
     private ToneGenerator toneGenerator;
+    private SoundPool soundPool;
+    private int beepId = 0;
+    private int beepLastId = 0;
+    private final java.util.Set<Integer> loadedSounds = new java.util.HashSet<>();
+
+    // Canal multimedia: suena con el volumen de la música y por los cascos.
+    private static final AudioAttributes BEEP_ATTRS = new AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build();
 
     private long endAt = 0;
     private String title = "Descanso";
@@ -72,6 +85,7 @@ public class RestTimerService extends Service {
         super.onCreate();
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         createChannels();
+        loadSounds();
     }
 
     @Override
@@ -109,6 +123,10 @@ public class RestTimerService extends Service {
         handler.removeCallbacksAndMessages(null);
         releaseAudio();
         releaseWakeLock();
+        if (soundPool != null) {
+            soundPool.release();
+            soundPool = null;
+        }
         super.onDestroy();
     }
 
@@ -135,7 +153,7 @@ public class RestTimerService extends Service {
         // Deja sonar el último pitido antes de soltar el foco de audio.
         handler.postDelayed(() -> {
             stopTimer();
-        }, 700);
+        }, 900);
         RestTimerPlugin.emit("finished", endAt);
         endAt = 0;
     }
@@ -151,11 +169,30 @@ public class RestTimerService extends Service {
 
     // ─── Sonido y vibración ─────────────────────────────────────────────
 
-    private void beep(boolean last) {
+    private void loadSounds() {
         try {
-            requestFocus();
-            if (toneGenerator == null) toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
-            toneGenerator.startTone(last ? ToneGenerator.TONE_PROP_BEEP2 : ToneGenerator.TONE_PROP_BEEP, last ? 350 : 180);
+            soundPool = new SoundPool.Builder().setMaxStreams(2).setAudioAttributes(BEEP_ATTRS).build();
+            soundPool.setOnLoadCompleteListener((pool, sampleId, status) -> {
+                if (status == 0) loadedSounds.add(sampleId);
+            });
+            beepId = soundPool.load(this, R.raw.rest_beep, 1);
+            beepLastId = soundPool.load(this, R.raw.rest_beep_last, 1);
+        } catch (Exception e) {
+            soundPool = null;
+        }
+    }
+
+    private void beep(boolean last) {
+        requestFocus();
+        int id = last ? beepLastId : beepId;
+        if (soundPool != null && loadedSounds.contains(id)) {
+            int stream = soundPool.play(id, 1f, 1f, 1, 0, 1f);
+            if (stream != 0) return;
+        }
+        // Respaldo: generador de tonos del sistema por el canal de música.
+        try {
+            if (toneGenerator == null) toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, ToneGenerator.MAX_VOLUME);
+            toneGenerator.startTone(last ? ToneGenerator.TONE_PROP_BEEP2 : ToneGenerator.TONE_PROP_BEEP, last ? 400 : 200);
         } catch (Exception ignored) {
             // Sin sonido: queda la vibración y el aviso.
         }
@@ -163,13 +200,9 @@ public class RestTimerService extends Service {
 
     private void requestFocus() {
         if (audioManager == null || focusRequest != null) return;
-        AudioAttributes attrs = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                .setAudioAttributes(attrs)
+                .setAudioAttributes(BEEP_ATTRS)
                 .setOnAudioFocusChangeListener(change -> {})
                 .build();
             audioManager.requestAudioFocus(focusRequest);

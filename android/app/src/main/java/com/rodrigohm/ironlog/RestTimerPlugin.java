@@ -1,7 +1,9 @@
 package com.rodrigohm.ironlog;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.os.Build;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -68,6 +70,32 @@ public class RestTimerPlugin extends Plugin {
         try {
             ContextCompat.startForegroundService(getContext(), intent);
             call.resolve();
+        } catch (Exception e) {
+            call.reject("No se pudo arrancar el cronómetro: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Prueba de sonido: un descanso de 2,3 s con sus tres pitidos. Devuelve el
+     * volumen multimedia (0 = silenciado) para avisar en la app.
+     */
+    @PluginMethod
+    public void testBeep(PluginCall call) {
+        Intent intent = new Intent(getContext(), RestTimerService.class);
+        intent.setAction(RestTimerService.ACTION_START);
+        intent.putExtra(RestTimerService.EXTRA_END_AT, System.currentTimeMillis() + 2300);
+        intent.putExtra(RestTimerService.EXTRA_TITLE, "Prueba de sonido");
+        intent.putExtra(RestTimerService.EXTRA_BODY, "");
+        intent.putExtra(RestTimerService.EXTRA_OFFSETS, new long[] { -2000, -1000, 0 });
+        JSObject res = new JSObject();
+        AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        if (am != null) {
+            res.put("musicVolume", am.getStreamVolume(AudioManager.STREAM_MUSIC));
+            res.put("musicVolumeMax", am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        }
+        try {
+            ContextCompat.startForegroundService(getContext(), intent);
+            call.resolve(res);
         } catch (Exception e) {
             call.reject("No se pudo arrancar el cronómetro: " + e.getMessage());
         }

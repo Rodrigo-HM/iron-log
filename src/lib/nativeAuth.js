@@ -30,8 +30,14 @@ export async function signInWithGoogle() {
   return { error: null };
 }
 
+const HANDLED_KEY = 'iron_log_handled_login_url';
+
 async function handleCallback(url) {
   if (!url || !url.startsWith(NATIVE_REDIRECT)) return;
+  // Si Android vuelve a abrir la app con el mismo enlace (p. ej. tras cerrarla
+  // en segundo plano), no se reutiliza un código de login ya gastado.
+  if (localStorage.getItem(HANDLED_KEY) === url) return;
+  localStorage.setItem(HANDLED_KEY, url);
   try { await Browser.close(); } catch {}
   const query = url.includes('?') ? url.split('?')[1].split('#')[0] : '';
   const hash = url.includes('#') ? url.split('#')[1] : '';

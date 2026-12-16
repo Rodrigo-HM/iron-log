@@ -31,7 +31,8 @@ let audioCtx = null;
 let scheduledOscillators = [];
 
 export function unlockAudio() {
-  if (isNativeTimer()) return;
+  // También en Android: si el cronómetro nativo fallara, los pitidos web son
+  // el respaldo y necesitan el audio desbloqueado.
   try {
     if (!audioCtx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -190,6 +191,24 @@ export async function cancelRest() {
   if (isNativeTimer()) {
     try { await NativeRestTimer.cancel(); } catch {}
   }
+}
+
+/**
+ * Prueba de sonido: tres pitidos en ~2 s, por el mismo camino que un descanso.
+ * Devuelve { ok, muted } (muted = volumen multimedia a 0 en Android).
+ */
+export async function testRestSound() {
+  if (isNativeTimer()) {
+    try {
+      const res = await NativeRestTimer.testBeep();
+      return { ok: true, muted: res?.musicVolume === 0 };
+    } catch {
+      // Sigue con la prueba web.
+    }
+  }
+  unlockAudio();
+  scheduleWebBeeps(Date.now() + 2300);
+  return { ok: !!audioCtx, muted: false };
 }
 
 /** Permiso de notificaciones (Android 13+ en nativo; Notification API en web). */

@@ -4,6 +4,7 @@ import { exportAllData, importAllData, clearAllSessions, bulkAddSessions } from 
 import { supabase } from '../lib/supabase';
 import { useDragInput } from '../lib/useDragInput';
 import { isLoggedIn as isSpotifyLoggedIn, logout as spotifyLogout } from '../lib/spotify';
+import { testRestSound } from '../lib/restTimer';
 
 const SPOTIFY_ENABLED_KEY = 'spotify_enabled';
 const AI_ENABLED_KEY = 'ai_suggestions_enabled';
@@ -85,6 +86,13 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
     const next = !aiEnabled;
     localStorage.setItem(AI_ENABLED_KEY, next ? 'true' : 'false');
     setAiEnabledState(next);
+  };
+
+  const handleTestSound = async () => {
+    const { ok, muted } = await testRestSound();
+    if (muted) showToast('El volumen multimedia está a 0: súbelo para oír los pitidos');
+    else if (!ok) showToast('No se ha podido reproducir el sonido');
+    else showToast('Deberías oír 3 pitidos');
   };
 
   const handleSpotifyLogout = () => {
@@ -295,6 +303,9 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
           Desconectar Spotify
         </button>
       )}
+      <button className="secondary-btn" onClick={handleTestSound} style={{ marginTop: 10 }}>
+        Probar pitidos del descanso
+      </button>
 
       <div className="section-label" style={{ marginTop: 28 }}>Reglas de progresión</div>
       <div
