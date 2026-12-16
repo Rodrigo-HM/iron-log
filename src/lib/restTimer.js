@@ -161,8 +161,10 @@ export async function startRest({ seconds, endAt, title = 'Descanso', body = '' 
     try {
       await NativeRestTimer.start({ endAt: end, title, body, beepOffsetsMs: BEEP_OFFSETS_MS });
       return end;
-    } catch {
-      // Si el plugin falla, seguimos con la versión web.
+    } catch (err) {
+      // Si el plugin falla, seguimos con la versión web (con la pantalla
+      // bloqueada puede no sonar). Se guarda el motivo para poder verlo.
+      try { localStorage.setItem('iron_log_timer_error', `${new Date().toISOString()} ${err?.message ?? err}`); } catch {}
     }
   }
   scheduleWebBeeps(end);

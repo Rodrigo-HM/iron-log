@@ -46,11 +46,14 @@ public class RestTimerPlugin extends Plugin {
 
     @PluginMethod
     public void start(PluginCall call) {
-        Double endAtD = call.getDouble("endAt");
-        if (endAtD == null) {
+        // Date.now() llega como entero largo (Long): getDouble() de Capacitor
+        // devuelve null con Long, así que se lee como Number.
+        Object endAtRaw = call.getData().opt("endAt");
+        if (!(endAtRaw instanceof Number)) {
             call.reject("endAt requerido");
             return;
         }
+        long endAt = ((Number) endAtRaw).longValue();
         long[] offsets = new long[] { -2000, -1000, 0 };
         JSArray arr = call.getArray("beepOffsetsMs");
         if (arr != null) {
@@ -63,7 +66,7 @@ public class RestTimerPlugin extends Plugin {
         }
         Intent intent = new Intent(getContext(), RestTimerService.class);
         intent.setAction(RestTimerService.ACTION_START);
-        intent.putExtra(RestTimerService.EXTRA_END_AT, endAtD.longValue());
+        intent.putExtra(RestTimerService.EXTRA_END_AT, endAt);
         intent.putExtra(RestTimerService.EXTRA_TITLE, call.getString("title", "Descanso"));
         intent.putExtra(RestTimerService.EXTRA_BODY, call.getString("body", ""));
         intent.putExtra(RestTimerService.EXTRA_OFFSETS, offsets);
