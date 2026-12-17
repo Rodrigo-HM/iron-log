@@ -334,7 +334,8 @@ export function getExerciseHistory(sessions, exerciseName, { includeDeloads = fa
           workoutId: session.workoutId,
           sets: ex.sets,
           type: ex.type,
-          note: ex.note ?? ''
+          note: ex.note ?? '',
+          checkin: session.checkin ?? null
         });
       }
     }

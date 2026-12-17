@@ -432,7 +432,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded, isActive, isDeloadSession, aiEnabled, targetsEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, started, expanded, isActive, isDeloadSession, aiEnabled, targetsEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -450,8 +450,8 @@ function ExerciseCard({ exercise, exDef, history, lastSession, started, expanded
 
   const target = useMemo(() => {
     if (!targetsEnabled || isDeloadSession) return null;
-    try { return computeTarget(exDef, history); } catch { return null; }
-  }, [targetsEnabled, isDeloadSession, exDef, history]);
+    try { return computeTarget(exDef, history, { dayIndex, phase }); } catch { return null; }
+  }, [targetsEnabled, isDeloadSession, exDef, history, dayIndex, phase]);
 
   const useEffort = exercise.type !== 'iso';
 
@@ -943,7 +943,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     const defAt = (i) => (day.exercises ?? []).find(d => d.name === session.exercises[i]?.name) ?? (day.exercises ?? [])[i] ?? {};
     const targetAt = (i) => {
       if (!targetsEnabled || session.isDeload) return null;
-      try { return computeTarget(defAt(i), watchHistories[i]); } catch { return null; }
+      try { return computeTarget(defAt(i), watchHistories[i], { dayIndex, phase: settings?.phase }); } catch { return null; }
     };
     const startIdx = timerState.exIdx ?? expandedIdx;
     syncWatch(buildWatchSnapshot({
@@ -956,7 +956,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       startIdx,
       ack: watchAck,
     }));
-  }, [watchOn, started, session, timerState.exIdx, expandedIdx, watchAck, watchHistories, targetsEnabled, day, watchSid]);
+  }, [watchOn, started, session, timerState.exIdx, expandedIdx, watchAck, watchHistories, targetsEnabled, day, watchSid, dayIndex, settings?.phase]);
 
   const endWatch = () => {
     if (!watchOn) return;
@@ -1131,6 +1131,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             exDef={exDef}
             history={history}
             lastSession={lastSession}
+            dayIndex={dayIndex}
+            phase={settings?.phase}
             started={started}
             isDeloadSession={!!session.isDeload}
             aiEnabled={aiEnabled}

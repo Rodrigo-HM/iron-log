@@ -365,7 +365,7 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
         <div className="setting-row">
           <div>
             <div className="setting-label">Objetivo del programa</div>
-            <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>Peso y reps de hoy con la doble progresión de tu programa: reps hasta el tope del rango en todas las series y luego subir el salto de peso</div>
+            <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>Peso y reps de hoy con las reglas de tu entrenador: reps hasta el tope del rango en todas las series y luego subir el salto (si alguna fue «Al límite», se repite una vez). Tras subir, primero el mínimo en todas; vuelve al peso anterior si la primera serie se queda 2 por debajo o si no llegas en 4 sesiones</div>
           </div>
           <button
             className={`toggle-switch ${targetsEnabled ? 'on' : ''}`}

@@ -1,9 +1,20 @@
 // ─── OBJETIVO DEL DÍA (regla del programa del entrenador) ──────────────────
 //
-// Doble progresión: primero repeticiones hasta el tope del rango en todas las
-// series; cuando se consigue, se sube el peso un salto y se vuelve al mínimo
-// del rango. Mientras tanto, mismo peso y una repetición más en la primera
-// serie que no llegó al tope (en definición, igualar la marca también vale).
+// Doble progresión con las reglas del entrenador (program.md y
+// conocimiento/reglas-entrenador.md §2b del repo entrenador, 17/12/2026):
+//
+// - Peso de trabajo: el peso con más series en la sesión (a igualdad, el
+//   mayor). Una serie suelta más pesada no es una subida.
+// - Se compara con la última vez de ese ejercicio en ese día de la rutina.
+// - Subir: tope del rango en todas las series con el peso de trabajo y sin
+//   "Al límite" (en aislamientos, solo en la última). Si no, se repite el peso
+//   y se sube la próxima vez que llegue al tope con ese peso.
+// - Tras subir: primero llegar al mínimo en todas las series. Volver al peso
+//   anterior si la primera serie queda 2 o más por debajo del mínimo, o si tras
+//   4 sesiones (3 fuera de definición) alguna sigue por debajo. No cuentan las
+//   sesiones con sueño "mal" o energía "baja", ni la primera tras 14 días o más
+//   sin el ejercicio. Si ya se volvió atrás dos veces desde un peso, no se
+//   vuelve a proponer: lo decide el entrenador el lunes.
 //
 // No decide descargas ni detecta estancamientos: eso lo valora el entrenador
 // en la revisión semanal.
@@ -11,6 +22,7 @@
 import { DEFAULT_INCREMENT } from './workouts';
 
 const STALE_DAYS = 28;
+const GAP_DAYS = 14;
 
 const num = (v) => {
   if (v === '' || v === null || v === undefined) return null;
@@ -66,6 +78,33 @@ function daysBetween(a, b) {
   return Math.round((new Date(b) - new Date(a)) / 86400000);
 }
 
+/** Peso de trabajo: el peso con más series (a igualdad, el mayor) y sus series en orden. */
+export function workingSets(sets) {
+  const done = doneSets(sets);
+  if (!done.length) return { w: null, work: [] };
+  const counts = new Map();
+  for (const s of done) counts.set(s.kgN, (counts.get(s.kgN) ?? 0) + 1);
+  const [w] = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+  return { w, work: done.filter(s => s.kgN === w) };
+}
+
+const badDay = (h) => h?.checkin?.sueno === 'mal' || h?.checkin?.energia === 'baja';
+
+// Historial del mismo día de la rutina si lo hay; si no, todo el del ejercicio.
+function sameDay(history, dayIndex) {
+  const all = (history ?? []).filter(h => doneSets(h.sets).length > 0);
+  if (dayIndex === undefined || dayIndex === null) return all;
+  const mine = all.filter(h => h.workoutId === dayIndex);
+  return mine.length ? mine : all;
+}
+
+// ¿Cuántas veces se volvió de `hi` a `lo`? `ws`: pesos de trabajo, del más antiguo al más reciente.
+function timesBackedOff(ws, lo, hi) {
+  let n = 0;
+  for (let i = 1; i < ws.length; i++) if (ws[i - 1] === hi && ws[i] === lo) n++;
+  return n;
+}
+
 // Progresión de un bloque de series rectas (mismo rango de repeticiones).
 function progressBlock(sets, n, lo, hi, step) {
   const w = Math.max(...sets.map(s => s.kgN));
@@ -92,9 +131,10 @@ function progressBlock(sets, n, lo, hi, step) {
  * Devuelve null si no hay historial. Si no, { sets: [{kg, reps}], text, reason, stale }.
  * `sets` va en el mismo orden que las series de la sesión (top set primero).
  */
-export function computeTarget(exDef, history, { today = new Date().toISOString().slice(0, 10) } = {}) {
+export function computeTarget(exDef, history, { today = new Date().toISOString().slice(0, 10), dayIndex = null, phase = null } = {}) {
   if (!exDef) return null;
-  const last = (history ?? []).find(h => doneSets(h.sets).length > 0);
+  const hist = sameDay(history, dayIndex);
+  const last = hist[0];
   if (!last) return null;
   const sets = doneSets(last.sets);
   const { step } = weightStep(exDef, history);
@@ -140,26 +180,100 @@ export function computeTarget(exDef, history, { today = new Date().toISOString()
     };
   }
 
-  const n = exDef.sets ?? sets.length;
+  return straightTarget(exDef, hist, step, { phase });
+}
+
+function straightTarget(exDef, hist, step, { phase } = {}) {
   const [lo, hi] = exDef.reps ?? [8, 10];
-  const r = progressBlock(sets, n, lo, hi, step);
-  if (r.up) {
+  const seq = hist.map(h => ({ h, ...workingSets(h.sets) })); // más reciente primero
+  const last = seq[0];
+  const n = exDef.sets ?? last.work.length;
+  const W = last.w;
+  const reps = (x) => Array.from({ length: n }, (_, i) => x.work[i]?.repsN ?? x.work[x.work.length - 1]?.repsN ?? lo);
+  const lastReps = reps(last);
+  const topped = (x) => x.work.length >= n && reps(x).every(r => r >= hi);
+  const iso = exDef.type === 'iso';
+  const effortOk = (x) => x.work.slice(0, n).every((st, i) => st.effort !== 'limit' || (iso && i === n - 1));
+  const plusOne = (arr) => {
+    const r = arr.map(x => Math.min(hi, x));
+    if (r.some(x => x < lo)) return { r: r.map(x => (x < lo ? x + 1 : x)), why: 'primero el mínimo en las series que quedaron por debajo' };
+    const k = r.findIndex(x => x < hi);
+    if (k !== -1) r[k] += 1;
+    return { r, why: k !== -1 ? `+1 rep en la serie ${k + 1}` : `completa las ${n} series en ${hi} para subir` };
+  };
+  const same = (repsArr, w) => repsArr.map(r => ({ kg: w, reps: r }));
+  const ok = phase === 'cut' ? ' (igualar también vale)' : '';
+
+  // Racha con el peso actual y peso anterior (si hubo subida).
+  let k = 0;
+  while (k < seq.length && seq[k].w === W) k++;
+  const streak = seq.slice(0, k);              // sesiones con W, más reciente primero
+  const prev = seq[k] ?? null;                 // última sesión con otro peso
+  const P = prev && prev.w < W ? prev.w : null;
+  const counts = streak.filter((x, i) => {
+    if (badDay(x.h)) return false;
+    const older = seq[i + 1];
+    return !(older && daysBetween(older.h.date, x.h.date) >= GAP_DAYS);
+  });
+
+  // 1. Llegó al tope en todas.
+  if (topped(last)) {
+    const confirmed = effortOk(last) || (seq[1] && seq[1].w === W && topped(seq[1]));
+    if (!confirmed) {
+      return {
+        stale: false,
+        sets: same(lastReps, W),
+        text: `Hoy: repite ${fmtKg(W)} kg × ${lastReps.join(' · ')}`,
+        reason: 'llegaste al tope con alguna serie "Al límite": repite el peso y, si vuelves a llegar, sube',
+      };
+    }
+    const next = step ? round(W + step) : null;
+    const ws = seq.map(x => x.w).reverse();     // de más antiguo a más reciente
+    if (next !== null && timesBackedOff(ws, W, next) >= 2) {
+      return {
+        stale: false,
+        sets: same(lastReps, W),
+        text: `Hoy: ${fmtKg(W)} kg × ${lastReps.join(' · ')}`,
+        reason: `ya volviste dos veces de ${fmtKg(next)} kg: el siguiente paso lo decide el entrenador el lunes`,
+      };
+    }
     return {
       stale: false,
-      sets: r.sets,
-      text: step ? `Sube a ${fmtKg(r.weight)} kg × ${lo}-${hi}` : `Sube al siguiente peso × ${lo}-${hi}`,
-      reason: step
-        ? `llegaste a ${hi} en todas con ${fmtKg(r.from)} kg: +${fmtKg(step)} kg`
-        : `llegaste a ${hi} en todas con ${fmtKg(r.from)} kg (pon el salto de esta máquina en Rutinas)`,
-      needsStep: !step,
+      sets: Array.from({ length: n }, () => ({ kg: next, reps: lo })),
+      text: next !== null ? `Sube a ${fmtKg(next)} kg × ${lo}-${hi}` : `Sube al siguiente peso × ${lo}-${hi}`,
+      reason: next !== null
+        ? `llegaste a ${hi} en todas con ${fmtKg(W)} kg: +${fmtKg(step)} kg`
+        : `llegaste a ${hi} en todas con ${fmtKg(W)} kg (pon el salto de esta máquina en Rutinas)`,
+      needsStep: next === null,
     };
   }
+
+  // 2. Después de una subida: ¿volver al peso anterior?
+  if (P !== null) {
+    const limit = phase === 'cut' ? 4 : 3;
+    const jumpSession = streak[streak.length - 1];
+    const firstFell = streak.length === 1 && counts.includes(jumpSession)
+      && (jumpSession.work[0]?.repsN ?? lo) <= lo - 2;
+    const stuck = counts.length >= limit && lastReps.some(r => r < lo);
+    if (firstFell || stuck) {
+      const back = reps(prev);
+      return {
+        stale: false,
+        sets: same(back, P),
+        text: `Vuelve a ${fmtKg(P)} kg × ${back.join(' · ')}`,
+        reason: firstFell
+          ? `con ${fmtKg(W)} kg la primera serie quedó 2 o más por debajo de ${lo}: el salto fue grande`
+          : `${counts.length} sesiones con ${fmtKg(W)} kg sin llegar a ${lo} en todas`,
+      };
+    }
+  }
+
+  // 3. Mismo peso: primero el mínimo; después +1 rep en la primera que no llegó al tope.
+  const { r, why } = plusOne(lastReps);
   return {
     stale: false,
-    sets: r.sets,
-    text: `Hoy: ${fmtKg(r.weight)} kg × ${r.sets.map(s => s.reps).join(' · ')}`,
-    reason: r.plusSet !== -1
-      ? `+1 rep en la serie ${r.plusSet + 1} (igualar también vale)`
-      : `completa las ${n} series en ${hi} para subir`,
+    sets: same(r, W),
+    text: `Hoy: ${fmtKg(W)} kg × ${r.join(' · ')}`,
+    reason: why + ok,
   };
 }
