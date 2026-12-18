@@ -109,7 +109,7 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
           code: 'D8', at, drop: false, kg: null,
           text: `Hoy rindes menos (${r} frente a ${first.repsN} la última vez). Mismo peso, sin buscar récord; termina las series en Justo.`,
           short: 'Día flojo · mismo peso · sin récord',
-          why: 'La fuerza varía un 4-5 % de un día a otro [EVIDENCIA]; 2 reps menos con el mismo peso pasa poco (3 % de tus primeras series) y suele ser un día flojo. Un mal día no cambia el programa [CONSENSO]. Umbral provisional [OPINIÓN].',
+          why: 'Las reps a un mismo peso varían de un día a otro: en un estudio, cambios de menos de ~2 reps eran ruido [EVIDENCIA débil, un estudio]. A ti, 2 reps menos con el mismo peso te pasa poco (3 % de tus primeras series) y suele ser un día flojo. Un mal día no cambia el programa [CONSENSO]. Umbral provisional [OPINIÓN].',
         };
       }
     }

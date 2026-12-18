@@ -11,7 +11,8 @@
 //   y se sube la próxima vez que llegue al tope con ese peso.
 // - Tras subir: primero llegar al mínimo en todas las series. Volver al peso
 //   anterior si la primera serie queda 2 o más por debajo del mínimo, o si tras
-//   4 sesiones (3 fuera de definición) alguna sigue por debajo. No cuentan las
+//   4 sesiones (3 fuera de definición) todavía no ha llegado al mínimo en todas
+//   ninguna vez con ese peso. No cuentan las
 //   sesiones con sueño "mal" o energía "baja", ni la primera tras 14 días o más
 //   sin el ejercicio. Si ya se volvió atrás dos veces desde un peso, no se
 //   vuelve a proponer: lo decide el entrenador el lunes.
@@ -262,7 +263,10 @@ function straightTarget(exDef, hist, step, { phase } = {}) {
     const jumpSession = streak[streak.length - 1];
     const firstFell = streak.length === 1 && counts.includes(jumpSession)
       && (jumpSession.work[0]?.repsN ?? lo) <= lo - 2;
-    const stuck = counts.length >= limit && lastReps.some(r => r < lo);
+    // "Sigue bajo el mínimo" (§2b): solo si con este peso nunca llegó al mínimo
+    // en todas las series. Si ya llegó alguna vez, una sesión floja no es volver.
+    const reachedMin = streak.some(x => x.work.length >= n && reps(x).every(r => r >= lo));
+    const stuck = !reachedMin && counts.length >= limit && lastReps.some(r => r < lo);
     if (firstFell || stuck) {
       const back = reps(prev);
       return {
