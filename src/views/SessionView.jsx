@@ -875,10 +875,18 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     sessionRef.current = copy;
     setSession(copy);
     persistNow({ session: copy });
-    applyLiveTip(a.ex, a.set);
+    const extra = applyLiveTip(a.ex, a.set);
     const isLast = a.set === copy.exercises[a.ex].sets.length - 1;
-    const endAt = a.rest > 0 && a.endAt ? a.endAt : undefined;
-    makeSetDoneHandler(a.ex)(isLast, Math.max(1, a.rest || 0), endAt);
+    let endAt = a.rest > 0 && a.endAt ? a.endAt : undefined;
+    let restSec = a.rest || 0;
+    // +30 s del aviso D2: solo si al descanso del reloj le quedan más de 5 s
+    // (si el móvil recibe la serie tarde, no se reabre un descanso ya acabado).
+    // El descanso nuevo del móvil llega al reloj por la ruta /ironlog/rest.
+    if (extra > 0 && restSec > 0 && (!endAt || endAt - Date.now() > 5000)) {
+      restSec += extra;
+      if (endAt) endAt += extra * 1000;
+    }
+    makeSetDoneHandler(a.ex)(isLast, Math.max(1, restSec), endAt);
     setForcedActive(prev => ({ ...prev, [a.ex]: { set: a.set + 1, n: (prev[a.ex]?.n ?? 0) + 1 } }));
   };
   const applyWatchRef = useRef(applyWatchAction);
