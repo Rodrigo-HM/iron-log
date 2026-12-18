@@ -9,7 +9,7 @@ import { canSelfUpdate, checkForUpdate, installUpdate } from '../lib/updater';
 import { pushStatus, enablePush, disablePush, scheduleRestPush } from '../lib/webPush';
 
 const SPOTIFY_ENABLED_KEY = 'spotify_enabled';
-const AI_ENABLED_KEY = 'app_suggestions_enabled';
+const LIVE_KEY = 'live_tips_enabled';
 const TARGETS_KEY = 'program_targets_enabled';
 
 function getSpotifyEnabled() {
@@ -19,10 +19,6 @@ function getSpotifyEnabled() {
 function setSpotifyEnabled(enabled) {
   localStorage.setItem(SPOTIFY_ENABLED_KEY, enabled ? 'true' : 'false');
   window.dispatchEvent(new Event('spotify-settings-change'));
-}
-
-function getAiEnabled() {
-  return localStorage.getItem(AI_ENABLED_KEY) === 'true';
 }
 
 function DragNumberInput({ value, onChange, step = 1, min = 0, placeholder }) {
@@ -65,7 +61,6 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
   const importRef = useRef(null);
   const [spotifyEnabled, setSpotifyEnabledState] = useState(getSpotifyEnabled());
   const [spotifyLogged, setSpotifyLogged] = useState(isSpotifyLoggedIn());
-  const [aiEnabled, setAiEnabledState] = useState(getAiEnabled());
   const [appInfo, setAppInfo] = useState(null);
   const [updateState, setUpdateState] = useState(null); // null | 'checking' | {latest, available} | number (descargando %)
   useEffect(() => {
@@ -119,10 +114,11 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
     setSpotifyEnabledState(next);
   };
 
-  const toggleAiEnabled = () => {
-    const next = !aiEnabled;
-    localStorage.setItem(AI_ENABLED_KEY, next ? 'true' : 'false');
-    setAiEnabledState(next);
+  const [liveEnabled, setLiveEnabled] = useState(() => localStorage.getItem(LIVE_KEY) !== 'false');
+  const toggleLive = () => {
+    const next = !liveEnabled;
+    localStorage.setItem(LIVE_KEY, next ? 'true' : 'false');
+    setLiveEnabled(next);
   };
 
   const handleTestSound = async () => {
@@ -377,13 +373,13 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
         </div>
         <div className="setting-row">
           <div>
-            <div className="setting-label">Sugerencias antiguas de la app</div>
-            <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>Peso sugerido, peso de los back-offs y aviso de descarga. Apagado: decide el entrenador</div>
+            <div className="setting-label">Avisos en directo</div>
+            <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>Tras una serie «Al límite» o «Fácil», qué hacer en la siguiente (mismo peso, parar en Justo, subir o bajar un salto). Nunca cambian la rutina</div>
           </div>
           <button
-            className={`toggle-switch ${aiEnabled ? 'on' : ''}`}
-            onClick={toggleAiEnabled}
-            aria-label="Activar sugerencias de la app"
+            className={`toggle-switch ${liveEnabled ? 'on' : ''}`}
+            onClick={toggleLive}
+            aria-label="Activar avisos en directo"
           >
             <span className="toggle-knob" />
           </button>
@@ -458,7 +454,7 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ fontSize: 13, color: 'var(--text-dim)' }}>
-            💪 RPE ≤7 · 😐 RPE 8 · 😤 RPE 8.5–9 · 💀 RPE 9.5–10
+            💪 3+ · 😐 2 · 😤 1 · 💀 0 reps en reserva
           </div>
           <span style={{ fontSize: 12, color: 'var(--text-faint)', marginLeft: 8 }}>
             {progressionOpen ? '▲' : '▼'}
@@ -468,48 +464,23 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
         {progressionOpen && (
           <div style={{ fontSize: 12, lineHeight: 1.8, color: 'var(--text-dim)', marginTop: 14 }} onClick={e => e.stopPropagation()}>
             <div style={{ marginBottom: 8 }}><strong style={{ color: 'var(--accent)' }}>ESCALA DE ESFUERZO</strong></div>
-            <div>💪 Fácil (≤7) · 😐 Regular (8) · 😤 Justo (8.5-9) · 💀 Al límite (9.5-10)</div>
-            <div style={{ fontSize: 11, marginTop: 2 }}>Aislamientos no usan esfuerzo, solo reps.</div>
+            <div>💪 Fácil: 3 o más en reserva (@7) · 😐 Regular: 2 (@8) · 😤 Justo: 1 (@9) · 💀 Al límite: 0, no salía otra (@10)</div>
+            <div style={{ fontSize: 11, marginTop: 2 }}>En todas las series, también en aislamientos.</div>
 
-            <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>BÁSICOS — Top set</strong></div>
-            <div>💪 → +incremento</div>
-            <div>😐 al techo de reps → +incremento</div>
-            <div>😐 en rango → mantener, suma +1 rep</div>
-            <div>😤 → mantener</div>
-            <div>💀 primera vez → mantener · 💀 dos seguidas → −incremento</div>
-            <div>Por debajo de minReps dos seguidas → −incremento</div>
-            <div style={{ fontSize: 11, marginTop: 4 }}>Override fatiga: si ≥2/3 back offs caen del mínimo en 2 sesiones seguidas → frenar subida.</div>
-            <div style={{ fontSize: 11 }}>Histéresis: tras una bajada, requiere 1 sesión de consolidación antes de volver a subir.</div>
+            <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>OBJETIVO DEL DÍA</strong></div>
+            <div>Peso de trabajo: el de más series. +1 rep en la primera serie que no llegó al tope.</div>
+            <div>Tope en todas → sube un salto, si el esfuerzo fue el del programa: con objetivo @8-9 ninguna «Al límite»; con @9-10, solo la última.</div>
+            <div>Tras subir: primero el mínimo en todas. Vuelve al peso anterior si la primera serie queda 2 por debajo del mínimo o no llegas en 4 sesiones (3 fuera de definición).</div>
 
-            <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>BÁSICOS — Back offs</strong></div>
-            <div>Derivados del top: peso = top × (1 − reducción según esfuerzo del top)</div>
-            <div style={{ fontSize: 11 }}>💪 8% · 😐 10% · 😤 12.5% · 💀 15%</div>
-            <div style={{ fontSize: 11, marginTop: 4 }}>Sin esfuerzo propio: ejecuta a RIR 1-2 (deja 1-2 reps en la cámara). Es normal caer 1-2 reps entre la primera y la última.</div>
+            <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>AVISOS EN DIRECTO</strong></div>
+            <div>Solo con 💀 o 💪, y nunca en la última serie.</div>
+            <div>💀 antes de la última → mismo peso y para en 😤 (principales: +30 s de descanso). Baja un salto solo si quedaste 2 (principales) o 3 (resto) por debajo del mínimo.</div>
+            <div>💪 → 2 o más por encima del tope: sube un salto; en el tope: apura más; en el rango: busca 1-2 reps más.</div>
+            <div>Primera serie 2 reps peor que la última vez con el mismo peso → día flojo: sin buscar récord.</div>
+            <div style={{ fontSize: 11, marginTop: 4 }}>Umbrales provisionales: se revisan con tus datos en febrero de 2027.</div>
 
-            <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>COMPUESTOS (dynamic double progression)</strong></div>
-            <div>Set 1 al techo + todas en rango + esfuerzo ≠ 💀 → +incremento</div>
-            <div>Set 1 al techo pero alguna serie cae del mínimo → mantener</div>
-            <div>Set 1 al techo pero esfuerzo 💀 → mantener</div>
-            <div>💪 Fácil + todas las series ≥ techo−1 → +incremento (caso sub-cargado)</div>
-            <div>Set 1 &lt; mínimo dos sesiones seguidas → −incremento (−2× si déficit &gt; 3 reps)</div>
-            <div style={{ fontSize: 11, marginTop: 4 }}>Histéresis: tras una bajada, requiere 1 sesión de consolidación antes de volver a subir.</div>
-
-            <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>AISLAMIENTOS</strong></div>
-            <div>Sin esfuerzo, solo reps.</div>
-            <div>Todas las series al techo en UNA sesión → +incremento</div>
-            <div>Set 1 &lt; mínimo dos sesiones seguidas → −incremento</div>
-            <div style={{ fontSize: 11, marginTop: 4 }}>Histéresis: tras una bajada, requiere 1 sesión de consolidación antes de volver a subir.</div>
-
-            <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>INCREMENTOS</strong></div>
-            <div>Barra +2.5kg · Mancuernas +2kg</div>
-            <div>Máquina/polea: cada una tiene su salto. La sugerencia dice solo "sube/baja el peso" y tú eliges el mínimo posible. Input fino de 1kg.</div>
-
-            <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>DELOAD</strong></div>
-            <div>💀 dos veces seguidas o peso bajando 3 sesiones → sugerencia automática</div>
-            <div style={{ fontSize: 11 }}>80% del peso habitual, −1 serie, sin llegar al fallo.</div>
-
-            <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>DEFINICIÓN</strong></div>
-            <div>Las mismas reglas. Se puede subir si el esfuerzo lo justifica. No aumentar series.</div>
+            <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>DESCARGAS Y CAMBIOS</strong></div>
+            <div>Los decide el entrenador en el informe del lunes; nada cambia sin tu Aceptar.</div>
           </div>
         )}
       </div>

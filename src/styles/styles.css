@@ -2241,3 +2241,25 @@ input[type="checkbox"]:checked::after {
   border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer;
 }
 .diary-todo-x { font: inherit; font-size: 20px; color: var(--text-faint); background: none; border: 0; padding: 0 4px; cursor: pointer; }
+
+/* ─── ESFUERZO: reps en reserva bajo cada botón ─────────────────────── */
+.effort-btn { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.2; }
+.effort-rir { font-size: 9px; color: var(--text-faint); }
+.effort-btn.active .effort-rir { color: var(--text-dim); }
+
+/* ─── AVISO EN DIRECTO ──────────────────────────────────────────────── */
+.live-tip {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2);
+  border-radius: 4px;
+}
+.live-tip.drop { border-left-color: var(--warning, #e0a100); }
+.live-tip-label { font-size: 10px; letter-spacing: 0.08em; color: var(--text-faint); margin-bottom: 2px; }
+.live-tip-text { font-size: 14px; color: var(--text); }
+.live-tip-why {
+  background: none; border: none; padding: 4px 0 0; margin: 0;
+  color: var(--accent); font-size: 12px; cursor: pointer;
+}
+.live-tip-reason { font-size: 12px; color: var(--text-dim); margin-top: 4px; line-height: 1.5; }

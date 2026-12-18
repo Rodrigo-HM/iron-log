@@ -310,6 +310,30 @@ function ExerciseEditor({ ex, onChange, onRemove }) {
           Lo que sube el peso cuando toca. Vacío: barra 2,5, mancuernas 2; máquina, el salto que más usas.
         </div>
       </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6, alignItems: 'end' }}>
+        <div>
+          <div className="routine-field-label">Esfuerzo objetivo</div>
+          <select
+            className="setting-input"
+            style={{ width: '100%' }}
+            value={Array.isArray(ex.targetRpe) ? ex.targetRpe.join('-') : ''}
+            onChange={e => {
+              const next = { ...ex };
+              if (e.target.value) next.targetRpe = e.target.value.split('-').map(Number); else delete next.targetRpe;
+              onChange(next);
+            }}
+          >
+            <option value="">Auto ({ex.type === 'iso' ? '@9-10' : '@8-9'})</option>
+            <option value="8">@8</option>
+            <option value="8-9">@8-9</option>
+            <option value="9">@9</option>
+            <option value="9-10">@9-10</option>
+          </select>
+        </div>
+        <div style={{ fontSize: 11, color: 'var(--text-faint)', paddingBottom: 6 }}>
+          El del programa. Con @8-9, ninguna serie «Al límite»; con @9 o más, «Al límite» vale en la última.
+        </div>
+      </div>
 
       <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13, color: 'var(--text-dim)', cursor: 'pointer' }}>
         <input

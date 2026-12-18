@@ -7,7 +7,7 @@
 //   mayor). Una serie suelta más pesada no es una subida.
 // - Se compara con la última vez de ese ejercicio en ese día de la rutina.
 // - Subir: tope del rango en todas las series con el peso de trabajo y sin
-//   "Al límite" (en aislamientos, solo en la última). Si no, se repite el peso
+//   "Al límite" (con objetivo @9 o más, solo en la última; ver effort.js). Si no, se repite el peso
 //   y se sube la próxima vez que llegue al tope con ese peso.
 // - Tras subir: primero llegar al mínimo en todas las series. Volver al peso
 //   anterior si la primera serie queda 2 o más por debajo del mínimo, o si tras
@@ -20,6 +20,7 @@
 // en la revisión semanal.
 
 import { DEFAULT_INCREMENT } from './workouts';
+import { limitOkOnLast } from './effort';
 
 const STALE_DAYS = 28;
 const GAP_DAYS = 14;
@@ -78,9 +79,14 @@ function daysBetween(a, b) {
   return Math.round((new Date(b) - new Date(a)) / 86400000);
 }
 
-/** Peso de trabajo: el peso con más series (a igualdad, el mayor) y sus series en orden. */
+/**
+ * Peso de trabajo: el peso con más series (a igualdad, el mayor) y sus series en orden.
+ * Las series bajadas en directo por un aviso de la app (`live`) no cuentan.
+ */
 export function workingSets(sets) {
-  const done = doneSets(sets);
+  const all = doneSets(sets);
+  const kept = all.filter(s => !s.live);
+  const done = kept.length ? kept : all;
   if (!done.length) return { w: null, work: [] };
   const counts = new Map();
   for (const s of done) counts.set(s.kgN, (counts.get(s.kgN) ?? 0) + 1);
@@ -192,8 +198,10 @@ function straightTarget(exDef, hist, step, { phase } = {}) {
   const reps = (x) => Array.from({ length: n }, (_, i) => x.work[i]?.repsN ?? x.work[x.work.length - 1]?.repsN ?? lo);
   const lastReps = reps(last);
   const topped = (x) => x.work.length >= n && reps(x).every(r => r >= hi);
-  const iso = exDef.type === 'iso';
-  const effortOk = (x) => x.work.slice(0, n).every((st, i) => st.effort !== 'limit' || (iso && i === n - 1));
+  // Esfuerzo dentro del objetivo (§2b): con @8 u @8-9, ningún "Al límite";
+  // con @9 u @9-10, "Al límite" solo en la última.
+  const lastOk = limitOkOnLast(exDef);
+  const effortOk = (x) => x.work.slice(0, n).every((st, i) => st.effort !== 'limit' || (lastOk && i === n - 1));
   const plusOne = (arr) => {
     const r = arr.map(x => Math.min(hi, x));
     if (r.some(x => x < lo)) return { r: r.map(x => (x < lo ? x + 1 : x)), why: 'primero el mínimo en las series que quedaron por debajo' };

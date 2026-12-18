@@ -123,6 +123,7 @@ function setLabel(sets, si) {
 }
 
 const str = (v) => (v === null || v === undefined ? '' : String(v));
+const prevReps = (history, si) => str(history?.[0]?.sets?.[si]?.reps);
 
 /**
  * Lo que enseña el reloj: las series que faltan en el orden en que tocan,
@@ -131,7 +132,7 @@ const str = (v) => (v === null || v === undefined ? '' : String(v));
  *   historyAt(i): historial del ejercicio (más reciente primero);
  *   targetAt(i): objetivo del programa o null; startIdx: ejercicio actual.
  */
-export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, targetAt, startIdx, ack }) {
+export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, targetAt, tipAt, startIdx, ack }) {
   const sim = exercises.map(ex => ({ ...ex, sets: ex.sets.map(s => ({ ...s })) }));
   let done = 0, total = 0;
   for (const ex of exercises) for (const s of ex.sets) { total++; if (isDone(s)) done++; }
@@ -156,7 +157,11 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
     const def = defAt(cur) ?? {};
     const history = historyAt(cur) ?? [];
     const prev = history[0]?.sets?.[si];
-    const goal = targetAt(cur)?.sets?.[si];
+    // Aviso en directo (src/lib/live.js): su peso manda en las series que quedan.
+    const tip = tipAt?.(cur) ?? null;
+    const tipOn = !!tip && si > tip.at;
+    const baseGoal = targetAt(cur)?.sets?.[si];
+    const goal = tipOn && tip.kg != null ? { kg: tip.kg, reps: baseGoal?.reps ?? prevReps(history, si) } : baseGoal;
 
     // Peso propuesto: el ya escrito, el objetivo, el de la serie anterior de
     // hoy con el mismo papel (top / back-off / normal) o el de la última vez.
@@ -181,7 +186,8 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
       : str(anyEarlier?.reps);
 
     let info = '';
-    if (goal) info = goal.kg != null ? `Objetivo: ${fmtKg(goal.kg)} kg × ${goal.reps}` : `Objetivo: sube peso × ${goal.reps}`;
+    if (tipOn) info = tip.short;
+    else if (goal) info = goal.kg != null ? `Objetivo: ${fmtKg(goal.kg)} kg × ${goal.reps}` : `Objetivo: sube peso × ${goal.reps}`;
     else if (prev && str(prev.kg) !== '' && str(prev.reps) !== '') info = `Última vez: ${str(prev.kg).replace('.', ',')} kg × ${prev.reps}`;
 
     let kgStep = null;
@@ -202,7 +208,7 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
       kg: str(kg),
       reps: str(reps),
       kgStep,
-      effort: ex.type !== 'iso' && !set.isBackOff,
+      effort: !set.isBackOff,
       rest: rest ? restAfter(def, ex, set) : 0,
       info,
     });

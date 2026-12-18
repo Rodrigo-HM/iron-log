@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { getExerciseHistory, DEFAULT_INCREMENT } from '../lib/workouts';
-import { generateSuggestion, calcBackoffWeight, EFFORT_LEVELS, detectDeload } from '../lib/progression';
+import { EFFORT_LEVELS } from '../lib/effort';
+import { liveAdvice } from '../lib/live';
 import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../lib/storage';
 import { SessionDone } from '../components/SessionDone';
 import { useTapInput } from '../lib/useTapInput';
@@ -20,7 +21,7 @@ function getInitialSets(exDef) {
     }
   } else {
     for (let i = 0; i < exDef.sets; i++) {
-      sets.push({ kg: '', reps: '', effort: exDef.type === 'iso' ? undefined : null });
+      sets.push({ kg: '', reps: '', effort: null });
     }
   }
   return sets;
@@ -251,7 +252,8 @@ function EffortSelector({ value, prevValue, onChange }) {
             onClick={() => onChange(value === lvl.value ? null : lvl.value)}
             title={lvl.desc}
           >
-            {lvl.label}
+            <span>{lvl.label}</span>
+            <span className="effort-rir">{lvl.rir}</span>
           </button>
         );
       })}
@@ -268,54 +270,16 @@ function ExerciseTarget({ exDef }) {
   return <div className="exercise-target">{label}</div>;
 }
 
-function SuggestionBox({ suggestion, exDef }) {
-  if (!suggestion) {
-    return (
-      <div className="suggestion">
-        <div className="suggestion-text">Sin historial — empieza conservador.</div>
-      </div>
-    );
-  }
-
-  if (suggestion.type === 'topback') {
-    const t = suggestion.topSet;
-    const b = suggestion.backOffs;
-    const action = t?.action ?? 'maintain';
-    return (
-      <>
-        <div className={`suggestion ${action}`}>
-          <div className="suggestion-label">SUGERENCIA</div>
-          {t && (
-            <div className="suggestion-section">
-              <div className="suggestion-text">
-                Top set: <strong>{t.weight}kg</strong> × {t.minReps}-{t.maxReps} reps
-                <span className="suggestion-reason">{t.reason}</span>
-              </div>
-            </div>
-          )}
-          {b && (
-            <div className="suggestion-section">
-              <div className="suggestion-text">
-                Back offs: <strong>{b.weight}kg</strong> × {b.minReps}-{b.maxReps} reps
-                <span className="suggestion-reason">{b.reason}</span>
-              </div>
-            </div>
-          )}
-        </div>
-      </>
-    );
-  }
-
-  const s = suggestion.sets;
+// Aviso en directo tras la última serie hecha (src/lib/live.js).
+function LiveTip({ tip }) {
+  const [why, setWhy] = useState(false);
+  if (!tip) return null;
   return (
-    <div className={`suggestion ${s?.action ?? 'maintain'}`}>
-      <div className="suggestion-label">SUGERENCIA</div>
-      {s && (
-        <div className="suggestion-text">
-          <strong>{s.weight}kg</strong> × {s.minReps}-{s.maxReps} reps
-          <span className="suggestion-reason">{s.reason}</span>
-        </div>
-      )}
+    <div className={`live-tip ${tip.drop ? 'drop' : ''}`}>
+      <div className="live-tip-label">AVISO · SERIE {tip.at + 1}</div>
+      <div className="live-tip-text">{tip.text}</div>
+      <button className="live-tip-why" onClick={() => setWhy(w => !w)}>{why ? 'Ocultar' : '¿Por qué?'}</button>
+      {why && <div className="live-tip-reason">{tip.why}</div>}
     </div>
   );
 }
@@ -432,7 +396,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, started, expanded, isActive, isDeloadSession, aiEnabled, targetsEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, started, expanded, isActive, isDeloadSession, targetsEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -443,17 +407,12 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
     if (forceActive) setActiveSet(forceActive.set);
   }, [forceActive?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const suggestion = useMemo(() => {
-    if (history.length === 0) return null;
-    return generateSuggestion(history, exDef, { applyDeload: isDeloadSession });
-  }, [history, exDef, isDeloadSession]);
-
   const target = useMemo(() => {
     if (!targetsEnabled || isDeloadSession) return null;
     try { return computeTarget(exDef, history, { dayIndex, phase }); } catch { return null; }
   }, [targetsEnabled, isDeloadSession, exDef, history, dayIndex, phase]);
 
-  const useEffort = exercise.type !== 'iso';
+  const useEffort = true; // desde el 18/12/2026 también en aislamientos
 
   const tagText  = exercise.type === 'basic' ? 'BÁSICO' : exercise.type === 'compound' ? 'COMPUESTO' : 'AISLAMIENTO';
   const tagClass = exercise.type === 'basic' ? 'tag-basic' : exercise.type === 'compound' ? 'tag-comp' : 'tag-iso';
@@ -467,7 +426,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
     const restSec = set.isTopSet
       ? (exDef.restTopToBackoff ?? 240)
       : (exDef.restBetweenSets ?? (exercise.type === 'iso' ? 120 : 150));
-    onSetDone(isLast, restSec);
+    onSetDone(isLast, restSec, undefined, si);
   };
 
   const canAddSets = exercise.type !== 'basic';
@@ -512,7 +471,6 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
           <ExerciseTarget exDef={exDef} />
           <GoalBox target={target} lastSession={lastSession} />
           <PrevNote history={history} />
-          {aiEnabled && <SuggestionBox suggestion={suggestion} exDef={exDef} />}
 
 
           <div className="set-row header">
@@ -528,8 +486,14 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
             const backoffIdx = exercise.sets.filter((s, idx) => s.isBackOff && idx <= si).length;
             const label = isTopSet ? 'TOP' : isBackOff ? `B${backoffIdx}` : si + 1;
             const prev = lastSession?.sets?.[si];
-            // Esfuerzo: en básicos solo en el top set, en compuestos en todas, en iso nunca
+            // Esfuerzo en todas las series (salvo las back-off de un top set)
             const showEffort = useEffort && !isBackOff;
+            // Tras un aviso con peso, las series que quedan proponen ese peso.
+            const tip = exercise.liveTip;
+            const baseGoal = target?.sets?.[si];
+            const goal = tip && tip.kg != null && si > tip.at
+              ? { kg: tip.kg, reps: baseGoal?.reps ?? lastSession?.sets?.[si]?.reps ?? '' }
+              : baseGoal;
 
             return (
               <SetRow
@@ -542,13 +506,15 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
                 started={started}
                 isActive={si === activeSet}
                 prev={prev}
-                goal={target?.sets?.[si]}
+                goal={goal}
                 loadType={exDef.loadType}
                 onUpdate={handleUpdateSet}
                 onDone={() => handleSetDone(si)}
               />
             );
           })}
+
+          <LiveTip tip={exercise.liveTip} />
 
           <NoteField value={exercise.note ?? ''} onChange={onUpdateNote} />
 
@@ -579,13 +545,10 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const [expandedIdx, setExpandedIdx] = useState(0);
   const [deloadPrompt, setDeloadPrompt] = useState(null);
   const [resumePrompt, setResumePrompt] = useState(null);
-  // Sugerencias automáticas de la app (peso recomendado, peso de los back-offs
-  // y aviso de descarga). Desactivadas por defecto: las decisiones las toma el
-  // entrenador (repo "entrenador") con sus reglas. Se activan en Más.
-  const [aiEnabled] = useState(() => localStorage.getItem('app_suggestions_enabled') === 'true');
+  // Avisos en directo tras cada serie (src/lib/live.js). Activados por defecto.
+  const [liveEnabled] = useState(() => localStorage.getItem('live_tips_enabled') !== 'false');
   // Objetivo del día con la regla del programa (doble progresión). Activado por defecto.
   const [targetsEnabled] = useState(() => localStorage.getItem('program_targets_enabled') !== 'false');
-  const aiEnabledRef = useRef(aiEnabled);
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const [summaryPrompt, setSummaryPrompt] = useState(null);
   const [done, setDone] = useState(null); // entreno guardado: pantalla de "¡completado!"
@@ -703,16 +666,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elapsed]);
 
-  const deloadInfo = useMemo(() => {
-    if (!aiEnabled) return null;
-    const lastSession = [...sessions].sort((a, b) => b.date.localeCompare(a.date))[0];
-    if (lastSession?.isDeload) return null;
-    const basicEx = (day.exercises ?? []).find(e => e.scheme === 'topback');
-    if (!basicEx) return null;
-    const history = getExerciseHistory(sessions, basicEx.name);
-    const result = detectDeload(history);
-    return result.needed ? { reason: result.reason, exerciseName: basicEx.name } : null;
-  }, [sessions, day, aiEnabled]);
+  const deloadInfo = null; // el aviso de descarga lo decide el entrenador (informe del lunes)
 
   const beginSession = (isDeload) => {
     if (isDeload) {
@@ -760,21 +714,6 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       const copy = JSON.parse(JSON.stringify(prev));
       copy.exercises[exIdx].sets[setIdx][field] = value;
 
-      const ex = copy.exercises[exIdx];
-      const set = ex.sets[setIdx];
-
-      if (aiEnabledRef.current && (field === 'kg' || field === 'effort') && set.isTopSet) {
-        const topKg = parseFloat(field === 'kg' ? value : set.kg);
-        const effort = field === 'effort' ? value : set.effort;
-        if (!isNaN(topKg) && effort) {
-          const backoffKg = calcBackoffWeight(topKg, effort);
-          if (backoffKg !== null) {
-            ex.sets.forEach((s, idx) => {
-              if (s.isBackOff) copy.exercises[exIdx].sets[idx].kg = String(backoffKg);
-            });
-          }
-        }
-      }
 
       sessionRef.current = copy;
       persistNow({ session: copy });
@@ -796,10 +735,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     setSession(prev => {
       const copy = JSON.parse(JSON.stringify(prev));
       const type = copy.exercises[exIdx].type;
-      copy.exercises[exIdx].sets.push({
-        kg: '', reps: '',
-        effort: type === 'iso' ? undefined : null
-      });
+      copy.exercises[exIdx].sets.push({ kg: '', reps: '', effort: null });
       sessionRef.current = copy;
       persistNow({ session: copy });
       return copy;
@@ -831,6 +767,43 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     while (start > 0 && exDefAt(start - 1).supersetNext) start--;
     while (end < n - 1 && exDefAt(end).supersetNext) end++;
     return [start, end];
+  };
+
+  // Avisos en directo (src/lib/live.js) tras una serie hecha en el móvil o en
+  // el reloj. Marca `live` las series hechas con el peso bajado por un aviso
+  // (no cuentan para el peso de trabajo) y guarda el aviso en la serie (`tip`)
+  // y en el ejercicio (`liveTip`). Devuelve los segundos extra de descanso.
+  const applyLiveTip = (exIdx, si) => {
+    const cur = sessionRef.current;
+    if (!liveEnabled || cur.isDeload) return 0;
+    const copy = JSON.parse(JSON.stringify(cur));
+    const ex = copy.exercises[exIdx];
+    const set = ex?.sets?.[si];
+    if (!set) return 0;
+    const def = exDefAt(exIdx);
+    const history = getExerciseHistory(sessions, ex.name);
+    let target = null;
+    if (targetsEnabled) {
+      try { target = computeTarget(def, history, { dayIndex, phase: settings?.phase }); } catch {}
+    }
+    const kgNow = parseFloat(String(set.kg).replace(',', '.'));
+    const prevTip = ex.liveTip;
+    let changed = false;
+    if (prevTip?.drop && si > prevTip.at && prevTip.kg != null && kgNow === prevTip.kg) { set.live = true; changed = true; }
+    let tip = null;
+    try { tip = liveAdvice({ exDef: def, sets: ex.sets, si, target, history, dayIndex }); } catch {}
+    if (tip) {
+      set.tip = tip.code;
+      const carry = !!prevTip?.drop && !!set.live && tip.kg == null;
+      ex.liveTip = { ...tip, kg: tip.kg ?? (prevTip?.kg != null ? kgNow : null), drop: tip.drop || carry };
+      changed = true;
+    }
+    if (changed) {
+      sessionRef.current = copy;
+      setSession(copy);
+      persistNow({ session: copy });
+    }
+    return tip?.code === 'D2' ? 30 : 0;
   };
 
   // endAtOverride: fin del descanso que ya empezó en el reloj.
@@ -902,6 +875,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     sessionRef.current = copy;
     setSession(copy);
     persistNow({ session: copy });
+    applyLiveTip(a.ex, a.set);
     const isLast = a.set === copy.exercises[a.ex].sets.length - 1;
     const endAt = a.rest > 0 && a.endAt ? a.endAt : undefined;
     makeSetDoneHandler(a.ex)(isLast, Math.max(1, a.rest || 0), endAt);
@@ -946,7 +920,9 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       try { return computeTarget(defAt(i), watchHistories[i], { dayIndex, phase: settings?.phase }); } catch { return null; }
     };
     const startIdx = timerState.exIdx ?? expandedIdx;
+    const tipAt = (i) => (liveEnabled ? session.exercises[i]?.liveTip ?? null : null);
     syncWatch(buildWatchSnapshot({
+      tipAt,
       sid: watchSid,
       title: day.name,
       exercises: session.exercises,
@@ -1135,7 +1111,6 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             phase={settings?.phase}
             started={started}
             isDeloadSession={!!session.isDeload}
-            aiEnabled={aiEnabled}
             targetsEnabled={targetsEnabled}
             expanded={expandedIdx === i}
             isActive={timerState.exIdx === i || (timerState.exIdx === null && expandedIdx === i)}
@@ -1146,7 +1121,10 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             onTimerEndAtChange={handleTimerEndAtChange}
             supersetWith={supersetPartners(i)}
             forceActive={forcedActive[i]}
-            onSetDone={makeSetDoneHandler(i)}
+            onSetDone={(isLast, restSec, endAt, si) => {
+              const extra = si != null ? applyLiveTip(i, si) : 0;
+              makeSetDoneHandler(i)(isLast, restSec + extra, endAt);
+            }}
             onTimerDone={handleTimerDone}
             onUpdateSet={makeUpdateSet(i)}
             onUpdateNote={makeUpdateNote(i)}
