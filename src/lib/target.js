@@ -58,6 +58,7 @@ export function weightStep(exDef, history) {
   const explicit = num(exDef?.increment);
   if (explicit && explicit > 0) return { step: explicit, source: 'rutina' };
   const loadType = exDef?.loadType ?? 'bar';
+  if (exDef?.stack === 'lb') return lbStep(history);
   if (loadType !== 'machine') return { step: DEFAULT_INCREMENT[loadType] ?? 2.5, source: 'defecto' };
   // Saltos reales que has hecho de una sesión a la siguiente (peso de trabajo).
   const ws = (history ?? []).slice(0, 40)
@@ -76,6 +77,48 @@ export function weightStep(exDef, history) {
   // El más frecuente; a igualdad, el más pequeño.
   const [best] = seen.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   return { step: best[0], source: 'historial' };
+}
+
+// ─── Pilas en libras (stack: 'lb' en la rutina) ─────────────────────────────
+// Las placas van de 5 en 5 lb y la máquina muestra los kg al lado (2,3 · 4,5 ·
+// 6,8 · 9 · 11,3…), a veces redondeados (59, 66, 73…). El salto sale de los
+// saltos de su historial pasados a libras (múltiplos de 5 lb); si no se ve
+// ninguno dos veces, el menor visto; sin ninguno, 5 lb. El peso propuesto se ajusta a la pila (ver snapKg).
+const LB = 0.45359237;
+function lbStep(history) {
+  const ws = (history ?? []).slice(0, 40)
+    .map(h => workingSets(h.sets).w)
+    .filter(w => w != null)
+    .reverse();
+  const counts = new Map();
+  for (let i = 1; i < ws.length; i++) {
+    const lb = Math.round((ws[i] - ws[i - 1]) / LB / 5) * 5;
+    if (lb >= 5 && lb <= 25) counts.set(lb, (counts.get(lb) ?? 0) + 1);
+  }
+  // Visto dos veces o más: el más frecuente. Visto solo una vez: el menor salto visto.
+  const seen = [...counts.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  const once = [...counts.keys()].sort((a, b) => a - b);
+  const lb = seen.length ? seen[0][0] : once.length ? once[0] : 5;
+  return { step: round(lb * LB), stepLb: lb, source: seen.length || once.length ? 'historial' : 'pila de 5 lb' };
+}
+
+/**
+ * Peso real más cercano a `kg` en ese ejercicio. En pilas en libras: el peso
+ * que ya ha apuntado antes si hay uno a menos de 0,7 kg (como lo lee él en la
+ * máquina); si no, el múltiplo de 5 lb más cercano, con un decimal.
+ */
+export function snapKg(exDef, history, kg) {
+  if (kg == null) return null;
+  if (exDef?.stack !== 'lb') return round(kg);
+  const counts = new Map();
+  for (const h of (history ?? []).slice(0, 60)) for (const x of doneSets(h.sets)) counts.set(x.kgN, (counts.get(x.kgN) ?? 0) + 1);
+  const near = [...counts.entries()].filter(([k]) => Math.abs(k - kg) <= 0.7).sort((a, b) => b[1] - a[1] || Math.abs(a[0] - kg) - Math.abs(b[0] - kg));
+  if (near.length) return near[0][0];
+  const exact = Math.round(kg / LB / 5) * 5 * LB;
+  // Si apunta la pila redondeada a kilos enteros (73, 79, 86…), igual.
+  const ks = [...counts.keys()];
+  const enteros = ks.length >= 2 && ks.filter(k => Number.isInteger(k)).length / ks.length >= 0.8;
+  return enteros ? Math.round(exact) : Math.round(exact * 10) / 10;
 }
 
 const kgLabel = (kg) => (kg != null ? `${fmtKg(kg)} kg` : 'siguiente peso');
@@ -117,15 +160,15 @@ function timesBackedOff(ws, lo, hi) {
 }
 
 // Progresión de un bloque de series rectas (mismo rango de repeticiones).
-function progressBlock(sets, n, lo, hi, step) {
+function progressBlock(sets, n, lo, hi, step, snap = round) {
   const w = Math.max(...sets.map(s => s.kgN));
   const work = sets.filter(s => s.kgN === w);
   const allTop = work.length >= n && work.slice(0, n).every(s => s.repsN >= hi);
   if (allTop) {
     return {
       up: true,
-      sets: Array.from({ length: n }, () => ({ kg: step ? round(w + step) : null, reps: lo })),
-      weight: step ? round(w + step) : null,
+      sets: Array.from({ length: n }, () => ({ kg: step ? snap(w + step) : null, reps: lo })),
+      weight: step ? snap(w + step) : null,
       from: w,
     };
   }
@@ -159,6 +202,7 @@ export function computeTarget(exDef, history, { today = new Date().toISOString()
   if (!last) return null;
   const sets = doneSets(last.sets);
   const { step } = weightStep(exDef, history);
+  const snap = (kg) => snapKg(exDef, history, kg);
   const age = daysBetween(last.date, today);
 
   // Mucho tiempo sin hacerlo: retomar con la última referencia, sin subir.
@@ -168,10 +212,12 @@ export function computeTarget(exDef, history, { today = new Date().toISOString()
     const { w: wW, work } = workingSets(last.sets);
     const ref = work.length ? work : sets;
     const refKg = wW ?? sets[0].kgN;
+    const nR = exDef.scheme === 'topback' ? ref.length : (exDef.sets ?? ref.length);
+    const rR = Array.from({ length: nR }, (_, i) => (ref[i] ?? ref[ref.length - 1]).repsN);
     return {
       stale: true,
-      sets: ref.map(s => ({ kg: refKg, reps: s.repsN })),
-      text: `Retoma: ${fmtKg(refKg)} kg × ${ref.map(s => s.repsN).join(' · ')}`,
+      sets: rR.map(reps => ({ kg: refKg, reps })),
+      text: `Retoma: ${fmtKg(refKg)} kg × ${rR.join(' · ')}`,
       reason: `hace ${weeks} semanas que no lo haces: sin subir hasta ver cómo responde`,
     };
   }
@@ -184,8 +230,8 @@ export function computeTarget(exDef, history, { today = new Date().toISOString()
     const back = sets.filter(s => s.isBackOff);
     const topSets = top.length ? top : sets.slice(0, 1);
     const backSets = back.length ? back : sets.slice(1);
-    const t = progressBlock(topSets, 1, tLo, tHi, step);
-    const b = backSets.length ? progressBlock(backSets, nBack, bLo, bHi, step) : null;
+    const t = progressBlock(topSets, 1, tLo, tHi, step, snap);
+    const b = backSets.length ? progressBlock(backSets, nBack, bLo, bHi, step, snap) : null;
     const parts = [];
     const reasons = [];
     parts.push(`Top ${kgLabel(t.sets[0].kg)} × ${t.up ? `${tLo}-${tHi}` : t.sets[0].reps}`);
@@ -205,10 +251,10 @@ export function computeTarget(exDef, history, { today = new Date().toISOString()
     };
   }
 
-  return straightTarget(exDef, hist, step, { phase, pauseDays: pauseSince(last.date, trainingDates, today) });
+  return straightTarget(exDef, hist, step, { phase, pauseDays: pauseSince(last.date, trainingDates, today), snap });
 }
 
-function straightTarget(exDef, hist, step, { phase, pauseDays = 0 } = {}) {
+function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round } = {}) {
   const [lo, hi] = exDef.reps ?? [8, 10];
   const seq = hist.map(h => ({ h, ...workingSets(h.sets) })); // más reciente primero
   const last = seq[0];
@@ -263,7 +309,7 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0 } = {}) {
         reason: `vuelves de ${pauseDays} días sin entrenar: repite el peso y, si sale bien, sube la próxima vez`,
       };
     }
-    const next = step ? round(W + step) : null;
+    const next = step ? snap(W + step) : null;
     const ws = seq.map(x => x.w).reverse();     // de más antiguo a más reciente
     if (next !== null && timesBackedOff(ws, W, next) >= 2) {
       return {
@@ -278,7 +324,7 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0 } = {}) {
       sets: Array.from({ length: n }, () => ({ kg: next, reps: lo })),
       text: next !== null ? `Sube a ${fmtKg(next)} kg × ${lo}-${hi}` : `Sube al siguiente peso × ${lo}-${hi}`,
       reason: next !== null
-        ? `llegaste a ${hi} en todas con ${fmtKg(W)} kg: +${fmtKg(step)} kg`
+        ? `llegaste a ${hi} en todas con ${fmtKg(W)} kg: +${fmtKg(round(next - W))} kg`
         : `llegaste a ${hi} en todas con ${fmtKg(W)} kg (pon el salto de esta máquina en Rutinas)`,
       needsStep: next === null,
     };

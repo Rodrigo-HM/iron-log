@@ -310,6 +310,20 @@ function ExerciseEditor({ ex, onChange, onRemove }) {
           Lo que sube el peso cuando toca. Vacío: barra 2,5, mancuernas 2; máquina, el salto que más usas.
         </div>
       </div>
+      {ex.loadType === 'machine' && (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, fontSize: 13, color: 'var(--text-dim)', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={ex.stack === 'lb'}
+            onChange={e => {
+              const next = { ...ex };
+              if (e.target.checked) next.stack = 'lb'; else delete next.stack;
+              onChange(next);
+            }}
+          />
+          Pila en libras (de 5 en 5 lb): la app propone solo pesos que existen en la máquina
+        </label>
+      )}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6, alignItems: 'end' }}>
         <div>
           <div className="routine-field-label">Esfuerzo objetivo</div>

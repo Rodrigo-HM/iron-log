@@ -19,7 +19,7 @@
 // Umbrales provisionales hasta mediados de febrero de 2027.
 
 import { EFFORT_RANK, targetRpe } from './effort';
-import { workingSets, weightStep, fmtKg } from './target';
+import { workingSets, weightStep, snapKg, fmtKg } from './target';
 
 const GAP_DAYS = 14;
 
@@ -61,7 +61,7 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
   if (e === 'limit' && !isLast) {
     const below = groupA ? 2 : 3;
     if (r <= lo - below) {
-      const kg = step ? round(w - step) : null;
+      const kg = step ? snapKg(exDef, history, w - step) : null;
       return {
         code: groupA ? 'D2-baja' : 'D3-baja', at, drop: true, kg,
         text: kg !== null
@@ -119,7 +119,7 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
   // ── D4-D6: "Fácil" ──
   if (e === 'easy' && !isLast) {
     if (r >= hi + 2 && step && step <= 0.1 * w && !isWeighted(exDef)) {
-      const kg = round(w + step);
+      const kg = snapKg(exDef, history, w + step);
       return {
         code: 'D4', at, drop: false, kg,
         text: `Te sobraba: sube a ${fmtKg(kg)} kg para las que quedan.`,
