@@ -848,12 +848,15 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const watchSid = `${dayIndex}-${session.date}`;
   const watchSidRef = useRef(watchSid);
   watchSidRef.current = watchSid;
+  // Entreno guardado o descartado: el reloj ya no debe recibir nada más,
+  // aunque la vista siga abierta (pantalla de entreno completado y diario).
+  const watchEndedRef = useRef(false);
 
   useEffect(() => {
     if (!started || existingSession) return;
     let alive = true;
     const check = () => watchStatus().then(st => {
-      if (!alive) return;
+      if (!alive || watchEndedRef.current) return;
       const on = (st?.nodes ?? 0) > 0;
       setWatchOn(prev => prev || on);
       if (on) setWatchSession(true);
@@ -923,7 +926,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   );
 
   useEffect(() => {
-    if (!watchOn || !started) return;
+    if (!watchOn || !started || watchEndedRef.current) return;
     const defAt = (i) => (day.exercises ?? []).find(d => d.name === session.exercises[i]?.name) ?? (day.exercises ?? [])[i] ?? {};
     const targetAt = (i) => {
       if (!targetsEnabled || session.isDeload) return null;
@@ -945,7 +948,11 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   }, [watchOn, started, session, timerState.exIdx, expandedIdx, watchAck, watchHistories, targetsEnabled, day, watchSid, dayIndex, settings?.phase]);
 
   const endWatch = () => {
+    watchEndedRef.current = true;
     if (!watchOn) return;
+    // Sin esto, al guardar cambian el historial y el estado, el efecto de
+    // arriba volvía a mandar la sesión y el reloj se quedaba en "Entreno completo".
+    setWatchOn(false);
     clearWatch();
     setWatchSession(false);
   };

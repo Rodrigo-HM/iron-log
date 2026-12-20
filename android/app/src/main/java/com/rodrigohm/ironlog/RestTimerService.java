@@ -41,8 +41,11 @@ import androidx.core.app.ServiceCompat;
  *   la música) y pidiendo foco de audio "transitorio con atenuación": Spotify
  *   baja el volumen, no se para. Suenan dos archivos incluidos en la app
  *   (res/raw); si fallan, se usa el generador de tonos del sistema.
- * - Al terminar: vibración y aviso "Descanso terminado" (sale también en el
- *   reloj si está emparejado).
+ * - Al terminar: vibración, y la MISMA notificación pasa a "Descanso
+ *   terminado" con la serie que toca (no se crea otra). Sin reloj se queda
+ *   un minuto y se puede quitar; con reloj se queda fija hasta el siguiente
+ *   descanso. Las notificaciones son solo del móvil (setLocalOnly): el reloj
+ *   tiene su propia app y no recibe copias.
  */
 public class RestTimerService extends Service {
 
@@ -68,9 +71,12 @@ public class RestTimerService extends Service {
     // importancia baja, no salía en la pantalla de bloqueo de MIUI.
     private static final String CHANNEL_RUNNING = "rest_timer_live";
     private static final String CHANNEL_RUNNING_OLD = "rest_timer_running";
-    private static final String CHANNEL_DONE = "rest_timer_done";
+    // Canal y aviso antiguos de "Descanso terminado" (antes era una segunda
+    // notificación): se borran al arrancar.
+    private static final String CHANNEL_DONE_OLD = "rest_timer_done";
     private static final int NOTIF_RUNNING = 4101;
-    private static final int NOTIF_DONE = 4102;
+    private static final int NOTIF_DONE_OLD = 4102;
+    private static final long DONE_VISIBLE_MS = 60_000;
     private static final int ACCENT = 0xFFFF4500;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -97,6 +103,8 @@ public class RestTimerService extends Service {
     private String setText = "";
     private String lastText = "";
     private long totalMs = 1;
+    /** Con reloj: la notificación enseña "Descanso terminado" (hasta el siguiente). */
+    private boolean showingDone = false;
 
     /** El servicio está en marcha (en primer plano). */
     static volatile boolean running = false;
@@ -134,6 +142,7 @@ public class RestTimerService extends Service {
             setText = valueOr(intent.getStringExtra(EXTRA_SET_TEXT), "");
             lastText = valueOr(intent.getStringExtra(EXTRA_LAST_TEXT), "");
             totalMs = Math.max(1, endAt - System.currentTimeMillis());
+            showingDone = false;
             if (!goForeground()) {
                 // Android no deja ponerlo en primer plano desde segundo plano
                 // (orden del reloj con la app cerrada): el reloj lleva su descanso.
@@ -171,8 +180,11 @@ public class RestTimerService extends Service {
             if (wasResting) publishRest("cancel");
         } else if (ACTION_SESSION.equals(action)) {
             watchSession = intent.getBooleanExtra(EXTRA_ACTIVE, false);
-            if (endAt <= 0) stopOrIdle();
-            else goForeground(); // ya en primer plano: solo se repite el aviso
+            if (endAt <= 0) {
+                // Volver a la app no cambia "Descanso terminado" por "Entreno en curso".
+                if (watchSession) idle(showingDone);
+                else stopOrIdle();
+            } else goForeground(); // ya en primer plano: solo se repite el aviso
         } else {
             // Reinicio del sistema sin datos: no hay cronómetro que mantener.
             stopTimer();
@@ -234,12 +246,21 @@ public class RestTimerService extends Service {
     private void finish() {
         handler.removeCallbacksAndMessages(null);
         vibrate();
-        showDoneNotification();
-        // Deja sonar el último pitido antes de soltar el foco de audio.
-        handler.postDelayed(this::stopOrIdle, 900);
         RestTimerPlugin.emit("finished", endAt);
         endAt = 0;
         publishRest("finished");
+        // La cuenta atrás se convierte en "Descanso terminado" (misma notificación).
+        try {
+            getSystemService(NotificationManager.class).notify(NOTIF_RUNNING, buildDoneNotification(watchSession));
+        } catch (SecurityException ignored) {
+            // Sin permiso de notificaciones: quedan los pitidos y la vibración.
+        }
+        // Deja sonar el último pitido antes de soltar el foco de audio.
+        showingDone = true;
+        handler.postDelayed(() -> {
+            if (watchSession) idle(true);
+            else stopKeepingDone();
+        }, 900);
     }
 
     /** Sin descanso: se para, o se queda esperando si hay entreno con reloj. */
@@ -248,23 +269,36 @@ public class RestTimerService extends Service {
             stopTimer();
             return;
         }
+        showingDone = false;
+        idle(false);
+    }
+
+    /**
+     * Entreno con reloj, entre descansos: el servicio sigue en primer plano con
+     * la misma notificación ("Descanso terminado" si acaba de terminar uno,
+     * "Entreno en curso" si se saltó o aún no ha empezado ninguno).
+     */
+    private void idle(boolean afterRest) {
         handler.removeCallbacksAndMessages(null);
         endAt = 0;
         releaseAudio();
         releaseWakeLock();
-        Notification n = new NotificationCompat.Builder(this, CHANNEL_RUNNING)
-            .setSmallIcon(R.drawable.ic_stat_ironlog)
-            .setColor(ACCENT)
-            .setContentTitle("Entreno en curso")
-            .setContentText("Reloj conectado: marca las series desde la muñeca")
-            .setShowWhen(false)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(openAppIntent())
-            .build();
+        Notification n = afterRest
+            ? buildDoneNotification(true)
+            : new NotificationCompat.Builder(this, CHANNEL_RUNNING)
+                .setSmallIcon(R.drawable.ic_stat_ironlog)
+                .setColor(ACCENT)
+                .setContentTitle("Entreno en curso")
+                .setContentText("Reloj conectado: marca las series desde la muñeca")
+                .setShowWhen(false)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setLocalOnly(true)
+                .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setContentIntent(openAppIntent())
+                .build();
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
             ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             : 0;
@@ -274,6 +308,24 @@ public class RestTimerService extends Service {
         } catch (Exception e) {
             stopTimer();
         }
+    }
+
+    /**
+     * Sin reloj, al terminar: el servicio se para pero la notificación se queda
+     * (ya convertida en "Descanso terminado"), se puede quitar y se va sola.
+     */
+    private void stopKeepingDone() {
+        handler.removeCallbacksAndMessages(null);
+        endAt = 0;
+        releaseAudio();
+        releaseWakeLock();
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH);
+        // Ya separada del servicio: se vuelve a publicar para que deje de ser fija.
+        try {
+            getSystemService(NotificationManager.class).notify(NOTIF_RUNNING, buildDoneNotification(false));
+        } catch (SecurityException ignored) {}
+        running = false;
+        stopSelf();
     }
 
     /** El reloj ve el mismo descanso (empieza, cambia, termina o se salta). */
@@ -288,6 +340,9 @@ public class RestTimerService extends Service {
         releaseAudio();
         releaseWakeLock();
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        // También el "Descanso terminado" que se quedó al parar sin reloj.
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancel(NOTIF_RUNNING);
         running = false;
         stopSelf();
     }
@@ -365,20 +420,15 @@ public class RestTimerService extends Service {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.deleteNotificationChannel(CHANNEL_RUNNING_OLD);
+        nm.cancel(NOTIF_DONE_OLD);
+        nm.deleteNotificationChannel(CHANNEL_DONE_OLD);
         NotificationChannel running = new NotificationChannel(CHANNEL_RUNNING, "Cronómetro de descanso", NotificationManager.IMPORTANCE_DEFAULT);
         running.setDescription("Cuenta atrás del descanso entre series");
         running.setShowBadge(false);
         running.setSound(null, null);
         running.enableVibration(false);
         running.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        NotificationChannel done = new NotificationChannel(CHANNEL_DONE, "Fin del descanso", NotificationManager.IMPORTANCE_HIGH);
-        done.setDescription("Aviso al terminar el descanso");
-        done.setSound(null, null);
-        done.enableVibration(true);
-        done.setVibrationPattern(new long[] { 0, 250, 120, 250 });
-        done.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(running);
-        nm.createNotificationChannel(done);
     }
 
     private PendingIntent openAppIntent() {
@@ -428,6 +478,7 @@ public class RestTimerService extends Service {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setLocalOnly(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -452,26 +503,30 @@ public class RestTimerService extends Service {
         return true;
     }
 
-    private void showDoneNotification() {
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        Notification n = new NotificationCompat.Builder(this, CHANNEL_DONE)
+    /**
+     * "Descanso terminado", en la misma notificación que la cuenta atrás.
+     * fixed: con reloj se queda fija (el servicio sigue en primer plano); sin
+     * reloj se puede quitar y desaparece sola al minuto.
+     */
+    private Notification buildDoneNotification(boolean fixed) {
+        String text = body.isEmpty() ? "¡A por la siguiente serie!" : body;
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_RUNNING)
             .setSmallIcon(R.drawable.ic_stat_ironlog)
             .setColor(ACCENT)
             .setContentTitle("Descanso terminado")
-            .setContentText(body.isEmpty() ? "¡A por la siguiente serie!" : body)
-            .setAutoCancel(true)
-            .setTimeoutAfter(60_000)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentText(text)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+            .setShowWhen(false)
+            .setOngoing(fixed)
+            .setAutoCancel(!fixed)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setLocalOnly(true)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(body.isEmpty() ? "¡A por la siguiente serie!" : body))
-            .setContentIntent(openAppIntent())
-            .build();
-        try {
-            nm.notify(NOTIF_DONE, n);
-        } catch (SecurityException ignored) {
-            // Sin permiso de notificaciones: quedan los pitidos y la vibración.
-        }
+            .setContentIntent(openAppIntent());
+        if (!fixed) b.setTimeoutAfter(DONE_VISIBLE_MS);
+        return b.build();
     }
 
     // ─── Wake lock ──────────────────────────────────────────────────────

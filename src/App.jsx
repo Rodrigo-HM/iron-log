@@ -32,6 +32,7 @@ import {
 import { getNextWorkoutDayIndex } from './lib/workouts';
 import './styles/styles.css';
 import { refreshPushSubscription } from './lib/webPush';
+import { clearWatch } from './lib/watch';
 
 const DEFAULT_SETTINGS = {
   bodyWeight: 87,
@@ -67,6 +68,12 @@ export default function App() {
   const coach = useCoachMessages();
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
+
+  // Al abrir la app sin entreno en curso, el reloj vuelve a "sin entreno"
+  // (limpia lo que quedara de una sesión ya guardada).
+  useEffect(() => {
+    if (!loadActiveSession()?.session?.exercises?.length) clearWatch();
+  }, []);
 
   useEffect(() => {
     const sync = () => setSpotifyEnabledState(localStorage.getItem('spotify_enabled') !== 'false');
