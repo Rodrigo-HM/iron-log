@@ -9,6 +9,10 @@
 // - Subir: tope del rango en todas las series con el peso de trabajo y sin
 //   "Al límite" (con objetivo @9 o más, solo en la última; ver effort.js). Si no, se repite el peso
 //   y se sube la próxima vez que llegue al tope con ese peso.
+// - Pausa general (14 días o más seguidos sin entrenar nada desde la última vez
+//   del ejercicio): la primera vez no se sube aunque llegara al tope; se repite.
+//   Sin bajar peso (repo entrenador: investigacion/2026-12-20-cerebro-propuesta.md).
+//   Tras más de 28 días sin el ejercicio, "Retoma" con el peso de trabajo.
 // - Tras subir: primero llegar al mínimo en todas las series. Volver al peso
 //   anterior si la primera serie queda 2 o más por debajo del mínimo, o si tras
 //   4 sesiones (3 fuera de definición) todavía no ha llegado al mínimo en todas
@@ -138,7 +142,17 @@ function progressBlock(sets, n, lo, hi, step) {
  * Devuelve null si no hay historial. Si no, { sets: [{kg, reps}], text, reason, stale }.
  * `sets` va en el mismo orden que las series de la sesión (top set primero).
  */
-export function computeTarget(exDef, history, { today = new Date().toISOString().slice(0, 10), dayIndex = null, phase = null } = {}) {
+// Pausa general: días seguidos sin entrenar NADA desde la última vez de este
+// ejercicio (`trainingDates`: fechas de todas las sesiones). 0 si no la hubo.
+function pauseSince(lastDate, trainingDates, today) {
+  if (!trainingDates?.length) return 0;
+  const seq = [lastDate, ...trainingDates.filter(d => d > lastDate && d < today).sort(), today];
+  let max = 0;
+  for (let i = 1; i < seq.length; i++) max = Math.max(max, daysBetween(seq[i - 1], seq[i]));
+  return max >= GAP_DAYS ? max : 0;
+}
+
+export function computeTarget(exDef, history, { today = new Date().toISOString().slice(0, 10), dayIndex = null, phase = null, trainingDates = null } = {}) {
   if (!exDef) return null;
   const hist = sameDay(history, dayIndex);
   const last = hist[0];
@@ -150,10 +164,14 @@ export function computeTarget(exDef, history, { today = new Date().toISOString()
   // Mucho tiempo sin hacerlo: retomar con la última referencia, sin subir.
   if (age > STALE_DAYS) {
     const weeks = Math.round(age / 7);
+    // Con el peso de trabajo (§2b), no con la primera serie.
+    const { w: wW, work } = workingSets(last.sets);
+    const ref = work.length ? work : sets;
+    const refKg = wW ?? sets[0].kgN;
     return {
       stale: true,
-      sets: sets.map(s => ({ kg: s.kgN, reps: s.repsN })),
-      text: `Retoma: ${fmtKg(sets[0].kgN)} kg × ${sets.map(s => s.repsN).join(' · ')}`,
+      sets: ref.map(s => ({ kg: refKg, reps: s.repsN })),
+      text: `Retoma: ${fmtKg(refKg)} kg × ${ref.map(s => s.repsN).join(' · ')}`,
       reason: `hace ${weeks} semanas que no lo haces: sin subir hasta ver cómo responde`,
     };
   }
@@ -187,10 +205,10 @@ export function computeTarget(exDef, history, { today = new Date().toISOString()
     };
   }
 
-  return straightTarget(exDef, hist, step, { phase });
+  return straightTarget(exDef, hist, step, { phase, pauseDays: pauseSince(last.date, trainingDates, today) });
 }
 
-function straightTarget(exDef, hist, step, { phase } = {}) {
+function straightTarget(exDef, hist, step, { phase, pauseDays = 0 } = {}) {
   const [lo, hi] = exDef.reps ?? [8, 10];
   const seq = hist.map(h => ({ h, ...workingSets(h.sets) })); // más reciente primero
   const last = seq[0];
@@ -234,6 +252,15 @@ function straightTarget(exDef, hist, step, { phase } = {}) {
         sets: same(lastReps, W),
         text: `Hoy: repite ${fmtKg(W)} kg × ${lastReps.join(' · ')}`,
         reason: 'llegaste al tope con alguna serie "Al límite": repite el peso y, si vuelves a llegar, sube',
+      };
+    }
+    // Primera vez tras una pausa general de 14 días o más: repetir, no subir.
+    if (pauseDays) {
+      return {
+        stale: false,
+        sets: same(lastReps, W),
+        text: `Hoy: repite ${fmtKg(W)} kg × ${lastReps.join(' · ')}`,
+        reason: `vuelves de ${pauseDays} días sin entrenar: repite el peso y, si sale bien, sube la próxima vez`,
       };
     }
     const next = step ? round(W + step) : null;

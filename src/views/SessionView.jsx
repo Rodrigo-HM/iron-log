@@ -396,7 +396,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, started, expanded, isActive, isDeloadSession, targetsEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, targetsEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -409,8 +409,8 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
 
   const target = useMemo(() => {
     if (!targetsEnabled || isDeloadSession) return null;
-    try { return computeTarget(exDef, history, { dayIndex, phase }); } catch { return null; }
-  }, [targetsEnabled, isDeloadSession, exDef, history, dayIndex, phase]);
+    try { return computeTarget(exDef, history, { dayIndex, phase, trainingDates }); } catch { return null; }
+  }, [targetsEnabled, isDeloadSession, exDef, history, dayIndex, phase, trainingDates]);
 
   const useEffort = true; // desde el 18/12/2026 también en aislamientos
 
@@ -547,6 +547,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const [resumePrompt, setResumePrompt] = useState(null);
   // Avisos en directo tras cada serie (src/lib/live.js). Activados por defecto.
   const [liveEnabled] = useState(() => localStorage.getItem('live_tips_enabled') !== 'false');
+  // Fechas de todas las sesiones guardadas (para detectar pausas generales en el objetivo).
+  const trainingDates = useMemo(() => [...new Set((sessions ?? []).map(s => s.date).filter(Boolean))].sort(), [sessions]);
   // Objetivo del día con la regla del programa (doble progresión). Activado por defecto.
   const [targetsEnabled] = useState(() => localStorage.getItem('program_targets_enabled') !== 'false');
   const [discardPrompt, setDiscardPrompt] = useState(false);
@@ -784,7 +786,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     const history = getExerciseHistory(sessions, ex.name);
     let target = null;
     if (targetsEnabled) {
-      try { target = computeTarget(def, history, { dayIndex, phase: settings?.phase }); } catch {}
+      try { target = computeTarget(def, history, { dayIndex, phase: settings?.phase, trainingDates }); } catch {}
     }
     const kgNow = parseFloat(String(set.kg).replace(',', '.'));
     const prevTip = ex.liveTip;
@@ -925,7 +927,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     const defAt = (i) => (day.exercises ?? []).find(d => d.name === session.exercises[i]?.name) ?? (day.exercises ?? [])[i] ?? {};
     const targetAt = (i) => {
       if (!targetsEnabled || session.isDeload) return null;
-      try { return computeTarget(defAt(i), watchHistories[i], { dayIndex, phase: settings?.phase }); } catch { return null; }
+      try { return computeTarget(defAt(i), watchHistories[i], { dayIndex, phase: settings?.phase, trainingDates }); } catch { return null; }
     };
     const startIdx = timerState.exIdx ?? expandedIdx;
     const tipAt = (i) => (liveEnabled ? session.exercises[i]?.liveTip ?? null : null);
@@ -1117,6 +1119,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             lastSession={lastSession}
             dayIndex={dayIndex}
             phase={settings?.phase}
+            trainingDates={trainingDates}
             started={started}
             isDeloadSession={!!session.isDeload}
             targetsEnabled={targetsEnabled}
