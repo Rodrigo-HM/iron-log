@@ -15,7 +15,8 @@ import org.json.JSONObject;
  * plano o con la pantalla bloqueada:
  *  - serie hecha: se guarda en la cola (la web la apunta al volver) y se
  *    arranca el descanso aquí mismo, para que pite en los cascos;
- *  - −30 s / +30 s / saltar: se aplican al cronómetro.
+ *  - −30 s / +30 s / saltar: se aplican al cronómetro;
+ *  - terminar: se para el descanso y va a la cola (la web guarda el entreno).
  */
 public class WearListenerService extends com.google.android.gms.wearable.WearableListenerService {
 
@@ -60,6 +61,12 @@ public class WearListenerService extends com.google.android.gms.wearable.Wearabl
                 i.setAction(RestTimerService.ACTION_CANCEL_SILENT);
                 send(i);
             }
+            WearBridgePlugin.emitAction();
+        } else if ("finish".equals(type)) {
+            if (!WearBridgePlugin.enqueue(this, a)) return;
+            Intent i = new Intent(this, RestTimerService.class);
+            i.setAction(RestTimerService.ACTION_CANCEL_SILENT);
+            send(i);
             WearBridgePlugin.emitAction();
         } else if ("rest".equals(type)) {
             String op = a.optString("op");

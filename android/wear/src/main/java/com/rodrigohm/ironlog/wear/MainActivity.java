@@ -23,11 +23,13 @@ import java.util.Locale;
 import org.json.JSONObject;
 
 /**
- * Pantalla del reloj. Cuatro estados:
+ * Pantalla del reloj. Estados:
  *  - sin entreno: "empieza en el móvil";
  *  - serie: ejercicio, objetivo, kg y reps con − / + y "Hecha";
  *  - esfuerzo (básicos y compuestos): Fácil / Regular / Justo / Al límite;
- *  - descanso: cuenta atrás grande, lo siguiente y −30 / +30 / Saltar.
+ *  - descanso: cuenta atrás grande, lo siguiente y −30 / +30 / Saltar;
+ *  - fin: "Terminar" (también desde la serie, con confirmación) y
+ *    "Guardando…" hasta que el móvil guarda el entreno.
  * Las decisiones (orden, pesos propuestos, descansos) las toma el móvil: el
  * reloj solo enseña y apunta. Así casi nunca hará falta actualizarlo.
  */
@@ -56,6 +58,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private boolean askingEffort = false;
     private boolean editing = false;
     private int editField = 0; // 0 = kg, 1 = reps
+    private boolean confirmingFinish = false;
 
     // Descanso: vistas que se refrescan cada segundo.
     private RingView ring;
@@ -149,7 +152,17 @@ public class MainActivity extends Activity implements Store.Listener {
         column.setPadding(pad, dp(12), pad, dp(12));
 
         if (!store.hasSession()) {
+            confirmingFinish = false;
             renderIdle();
+            return;
+        }
+        if (store.isFinishing()) {
+            confirmingFinish = false;
+            renderFinishing();
+            return;
+        }
+        if (confirmingFinish) {
+            renderConfirmFinish(store.steps().size());
             return;
         }
         JSONObject rest = store.rest();
@@ -187,10 +200,53 @@ public class MainActivity extends Activity implements Store.Listener {
 
     private void renderFinished() {
         column.setGravity(Gravity.CENTER);
-        column.addView(text("✓", 34, ACCENT, true));
+        column.addView(text("✓", 30, ACCENT, true));
         column.addView(text("Entreno completo", 16, TEXT, true));
         space(8);
-        column.addView(text("Guarda la sesión en el móvil (y el diario).", 12, DIM, false));
+        TextView end = button("Terminar", ACCENT, TEXT, 46);
+        end.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+            store.finishSession();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(140), dp(46));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(end, lp);
+        space(6);
+        column.addView(text("Se guarda en el móvil; el diario, allí.", 11, DIM, false));
+    }
+
+    /** "Terminar" con series sin hacer: se guardan solo las hechas. */
+    private void renderConfirmFinish(int left) {
+        column.setGravity(Gravity.CENTER);
+        column.addView(text("¿Terminar el entreno?", 15, TEXT, true));
+        space(4);
+        String msg = left == 1 ? "Queda 1 serie: se guardan solo las hechas."
+            : "Quedan " + left + " series: se guardan solo las hechas.";
+        column.addView(text(msg, 11, DIM, false));
+        space(8);
+        TextView yes = button("Terminar", ACCENT, TEXT, 44);
+        yes.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+            confirmingFinish = false;
+            store.finishSession();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(130), dp(44));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(yes, lp);
+        TextView back = text("← Seguir entrenando", 12, DIM, false);
+        back.setPadding(0, dp(8), 0, dp(4));
+        back.setOnClickListener(v -> { confirmingFinish = false; render(); });
+        column.addView(back);
+    }
+
+    private void renderFinishing() {
+        column.setGravity(Gravity.CENTER);
+        column.addView(text("✓", 30, ACCENT, true));
+        column.addView(text("Guardando en el móvil…", 15, TEXT, true));
+        space(6);
+        column.addView(text("El diario, en el móvil cuando puedas.", 11, DIM, false));
+        space(4);
+        column.addView(text("Si no termina, abre Iron Log en el móvil.", 10, DIM, false));
     }
 
     private void renderSet(JSONObject step) {
@@ -238,8 +294,12 @@ public class MainActivity extends Activity implements Store.Listener {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(150), dp(48));
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         column.addView(done, lp);
-        space(6);
+        space(4);
         column.addView(text(store.doneCount() + "/" + store.totalCount() + " series", 10, DIM, false));
+        TextView end = text("Terminar entreno", 10, DIM, false);
+        end.setPadding(0, dp(2), 0, dp(2));
+        end.setOnClickListener(v -> { confirmingFinish = true; render(); });
+        column.addView(end);
     }
 
     /** Cambiar peso y reps: − / + o girando el bisel (cambia el campo marcado). */

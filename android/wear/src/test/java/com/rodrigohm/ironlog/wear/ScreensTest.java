@@ -100,6 +100,11 @@ public class ScreensTest {
 
         store.restAction("skip");
         shot(c, "5-siguiente");
+        findByText(c.get().getWindow().getDecorView(), "Terminar entreno").performClick();
+        shot(c, "5a-terminar-a-medias");
+        findByText(c.get().getWindow().getDecorView(), "← Seguir entrenando").performClick();
+        ShadowLooper.idleMainLooper();
+        if (findByText(c.get().getWindow().getDecorView(), "Terminar entreno") == null) throw new AssertionError("no vuelve a la serie");
         JSONObject sn = snapshot();
         sn.put("steps", new JSONArray().put(step(3, 1, "Extensión de cuádriceps en máquina", "2", "Serie 2 de 4", "", "", 5, false, 90, "")));
         store.onSnapshot(sn);
@@ -109,6 +114,16 @@ public class ScreensTest {
         last.put("steps", new JSONArray());
         store.onSnapshot(last);
         shot(c, "6-fin");
+        findByText(c.get().getWindow().getDecorView(), "Terminar").performClick();
+        shot(c, "6b-guardando");
+        if (!store.isFinishing()) throw new AssertionError("no queda en guardando");
+        // Una nueva copia de la sesión (el móvil aún no ha guardado) no lo cambia.
+        store.onSnapshot(last);
+        if (!store.isFinishing()) throw new AssertionError("se pierde el guardando");
+        // El móvil guarda y borra la sesión: el reloj vuelve a "sin entreno".
+        store.onSnapshot(null);
+        shot(c, "6c-guardado");
+        if (store.isFinishing()) throw new AssertionError("sigue en guardando");
     }
 
     private static View findByText(View v, String text) {

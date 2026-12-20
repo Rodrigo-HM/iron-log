@@ -868,6 +868,10 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   }, [started, existingSession]);
 
   const applyWatchAction = (a) => {
+    if (a?.type === 'finish' && a.sid === watchSidRef.current) {
+      finishFromWatch(a);
+      return;
+    }
     if (!a || a.type !== 'set' || a.sid !== watchSidRef.current) return;
     const cur = sessionRef.current;
     const ex = cur.exercises[a.ex];
@@ -968,17 +972,15 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     persistNow();
   };
 
-  const handleSave = () => {
-    const filtered = JSON.parse(JSON.stringify(session));
+  // Resumen de lo que se guarda (solo las series con peso y reps), o null si no hay ninguna.
+  const buildSummary = (src, durationSeconds) => {
+    const filtered = JSON.parse(JSON.stringify(src));
     filtered.exercises = filtered.exercises
       .map(ex => ({ ...ex, sets: ex.sets.filter(s => s.kg !== '' && s.reps !== '') }))
       .filter(ex => ex.sets.length > 0);
 
-    if (filtered.exercises.length === 0) {
-      onSave(null, 'Añade al menos una serie con datos');
-      return;
-    }
-    filtered.durationSeconds = started ? elapsed : null;
+    if (filtered.exercises.length === 0) return null;
+    filtered.durationSeconds = durationSeconds;
 
     // Calcular resumen
     let totalVolume = 0;
@@ -1018,20 +1020,48 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       }
     }
 
-    setSummaryPrompt({
+    return {
       filtered,
       durationSeconds: filtered.durationSeconds,
       totalVolume: Math.round(totalVolume),
       totalSets,
       totalReps,
       prs,
-    });
+    };
+  };
+
+  const handleSave = () => {
+    const data = buildSummary(session, started ? elapsed : null);
+    if (!data) {
+      onSave(null, 'Añade al menos una serie con datos');
+      return;
+    }
+    setSummaryPrompt(data);
+  };
+
+  // "Terminar" en el reloj: lo mismo que Terminar aquí, sin la confirmación
+  // (ya se confirmó en el reloj). La duración, hasta que se pulsó en el reloj.
+  const finishFromWatch = (a) => {
+    if (watchEndedRef.current || !startedRef.current) return;
+    const at = Number(a.at) || Date.now();
+    const duration = startTimeRef.current
+      ? Math.max(0, Math.floor((Math.min(at, Date.now()) - startTimeRef.current) / 1000))
+      : elapsedRef.current;
+    const data = buildSummary(sessionRef.current, duration);
+    if (!data) {
+      // Nada que guardar: el reloj vuelve a "sin entreno" y la sesión sigue aquí.
+      endWatch();
+      onSave(null, 'El reloj pidió terminar, pero no hay series con datos');
+      return;
+    }
+    confirmSave(data);
   };
 
   // Terminar: se guarda YA (primero en el móvil, luego se sube) y sale la
   // pantalla de entreno completado; el diario, ahora o más tarde.
-  const handleConfirmSave = () => {
-    const data = summaryPrompt;
+  const handleConfirmSave = () => confirmSave(summaryPrompt);
+
+  const confirmSave = (data) => {
     if (!data) return;
     setSummaryPrompt(null);
     clearInterval(intervalRef.current);

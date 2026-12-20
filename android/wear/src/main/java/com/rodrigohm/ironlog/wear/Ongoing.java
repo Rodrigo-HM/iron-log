@@ -37,7 +37,8 @@ final class Ongoing {
         PendingIntent pi = PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
         List<JSONObject> left = store.steps();
-        String text = left.isEmpty() ? "Entreno completo" : left.get(0).optString("name");
+        String text = store.isFinishing() ? "Guardando en el móvil…"
+            : left.isEmpty() ? "Entreno completo" : left.get(0).optString("name");
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_ironlog)

@@ -39,6 +39,7 @@ final class Store {
     private JSONObject snapshot;   // null = no hay sesión en el móvil
     private JSONArray pending;     // acciones aún no confirmadas por el móvil
     private JSONObject rest;       // {endAt, total, ts, exercise, setText, lastText} o null
+    private String finishing;      // sid del entreno terminado desde el reloj, hasta que el móvil lo guarde
 
     private Store(Context ctx) {
         this.ctx = ctx;
@@ -48,6 +49,7 @@ final class Store {
         try { p = new JSONArray(prefs.getString("pending", "[]")); } catch (JSONException ignored) {}
         pending = p != null ? p : new JSONArray();
         rest = parse(prefs.getString("rest", null));
+        finishing = prefs.getString("finishing", null);
     }
 
     private static JSONObject parse(String s) {
@@ -65,6 +67,7 @@ final class Store {
         e.putString("snapshot", snapshot != null ? snapshot.toString() : null);
         e.putString("pending", pending.toString());
         e.putString("rest", rest != null ? rest.toString() : null);
+        e.putString("finishing", finishing);
         e.apply();
         main.post(() -> {
             List<Listener> copy;
@@ -111,6 +114,11 @@ final class Store {
         return n;
     }
 
+    /** Se pulsó "Terminar" y el móvil aún no ha guardado el entreno. */
+    synchronized boolean isFinishing() {
+        return snapshot != null && finishing != null && finishing.equals(snapshot.optString("sid"));
+    }
+
     synchronized int totalCount() { return snapshot != null ? snapshot.optInt("total", 0) : 0; }
 
     /** Descanso en curso o null. */
@@ -127,6 +135,7 @@ final class Store {
             snapshot = null;
             pending = new JSONArray();
             rest = null;
+            finishing = null;
             RestAlarm.cancel(ctx);
             changed();
             return;
@@ -136,6 +145,7 @@ final class Store {
             // Sesión nueva: lo pendiente era de la anterior.
             pending = new JSONArray();
         }
+        if (finishing != null && !finishing.equals(sid)) finishing = null;
         long ack = snap.optLong("ack", 0);
         JSONArray keep = new JSONArray();
         for (int i = 0; i < pending.length(); i++) {
@@ -269,6 +279,29 @@ final class Store {
             // Las acciones de descanso no esperan confirmación: no se guardan.
             PhoneLink.send(ctx, a);
         }
+        changed();
+    }
+
+    /**
+     * "Terminar" en el reloj: el móvil guarda el entreno con las series hechas
+     * (como su botón Terminar) y el diario queda pendiente en el móvil. El
+     * reloj enseña "Guardando…" hasta que el móvil borra la sesión.
+     */
+    synchronized void finishSession() {
+        if (snapshot == null) return;
+        long now = System.currentTimeMillis();
+        String sid = snapshot.optString("sid");
+        JSONObject a = new JSONObject();
+        try {
+            a.put("id", Math.max(now, lastId() + 1));
+            a.put("sid", sid);
+            a.put("type", "finish");
+            a.put("at", now);
+        } catch (JSONException ignored) {}
+        finishing = sid;
+        rest = null;
+        RestAlarm.cancel(ctx);
+        PhoneLink.send(ctx, a);
         changed();
     }
 
