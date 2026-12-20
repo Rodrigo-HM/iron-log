@@ -4,18 +4,21 @@
 // e investigacion/2026-12-18-reglas-en-directo-propuesta.md, versión final).
 // Informan y sugieren: nunca cambian la rutina ni el programa.
 //
-// - Solo "Fácil" y "Al límite" generan aviso; Regular, Justo o sin botón, nada.
+// - "Fácil" y "Al límite" generan aviso; Regular o Justo, solo D7 y D8; sin botón, nada.
 // - Una sugerencia por serie y ninguna en la última serie prevista.
 // - D2 (objetivo @8 u @8-9) / D3 (@9 u @9-10): "Al límite" antes de la última →
 //   mismo peso y parar en Justo; volver al peso del objetivo si se pasó; bajar un
 //   salto solo si quedó 2 (D2) o 3 (D3) o más reps por debajo del mínimo.
+// - D7 (desde el 20/12/2026): Regular o Justo antes de la última y 2 (objetivo
+//   @8 u @8-9) o 3 (@9 u @9-10) o más reps por debajo del mínimo → bajar un salto
+//   (o volver al peso del objetivo si llevaba más).
 // - D8: primera serie con el peso del objetivo 2 o más reps por debajo de la
 //   última vez (mismo día de la rutina, <14 días) con esfuerzo igual o mayor →
 //   "hoy rindes menos". Solo aviso: no cambia las reglas de progresión.
 // - D4-D6: "Fácil" → subir un salto (2+ reps por encima del tope y salto ≤10 %,
-//   no en lastrados), apurar más con el mismo peso (en el tope) o buscar 1-2 reps
-//   más (dentro del rango).
-// Prioridad: bajar (D2/D3) > D8 > mantener (D2/D3) > D4-D6.
+//   no en lastrados), apurar más con el mismo peso (en el tope), buscar 1-2 reps
+//   más (dentro del rango) o llegar al mínimo (por debajo).
+// Prioridad: bajar (D2/D3/D7) > mantener (D2/D3, con la nota de D8 si toca) > D8 > D4-D6.
 // Umbrales provisionales hasta mediados de febrero de 2027.
 
 import { EFFORT_RANK, targetRpe } from './effort';
@@ -95,7 +98,25 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
     }
   }
 
+  // ── D7: Regular o Justo muy por debajo del mínimo ──
+  if ((e === 'good' || e === 'hard') && !isLast) {
+    const below = groupA ? 2 : 3;
+    if (r <= lo - below) {
+      const back = ref !== null && w > ref;
+      const kg = back ? ref : step ? snapKg(exDef, history, w - step) : null;
+      return {
+        code: 'D7', at, drop: true, kg,
+        text: kg !== null
+          ? `Baja a ${fmtKg(kg)} kg para las que quedan: con este peso hoy no llegas a ${lo}.`
+          : `Baja al peso anterior de la máquina para las que quedan: con este peso hoy no llegas a ${lo}.`,
+        short: kg !== null ? `Baja a ${fmtKg(kg)} kg` : 'Baja un peso',
+        why: `${e === 'good' ? 'Regular' : 'Justo'} deja ${e === 'good' ? '2' : '1'} en reserva: ni apurando llegarías al mínimo (${lo}). Con un peso que te deje entrar en el rango cerca del fallo, la hipertrofia es parecida [EVIDENCIA débil-moderada: cargas distintas dan un músculo parecido cerca del fallo]. Umbral provisional, el mismo que con Al límite [OPINIÓN].`,
+      };
+    }
+  }
+
   // ── D8: primera serie peor que la última vez ──
+  let d8 = null;
   if (si === 0 && ref !== null && w === ref) {
     const same = history.filter(h => h.workoutId === dayIndex && dayIndex !== null && dayIndex !== undefined);
     const last = same[0];
@@ -105,16 +126,22 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
       const lastEffort = EFFORT_RANK[first?.effort] ?? 0;
       const nowEffort = EFFORT_RANK[e] ?? 0;
       if (W === w && first && r <= first.repsN - 2 && (!lastEffort || !nowEffort || nowEffort >= lastEffort)) {
-        return {
+        d8 = {
           code: 'D8', at, drop: false, kg: null,
           text: `Hoy rindes menos (${r} frente a ${first.repsN} la última vez). Mismo peso, sin buscar récord; termina las series en Justo.`,
           short: 'Día flojo · mismo peso · sin récord',
+          repsLast: first.repsN,
           why: 'Las reps a un mismo peso varían de un día a otro: en un estudio, cambios de menos de ~2 reps eran ruido [EVIDENCIA débil, un estudio]. A ti, 2 reps menos con el mismo peso te pasa poco (3 % de tus primeras series) y suele ser un día flojo. Un mal día no cambia el programa [CONSENSO]. Umbral provisional [OPINIÓN].',
         };
       }
     }
   }
-  if (limitTip) return limitTip;
+  // Al límite: manda el aviso de mantener (+30 s en D2) y, si toca, la nota del día flojo.
+  if (limitTip) {
+    if (d8) return { ...limitTip, text: `${limitTip.text} Hoy rindes menos que la última vez (${r} frente a ${d8.repsLast}): sin buscar récord.`, why: `${limitTip.why} ${d8.why}` };
+    return limitTip;
+  }
+  if (d8) { const { repsLast, ...tip } = d8; return tip; }
 
   // ── D4-D6: "Fácil" ──
   if (e === 'easy' && !isLast) {
@@ -133,6 +160,14 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
         text: `Mismo peso. En la siguiente apura hasta Regular o Justo aunque pases de ${hi}. La próxima vez sube.`,
         short: 'Mismo peso · apura más',
         why: 'Pasar del tope no estropea nada: el músculo depende del esfuerzo, no de quedarse en el rango [EVIDENCIA]. La subida llega la próxima sesión por la doble progresión.',
+      };
+    }
+    if (r < lo) {
+      return {
+        code: 'D6', at, drop: false, kg: null,
+        text: `Te sobraba: con el mismo peso, llega al menos a ${lo}.`,
+        short: `Llega a ${lo}`,
+        why: 'Fácil = 3 o más en reserva: con este peso puedes entrar en el rango. Más cerca del fallo, algo más de músculo [EVIDENCIA moderada].',
       };
     }
     return {
