@@ -90,8 +90,12 @@ function lbStep(history) {
     .map(h => workingSets(h.sets).w)
     .filter(w => w != null)
     .reverse();
+  // Solo saltos cerca del peso de ahora (±30 %): el historial antiguo puede ser de otra máquina.
+  const cur = ws[ws.length - 1];
+  const near = (x) => cur != null && Math.abs(x - cur) <= cur * 0.3;
   const counts = new Map();
   for (let i = 1; i < ws.length; i++) {
+    if (!near(ws[i]) || !near(ws[i - 1])) continue;
     const lb = Math.round((ws[i] - ws[i - 1]) / LB / 5) * 5;
     if (lb >= 5 && lb <= 25) counts.set(lb, (counts.get(lb) ?? 0) + 1);
   }
@@ -103,18 +107,20 @@ function lbStep(history) {
 }
 
 /**
- * Peso real más cercano a `kg` en ese ejercicio. En pilas en libras: el peso
- * que ya ha apuntado antes si hay uno a menos de 0,7 kg (como lo lee él en la
- * máquina); si no, el múltiplo de 5 lb más cercano, con un decimal.
+ * Peso real más cercano a `kg` en ese ejercicio. En pilas en libras: el múltiplo
+ * de 5 lb más cercano y, si ya ha apuntado un peso a menos de 0,7 kg de ese, el
+ * suyo (como lo lee él en la máquina); si no, con un decimal (o entero si casi
+ * todo lo que apunta en esa máquina es entero).
  */
 export function snapKg(exDef, history, kg) {
   if (kg == null) return null;
   if (exDef?.stack !== 'lb') return round(kg);
   const counts = new Map();
   for (const h of (history ?? []).slice(0, 60)) for (const x of doneSets(h.sets)) counts.set(x.kgN, (counts.get(x.kgN) ?? 0) + 1);
-  const near = [...counts.entries()].filter(([k]) => Math.abs(k - kg) <= 0.7).sort((a, b) => b[1] - a[1] || Math.abs(a[0] - kg) - Math.abs(b[0] - kg));
-  if (near.length) return near[0][0];
+  // Primero a la pila (múltiplo de 5 lb); luego, el peso como lo apunta él si está a menos de 0,7 kg.
   const exact = Math.round(kg / LB / 5) * 5 * LB;
+  const near = [...counts.entries()].filter(([k]) => Math.abs(k - exact) <= 0.7).sort((a, b) => b[1] - a[1] || Math.abs(a[0] - exact) - Math.abs(b[0] - exact));
+  if (near.length) return near[0][0];
   // Si apunta la pila redondeada a kilos enteros (73, 79, 86…), igual.
   const ks = [...counts.keys()];
   const enteros = ks.length >= 2 && ks.filter(k => Number.isInteger(k)).length / ks.length >= 0.8;
