@@ -4,12 +4,12 @@
 // e investigacion/2026-12-18-reglas-en-directo-propuesta.md, versión final).
 // Informan y sugieren: nunca cambian la rutina ni el programa.
 //
-// - "Fácil" y "Al límite" generan aviso; Regular o Justo, solo D7 y D8; sin botón, nada.
+// - "Fácil" y "Al límite" generan aviso; Regular o Justo, solo D9 y D8; sin botón, nada.
 // - Una sugerencia por serie y ninguna en la última serie prevista.
 // - D2 (objetivo @8 u @8-9) / D3 (@9 u @9-10): "Al límite" antes de la última →
 //   mismo peso y parar en Justo; volver al peso del objetivo si se pasó; bajar un
 //   salto solo si quedó 2 (D2) o 3 (D3) o más reps por debajo del mínimo.
-// - D7 (desde el 20/12/2026): Regular o Justo antes de la última y 2 (objetivo
+// - D9 (desde el 20/12/2026): Regular o Justo antes de la última y 2 (objetivo
 //   @8 u @8-9) o 3 (@9 u @9-10) o más reps por debajo del mínimo → bajar un salto
 //   (o volver al peso del objetivo si llevaba más).
 // - D8: primera serie con el peso del objetivo 2 o más reps por debajo de la
@@ -18,7 +18,7 @@
 // - D4-D6: "Fácil" → subir un salto (2+ reps por encima del tope y salto ≤10 %,
 //   no en lastrados), apurar más con el mismo peso (en el tope), buscar 1-2 reps
 //   más (dentro del rango) o llegar al mínimo (por debajo).
-// Prioridad: bajar (D2/D3/D7) > mantener (D2/D3, con la nota de D8 si toca) > D8 > D4-D6.
+// Prioridad: bajar (D2/D3/D9) > mantener (D2/D3, con la nota de D8 si toca) > D8 > D4-D6.
 // Umbrales provisionales hasta mediados de febrero de 2027.
 
 import { EFFORT_RANK, targetRpe } from './effort';
@@ -98,14 +98,14 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
     }
   }
 
-  // ── D7: Regular o Justo muy por debajo del mínimo ──
+  // ── D9: Regular o Justo muy por debajo del mínimo ──
   if ((e === 'good' || e === 'hard') && !isLast) {
     const below = groupA ? 2 : 3;
     if (r <= lo - below) {
       const back = ref !== null && w > ref;
       const kg = back ? ref : step ? snapKg(exDef, history, w - step) : null;
       return {
-        code: 'D7', at, drop: true, kg,
+        code: 'D9', at, drop: true, kg,
         text: kg !== null
           ? `Baja a ${fmtKg(kg)} kg para las que quedan: con este peso hoy no llegas a ${lo}.`
           : `Baja al peso anterior de la máquina para las que quedan: con este peso hoy no llegas a ${lo}.`,
