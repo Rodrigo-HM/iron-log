@@ -7,6 +7,7 @@ import { SessionDone } from '../components/SessionDone';
 import { useTapInput } from '../lib/useTapInput';
 import { mainExerciseName } from '../components/CheckInForm';
 import { computeTarget, fmtKg } from '../lib/target';
+import { restWarnings } from '../lib/recovery';
 import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../lib/restTimer';
 import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet, buildWatchSnapshot } from '../lib/watch';
 
@@ -178,6 +179,19 @@ function GoalBox({ target, lastSession }) {
       <div className="exercise-goal-text">{target.text}</div>
       <div className="exercise-goal-reason">{target.reason}</div>
       {last && <div className="exercise-goal-last">Última vez: {last}</div>}
+    </div>
+  );
+}
+
+function RestWarning({ warning }) {
+  const { muscle, exercise, days, usual } = warning;
+  return (
+    <div className="rest-warning">
+      <div className="rest-warning-title">Poco descanso de {muscle}</div>
+      <div className="rest-warning-text">
+        Lo entrenaste {days === 1 ? 'ayer' : `hace ${days} días`} y lo normal en ti son {usual}. Haz 2-3 series de
+        aproximación en {exercise} y no busques récord en la primera. Si te sale como siempre, sigue tu objetivo.
+      </div>
     </div>
   );
 }
@@ -551,6 +565,10 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const trainingDates = useMemo(() => [...new Set((sessions ?? []).map(s => s.date).filter(Boolean))].sort(), [sessions]);
   // Objetivo del día con la regla del programa (doble progresión). Activado por defecto.
   const [targetsEnabled] = useState(() => localStorage.getItem('program_targets_enabled') !== 'false');
+  // Poco descanso de un músculo: se avisa hasta acabar su primer ejercicio de hoy.
+  const restNotices = useMemo(() => (liveEnabled && !existingSession
+    ? restWarnings(sessions ?? [], { date: session.date, dayIndex, exercises: day.exercises ?? [] })
+    : []), [liveEnabled, existingSession, sessions, session.date, dayIndex, day]);
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const [summaryPrompt, setSummaryPrompt] = useState(null);
   const [done, setDone] = useState(null); // entreno guardado: pantalla de "¡completado!"
@@ -1103,6 +1121,13 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
           🪶 Sesión de deload — 80% del peso, sin llegar al fallo. No afecta a tus próximas sesiones.
         </div>
       )}
+
+      {!session.isDeload && restNotices
+        .filter(w => {
+          const ex = session.exercises.find(e => e.name === w.exercise);
+          return ex && ex.sets.some(st => st.kg === '' || st.reps === '');
+        })
+        .map(w => <RestWarning key={w.muscle} warning={w} />)}
 
       {!started && !resumePrompt && (
         <button className="start-session-btn" onClick={handleStart}>
