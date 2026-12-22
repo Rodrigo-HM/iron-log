@@ -26,36 +26,77 @@ function fmtDate(iso) {
   return d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
-// Markdown mínimo: párrafos, listas con "- " y **negrita**.
+// Markdown mínimo: párrafos, listas con "- ", **negrita** y "### Ejercicio".
+// El comentario del entreno añade una línea con las series ("12 @8 · 11 @10" o
+// "50×7 @9 · 41×8"), que se pinta como fichas con el color del esfuerzo, y una
+// última línea "Base: …" con el respaldo de los consejos.
+const SET_RE = /^(?:([\d,.]+)×)?(\d+)(?: @(\d+(?:\.\d+)?))?$/;
+const EFFORT_BY_RPE = { 7: ['easy', 'Fácil'], 8: ['good', 'Regular'], 9: ['hard', 'Justo'], 10: ['limit', 'Al límite'] };
+
+function parseSets(line) {
+  const parts = line.trim().split(' · ').map(p => SET_RE.exec(p));
+  if (parts.length < 2 || parts.some(p => !p)) return null;
+  return parts.map(([, kg, reps, rpe]) => ({ kg, reps, effort: EFFORT_BY_RPE[rpe] ?? null }));
+}
+
 function inline(text) {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith('**') && part.endsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : part
   );
 }
 
+function SetChips({ sets }) {
+  return (
+    <div className="coach-sets">
+      {sets.map((s, i) => (
+        <div key={i} className={`coach-set${s.effort ? ` effort-${s.effort[0]}` : ''}`}>
+          <span className="coach-set-reps">{s.reps}</span>
+          {s.kg && <span className="coach-set-kg">{s.kg} kg</span>}
+          {s.effort && <span className="coach-set-effort">{s.effort[1]}</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Body({ text }) {
   const blocks = [];
   let list = null;
+  let section = null;
+  const add = (b) => (section ?? blocks).push(b);
   for (const raw of (text ?? '').split('\n')) {
     const line = raw.trimEnd();
+    const sets = parseSets(line);
     if (/^\s*[-•]\s+/.test(line)) {
-      if (!list) { list = []; blocks.push({ list }); }
+      if (!list) { list = []; add({ list }); }
       list.push(line.replace(/^\s*[-•]\s+/, ''));
-    } else if (line.trim() === '') {
-      list = null;
+      continue;
+    }
+    list = null;
+    if (line.trim() === '') {
+      section = null;
+    } else if (/^###\s/.test(line)) {
+      section = [];
+      blocks.push({ title: line.replace(/^###\s+/, ''), section });
+    } else if (sets) {
+      add({ sets });
     } else {
-      list = null;
-      const t = line.replace(/^#+\s*/, '');
-      blocks.push({ p: t, heading: /^#+\s/.test(line) });
+      add({ p: line.replace(/^#+\s*/, ''), heading: /^#+\s/.test(line), base: /^Base: /.test(line) });
     }
   }
-  return (
-    <div className="coach-body">
-      {blocks.map((b, i) => b.list
-        ? <ul key={i}>{b.list.map((li, j) => <li key={j}>{inline(li)}</li>)}</ul>
-        : <p key={i} className={b.heading ? 'coach-body-h' : ''}>{inline(b.p)}</p>)}
-    </div>
-  );
+  const render = (b, i) => {
+    if (b.section) return <div key={i} className="coach-finding"><div className="coach-finding-title">{b.title}</div>{b.section.map(render)}</div>;
+    if (b.sets) return <SetChips key={i} sets={b.sets} />;
+    if (b.list) return <ul key={i}>{b.list.map((li, j) => <li key={j}>{inline(li)}</li>)}</ul>;
+    return <p key={i} className={b.heading ? 'coach-body-h' : b.base ? 'coach-base' : ''}>{inline(b.p)}</p>;
+  };
+  return <div className="coach-body">{blocks.map(render)}</div>;
+}
+
+// Primera frase del mensaje, sin títulos ni filas de series.
+function preview(body) {
+  const line = (body ?? '').split('\n').find(l => l.trim() && !/^#/.test(l) && !parseSets(l));
+  return line?.replace(/\*\*/g, '').replace(/^\s*[-•]\s+/, '') ?? '';
 }
 
 function Proposal({ msg, onRespond }) {
@@ -93,19 +134,30 @@ function Proposal({ msg, onRespond }) {
   );
 }
 
-function Message({ msg, onRespond, compact }) {
+function Message({ msg, onRespond, compact, collapsible, startOpen = true }) {
+  const [open, setOpen] = useState(startOpen);
   const unread = !msg.read_at;
-  return (
-    <div className={`coach-msg${unread ? ' unread' : ''}${msg.kind === 'proposal' ? ' is-proposal' : ''}`}>
+  const showBody = !compact && open;
+  const summary = preview(msg.body);
+  const head = (
+    <>
       <div className="coach-msg-meta">
         <span className="coach-kind">{KIND_LABEL[msg.kind] ?? msg.kind}</span>
         <span>{fmtDate(msg.ref_date ?? msg.created_at)}</span>
         {unread && <span className="coach-dot" />}
+        {collapsible && <span className="coach-chevron">{open ? '▴' : '▾'}</span>}
       </div>
       <div className="coach-msg-title">{msg.title}</div>
-      {!compact && <Body text={msg.body} />}
-      {compact && msg.body && <div className="coach-msg-preview">{msg.body.replace(/[*#]/g, '').split('\n').find(l => l.trim())}</div>}
-      {!compact && msg.kind === 'proposal' && <Proposal msg={msg} onRespond={onRespond} />}
+      {!showBody && summary && <div className="coach-msg-preview">{summary}</div>}
+    </>
+  );
+  return (
+    <div className={`coach-msg${unread ? ' unread' : ''}${msg.kind === 'proposal' ? ' is-proposal' : ''}`}>
+      {collapsible
+        ? <button className="coach-msg-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>{head}</button>
+        : head}
+      {showBody && <Body text={msg.body} />}
+      {showBody && msg.kind === 'proposal' && <Proposal msg={msg} onRespond={onRespond} />}
     </div>
   );
 }
@@ -181,7 +233,7 @@ export function CoachView({ messages, setMessages, refresh, onBack, showToast })
       {pending.length > 0 && <div className="section-label">Esperan tu respuesta</div>}
       {pending.map(m => <Message key={m.id} msg={m} onRespond={handleRespond} />)}
       {rest.length > 0 && pending.length > 0 && <div className="section-label" style={{ marginTop: 18 }}>Mensajes</div>}
-      {rest.map(m => <Message key={m.id} msg={m} onRespond={handleRespond} />)}
+      {rest.map((m, i) => <Message key={m.id} msg={m} onRespond={handleRespond} collapsible startOpen={i === 0 || !m.read_at} />)}
     </div>
   );
 }
