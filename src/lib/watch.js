@@ -11,6 +11,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { DEFAULT_INCREMENT } from './workouts';
 import { weightStep, fmtKg } from './target';
+import { liveGoal } from './live';
 
 const Native = registerPlugin('WearBridge');
 
@@ -161,7 +162,7 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
     const tip = tipAt?.(cur) ?? null;
     const tipOn = !!tip && si > tip.at;
     const baseGoal = targetAt(cur)?.sets?.[si];
-    const goal = tipOn && tip.kg != null ? { kg: tip.kg, reps: baseGoal?.reps ?? prevReps(history, si) } : baseGoal;
+    const goal = liveGoal({ exDef: def, base: baseGoal, prevReps: prevReps(history, si), tip, sets: exercises[cur].sets, si, live: !!tipAt });
 
     // Peso propuesto: el ya escrito, el objetivo, el de la serie anterior de
     // hoy con el mismo papel (top / back-off / normal) o el de la última vez.

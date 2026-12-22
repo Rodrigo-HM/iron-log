@@ -359,6 +359,17 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round 
     }
   }
 
+  // La última vez un aviso le hizo bajar de peso: completar antes de pedir más.
+  if (last.work.length < n && (last.h.sets ?? []).some(x => x?.live)) {
+    const r = lastReps.map(x => Math.max(lo, Math.min(hi, x)));
+    return {
+      stale: false,
+      sets: same(r, W),
+      text: `Hoy: ${fmtKg(W)} kg × ${r.join(' · ')}`,
+      reason: `la última vez tocó bajar de peso: primero, las ${n} series con ${fmtKg(W)} kg`,
+    };
+  }
+
   // 3. Mismo peso: primero el mínimo; después +1 rep en la primera que no llegó al tope.
   const { r, why } = plusOne(lastReps);
   return {

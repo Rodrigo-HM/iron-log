@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { getExerciseHistory, DEFAULT_INCREMENT } from '../lib/workouts';
 import { EFFORT_LEVELS } from '../lib/effort';
-import { liveAdvice } from '../lib/live';
+import { liveAdvice, liveGoal } from '../lib/live';
 import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../lib/storage';
 import { SessionDone } from '../components/SessionDone';
 import { useTapInput } from '../lib/useTapInput';
@@ -141,15 +141,15 @@ function RestTimer({ seconds, endAt, next, onDone, onEndAtChange, hidden = false
 
 // Texto de la notificación del descanso: qué serie toca y qué se hizo la
 // última vez en esa misma serie.
-function nextSetInfo(exercise, lastSession, target) {
+function nextSetInfo(exercise, lastSession, goalAt) {
   const sets = exercise.sets ?? [];
   const i = sets.findIndex(st => st.kg === '' || st.reps === '');
   if (i === -1) return { exercise: exercise.name, setText: '', lastText: '' };
-  const goal = target?.sets?.[i];
+  const goal = goalAt(i);
   const prev = lastSession?.sets?.[i];
   const hasPrev = prev && prev.kg !== '' && prev.kg != null && prev.reps !== '' && prev.reps != null;
   let lastText = '';
-  if (goal) lastText = goal.kg != null ? `Objetivo: ${fmtKg(goal.kg)} kg × ${goal.reps}` : `Objetivo: sube peso × ${goal.reps}`;
+  if (goal) lastText = goal.kg != null ? `Objetivo: ${fmtKg(goal.kg)} kg × ${goal.reps}` : `Objetivo: ${goal.down ? 'baja' : 'sube'} peso × ${goal.reps}`;
   else if (hasPrev) lastText = `Última vez: ${String(prev.kg).replace('.', ',')} kg × ${prev.reps}`;
   return {
     exercise: exercise.name,
@@ -159,7 +159,7 @@ function nextSetInfo(exercise, lastSession, target) {
 }
 
 // Lo que se hizo la última vez, en una línea: "100 × 10 · 10 · 9 · 8".
-function lastSummary(lastSession) {
+function lastSummary(lastSession, unit = '') {
   const sets = (lastSession?.sets ?? []).filter(st => st.kg !== '' && st.kg != null && st.reps !== '' && st.reps != null);
   if (!sets.length) return '';
   const groups = [];
@@ -168,16 +168,29 @@ function lastSummary(lastSession) {
     const g = groups[groups.length - 1];
     if (g && g.kg === kg) g.reps.push(st.reps); else groups.push({ kg, reps: [st.reps] });
   }
-  return groups.map(g => `${g.kg} × ${g.reps.join(' · ')}`).join(' + ');
+  return groups.map(g => `${g.kg}${unit} × ${g.reps.join(' · ')}`).join(' + ');
 }
 
-function GoalBox({ target, lastSession }) {
+// Series que quedan, si el objetivo ya no es el del principio: "47,5 kg × 8 · 8".
+function adjustedSummary(exercise, target, goalAt) {
+  const left = exercise.sets
+    .map((st, i) => ({ st, i }))
+    .filter(({ st }) => st.kg === '' || st.reps === '')
+    .map(({ i }) => ({ goal: goalAt(i), base: target?.sets?.[i] }));
+  if (left.length === exercise.sets.length || !left.length) return '';
+  if (left.some(x => !x.goal || x.goal.kg == null)) return '';
+  if (left.every(x => x.base && x.base.kg === x.goal.kg && Number(x.base.reps) === Number(x.goal.reps))) return '';
+  return lastSummary({ sets: left.map(x => x.goal) }, ' kg');
+}
+
+function GoalBox({ target, lastSession, adjusted }) {
   if (!target) return null;
   const last = lastSummary(lastSession);
   return (
     <div className={`exercise-goal${target.stale ? ' stale' : ''}`}>
       <div className="exercise-goal-text">{target.text}</div>
       <div className="exercise-goal-reason">{target.reason}</div>
+      {adjusted && <div className="exercise-goal-now">Ahora te quedan: {adjusted}</div>}
       {last && <div className="exercise-goal-last">Última vez: {last}</div>}
     </div>
   );
@@ -410,7 +423,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, targetsEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, targetsEnabled, liveEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -425,6 +438,11 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
     if (!targetsEnabled || isDeloadSession) return null;
     try { return computeTarget(exDef, history, { dayIndex, phase, trainingDates }); } catch { return null; }
   }, [targetsEnabled, isDeloadSession, exDef, history, dayIndex, phase, trainingDates]);
+
+  const goalAt = (si) => liveGoal({
+    exDef, base: target?.sets?.[si], prevReps: lastSession?.sets?.[si]?.reps ?? '',
+    tip: exercise.liveTip, sets: exercise.sets, si, live: liveEnabled && !isDeloadSession,
+  });
 
   const useEffort = true; // desde el 18/12/2026 también en aislamientos
 
@@ -473,7 +491,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
           key={timerKey}
           seconds={timerSeconds}
           endAt={timerEndAt}
-          next={nextSetInfo(exercise, lastSession, target)}
+          next={nextSetInfo(exercise, lastSession, goalAt)}
           onDone={onTimerDone}
           onEndAtChange={onTimerEndAtChange}
           hidden={!expanded}
@@ -483,7 +501,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
       {expanded && (
         <div className="exercise-body">
           <ExerciseTarget exDef={exDef} />
-          <GoalBox target={target} lastSession={lastSession} />
+          <GoalBox target={target} lastSession={lastSession} adjusted={started ? adjustedSummary(exercise, target, goalAt) : ''} />
           <PrevNote history={history} />
 
 
@@ -502,12 +520,8 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
             const prev = lastSession?.sets?.[si];
             // Esfuerzo en todas las series (salvo las back-off de un top set)
             const showEffort = useEffort && !isBackOff;
-            // Tras un aviso con peso, las series que quedan proponen ese peso.
-            const tip = exercise.liveTip;
-            const baseGoal = target?.sets?.[si];
-            const goal = tip && tip.kg != null && si > tip.at
-              ? { kg: tip.kg, reps: baseGoal?.reps ?? lastSession?.sets?.[si]?.reps ?? '' }
-              : baseGoal;
+            // El objetivo se ajusta a cómo van las series de hoy (src/lib/live.js).
+            const goal = goalAt(si);
 
             return (
               <SetRow
@@ -809,13 +823,15 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     const kgNow = parseFloat(String(set.kg).replace(',', '.'));
     const prevTip = ex.liveTip;
     let changed = false;
-    if (prevTip?.drop && si > prevTip.at && prevTip.kg != null && kgNow === prevTip.kg) { set.live = true; changed = true; }
+    // `liveFrom`: peso desde el que un aviso le hizo bajar. Lo que venga después
+    // con menos peso no cuenta, aunque no sea justo el que decía el aviso.
+    if (ex.liveFrom != null && kgNow < ex.liveFrom) { set.live = true; changed = true; }
     let tip = null;
-    try { tip = liveAdvice({ exDef: def, sets: ex.sets, si, target, history, dayIndex }); } catch {}
+    try { tip = liveAdvice({ exDef: def, sets: ex.sets, si, target, history, dayIndex, from: ex.liveFrom ?? null }); } catch {}
     if (tip) {
       set.tip = tip.code;
-      const carry = !!prevTip?.drop && !!set.live && tip.kg == null;
-      ex.liveTip = { ...tip, kg: tip.kg ?? (prevTip?.kg != null ? kgNow : null), drop: tip.drop || carry };
+      if (tip.drop && ex.liveFrom == null) ex.liveFrom = kgNow;
+      ex.liveTip = { ...tip, kg: tip.kg ?? (prevTip?.kg != null ? kgNow : null) };
       changed = true;
     }
     if (changed) {
@@ -955,7 +971,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       try { return computeTarget(defAt(i), watchHistories[i], { dayIndex, phase: settings?.phase, trainingDates }); } catch { return null; }
     };
     const startIdx = timerState.exIdx ?? expandedIdx;
-    const tipAt = (i) => (liveEnabled ? session.exercises[i]?.liveTip ?? null : null);
+    const tipAt = liveEnabled && !session.isDeload ? (i) => session.exercises[i]?.liveTip ?? null : null;
     syncWatch(buildWatchSnapshot({
       tipAt,
       sid: watchSid,
@@ -1185,6 +1201,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             started={started}
             isDeloadSession={!!session.isDeload}
             targetsEnabled={targetsEnabled}
+            liveEnabled={liveEnabled}
             expanded={expandedIdx === i}
             isActive={timerState.exIdx === i || (timerState.exIdx === null && expandedIdx === i)}
             onToggle={() => setExpandedIdx(expandedIdx === i ? -1 : i)}
