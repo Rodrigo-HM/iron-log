@@ -225,10 +225,14 @@ public class MainActivity extends Activity implements Store.Listener {
 
     private static String song() { return Music.title() + "\n" + Music.artist(); }
 
+    private String artOf = ""; // canción de la carátula en pantalla
+
     private void onMusic() {
         // Mientras llega la siguiente, el móvil aún puede repetir la de antes.
         if (skipping && Music.on() && song().equals(skipFrom)) return;
-        art.set(Music.art());
+        // Primero llega una miniatura y luego la buena: esta la sustituye sin parpadeo.
+        art.set(Music.art(), song().equals(artOf));
+        artOf = song();
         if (skipping) {
             skipping = false;
             handler.removeCallbacks(skipTimeout);
@@ -480,7 +484,8 @@ public class MainActivity extends Activity implements Store.Listener {
         column.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(rest ? 30 : 34)));
         int n = store.weekDone(), goal = store.weekGoal();
         week.set(n, goal);
-        if (rest && store.waitingPhone()) column.addView(text("Ábrelo en el móvil para guardarlo", 11, DIM, false));
+        if (store.phoneOutdated()) column.addView(text("Actualiza Iron Log en el móvil", 11, 0xFFFFB199, false));
+        else if (rest && store.waitingPhone()) column.addView(text("Ábrelo en el móvil para guardarlo", 11, DIM, false));
         else column.addView(text(n > goal ? "Esta semana: " + n : "Esta semana: " + n + " de " + goal, 11, n > 0 ? GREEN : DIM, false));
         space(8);
         TextView go = button("Empezar", rest ? CARD : ACCENT, TEXT, 44);

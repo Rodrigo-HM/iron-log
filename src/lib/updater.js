@@ -14,6 +14,8 @@ const RELEASES_URL = 'https://api.github.com/repos/Rodrigo-HM/iron-log/releases?
 const CACHE_KEY = 'iron_log_update_check';
 const DISMISS_KEY = 'iron_log_update_dismissed';
 const CHECK_EVERY_MS = 3 * 60 * 60 * 1000;
+// Si lo último que se vio es lo que ya hay instalado, se mira antes: puede haber salido otra.
+const CHECK_SAME_MS = 10 * 60 * 1000;
 
 export function canSelfUpdate() {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
@@ -54,7 +56,7 @@ function parseRelease(r) {
 
 /**
  * Busca una versión más nueva. Devuelve { current, latest, available }.
- * Con force = false reutiliza la última consulta si tiene menos de 3 horas.
+ * Con force = false reutiliza la última consulta si es reciente.
  */
 export async function checkForUpdate({ force = false } = {}) {
   const current = await getAppInfo();
@@ -63,7 +65,8 @@ export async function checkForUpdate({ force = false } = {}) {
   let latest = null;
   try {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
-    if (!force && cached && Date.now() - cached.at < CHECK_EVERY_MS) latest = cached.latest;
+    const wait = cached?.latest?.versionCode > current.versionCode ? CHECK_EVERY_MS : CHECK_SAME_MS;
+    if (!force && cached && Date.now() - cached.at < wait) latest = cached.latest;
   } catch {}
 
   if (!latest || force) {

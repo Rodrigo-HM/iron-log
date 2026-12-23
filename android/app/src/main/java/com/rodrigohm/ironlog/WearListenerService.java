@@ -118,14 +118,14 @@ public class WearListenerService extends com.google.android.gms.wearable.Wearabl
         } else if ("warmup".equals(type)) {
             // Aproximación hecha: no toca el descanso.
             if (WearBridgePlugin.enqueue(this, a)) changed();
-        } else if ("finish".equals(type)) {
+        } else if ("finish".equals(type) || "discard".equals(type)) {
             if (!WearBridgePlugin.enqueue(this, a)) return;
             Intent i = new Intent(this, RestTimerService.class);
             i.setAction(RestTimerService.ACTION_CANCEL_SILENT);
             send(i);
             if (!WearBridgePlugin.alive() && a.optBoolean("watch")) {
                 // Empezado en el reloj y con la app cerrada: el reloj vuelve al menú
-                // ya. El entreno está en la cola; se guarda al abrir la app.
+                // ya. El entreno está en la cola; se guarda (o se descarta) al abrir la app.
                 WearBridgePlugin.endSession(this);
                 Intent off = new Intent(this, RestTimerService.class);
                 off.setAction(RestTimerService.ACTION_SESSION);

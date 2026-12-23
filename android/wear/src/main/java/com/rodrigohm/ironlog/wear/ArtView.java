@@ -31,8 +31,16 @@ class ArtView extends View {
     boolean has() { return art != null; }
 
     /** Carátula nueva (aparece suavemente) o null para fondo negro. */
-    void set(Bitmap b) {
+    void set(Bitmap b) { set(b, false); }
+
+    /** same = la misma canción, con mejor imagen. */
+    void set(Bitmap b, boolean same) {
         if (b == art && dx == 0) return;
+        if (same && b != null && art != null && dx == 0) {
+            art = b; // si aún está apareciendo, sigue
+            invalidate();
+            return;
+        }
         stop();
         boolean fade = b != null;
         art = b;

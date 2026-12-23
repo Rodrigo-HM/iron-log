@@ -38,8 +38,9 @@ import org.json.JSONObject;
 final class MusicWatch {
 
     static final String MUSIC = "/ironlog/music";
-    private static final int ART_PX = 360;
-    private static final long SETTLE_MS = 350; // el título y la carátula llegan por separado
+    private static final int MINI_PX = 40; // va con el título, para que se vea al momento
+    private static final int ART_PX = 300;
+    private static final long SETTLE_MS = 120; // el título y la carátula llegan por separado
 
     private static MusicWatch instance; // null = no se está mirando
 
@@ -221,7 +222,7 @@ final class MusicWatch {
         }
         String title = title(m);
         String artist = first(m, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
-        Bitmap art = scaled(art(m));
+        Bitmap art = scaled(art(m), ART_PX);
         String key = title + "\n" + artist + "\n" + print(art);
         if (key.equals(lastSent)) return;
         lastSent = key;
@@ -231,14 +232,13 @@ final class MusicWatch {
             j.put("title", title);
             j.put("artist", artist);
             j.put("ts", System.currentTimeMillis());
+            if (art != null) j.put("mini", android.util.Base64.encodeToString(jpeg(scaled(art, MINI_PX), 60), android.util.Base64.NO_WRAP));
         } catch (JSONException ignored) {}
         try {
             PutDataRequest req = PutDataRequest.create(MUSIC);
             req.setData(j.toString().getBytes(StandardCharsets.UTF_8));
             if (art != null) {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                art.compress(Bitmap.CompressFormat.JPEG, 80, out);
-                req.putAsset("art", Asset.createFromBytes(out.toByteArray()));
+                req.putAsset("art", Asset.createFromBytes(jpeg(art, 72)));
             }
             req.setUrgent();
             Wearable.getDataClient(ctx).putDataItem(req);
@@ -261,6 +261,12 @@ final class MusicWatch {
         return "";
     }
 
+    private static byte[] jpeg(Bitmap b, int quality) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        if (b != null) b.compress(Bitmap.CompressFormat.JPEG, quality, out);
+        return out.toByteArray();
+    }
+
     private static Bitmap art(MediaMetadata m) {
         for (String k : new String[] { MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON }) {
             Bitmap b = m.getBitmap(k);
@@ -270,13 +276,13 @@ final class MusicWatch {
     }
 
     /** Cuadrada (recortada al centro) y pequeña: viaja por Bluetooth. */
-    private static Bitmap scaled(Bitmap b) {
+    private static Bitmap scaled(Bitmap b, int px) {
         if (b == null) return null;
         try {
             if (b.getConfig() == Bitmap.Config.HARDWARE) b = b.copy(Bitmap.Config.ARGB_8888, false);
             int side = Math.min(b.getWidth(), b.getHeight());
             int x = (b.getWidth() - side) / 2, y = (b.getHeight() - side) / 2;
-            int to = Math.min(ART_PX, side);
+            int to = Math.min(px, side);
             Bitmap out = Bitmap.createBitmap(to, to, Bitmap.Config.ARGB_8888);
             new Canvas(out).drawBitmap(b, new Rect(x, y, x + side, y + side), new Rect(0, 0, to, to), new Paint(Paint.FILTER_BITMAP_FLAG));
             return out;

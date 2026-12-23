@@ -13,7 +13,7 @@ import { deloadTarget } from '../lib/deload';
 import { kgMover, lastSetup } from '../lib/machine';
 import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../lib/restTimer';
 import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet } from '../lib/watch';
-import { buildEmptySession, dayContext, snapshotOf, applyTip, savedSession, watchSid as sidOf } from '../lib/watchBrain';
+import { buildEmptySession, dayContext, snapshotOf, applyTip, savedSession, watchSid as sidOf, isDiscard } from '../lib/watchBrain';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────
 
@@ -967,7 +967,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   }, [started, existingSession]);
 
   const applyWatchAction = (a) => {
-    if (a?.type === 'finish' && a.sid === watchSidRef.current) {
+    if ((a?.type === 'finish' || isDiscard(a)) && a.sid === watchSidRef.current) {
       finishFromWatch(a);
       return;
     }
@@ -1137,7 +1137,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       endWatch();
       onBack();
     };
-    if (a.discard) { drop(); return; } // ya se confirmó en el reloj
+    if (isDiscard(a)) { drop(); return; } // ya se confirmó en el reloj
     const at = Number(a.at) || Date.now();
     const duration = startTimeRef.current
       ? Math.max(0, Math.floor((Math.min(at, Date.now()) - startTimeRef.current) / 1000))

@@ -372,14 +372,15 @@ final class Store {
         try {
             a.put("id", Math.max(now, lastId() + 1));
             a.put("sid", sid);
-            a.put("type", "finish");
+            // Tipo propio: una app del móvil sin actualizar no lo entiende, y mejor
+            // que lo ignore a que guarde lo descartado.
+            a.put("type", discard ? "discard" : "finish");
             a.put("at", now);
             if (here) a.put("watch", true);
-            if (discard) a.put("discard", true);
             if (done > 0 && !discard) {
                 // sid: "día-AAAA-MM-DD"
                 int cut = sid.indexOf('-');
-                lastDone = new JSONObject().put("day", Integer.parseInt(sid.substring(0, cut))).put("date", sid.substring(cut + 1));
+                lastDone = new JSONObject().put("day", Integer.parseInt(sid.substring(0, cut))).put("date", sid.substring(cut + 1)).put("id", a.optLong("id"));
             }
             // Empezado aquí: el móvil lo recibe todo aunque ahora no esté; no hay que esperarle.
             if (here) local.put("endId", a.optLong("id"));
@@ -403,7 +404,19 @@ final class Store {
         if (m == null && menu == null) return;
         if (m != null && menu != null && m.optLong("ts") == menu.optLong("ts")) return;
         menu = m;
+        // El móvil ya lo ha guardado (o lo tiene resuelto): desde aquí manda él. Si
+        // luego se borra allí, tampoco cuenta aquí.
+        if (m != null && lastDone != null && (!waitingPhone() || m.optLong("ack") >= lastDone.optLong("id"))) lastDone = null;
         changed();
+    }
+
+    /** La app del móvil es más antigua que la del reloj. */
+    synchronized boolean phoneOutdated() {
+        try {
+            return menu != null && menu.optInt("app") < ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     synchronized boolean isDiscarding() { return discarding; }

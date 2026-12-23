@@ -197,7 +197,7 @@ public class ScreensTest {
             JSONObject plan = new JSONObject().put("v", 1).put("title", names[i]).put("done", 0).put("total", 2).put("steps", steps);
             days.put(new JSONObject().put("day", i).put("name", names[i]).put("plan", plan).put("session", new JSONObject().put("workoutId", i).put("exercises", new JSONArray())));
         }
-        return new JSONObject().put("v", 1).put("ts", ts).put("next", next).put("count", names.length).put("goal", 5).put("recent", recent).put("days", days);
+        return new JSONObject().put("v", 1).put("ts", ts).put("app", 1).put("next", next).put("count", names.length).put("goal", 5).put("recent", recent).put("days", days);
     }
 
     private static JSONObject did(String date, int day) throws Exception { return new JSONObject().put("date", date).put("day", day); }
@@ -333,6 +333,29 @@ public class ScreensTest {
         check(!store.hasSession() && store.weekDone() == 1, "descartado cuenta como hecho");
         see(root, "Pierna B");
 
+        // Hecho aquí y borrado luego en el móvil: deja de contar en cuanto el móvil lo sabe.
+        see(root, "Empezar").performClick();
+        store.completeSet(store.steps().get(0), "50", "10", "good");
+        store.finishSession(false);
+        see(root, "✓ Pierna B, hecho hoy");
+        JSONArray old = new JSONArray().put(did(today, 2)).put(before.get(0));
+        store.onMenu(menu(6, 4, new JSONArray().put(did(today, 3)).put(did(today, 2)).put(before.get(0)), names));
+        store.onMenu(menu(7, 3, old, names));
+        see(root, "✓ Pull, hecho hoy");
+        see(root, "Pierna B");
+        see(root, "Empezar").performClick();
+        store.completeSet(store.steps().get(0), "50", "10", "good");
+        store.finishSession(false);
+        store.onMenu(menu(8, 3, old, names)); // de antes de enterarse
+        see(root, "✓ Pierna B, hecho hoy");
+        store.onMenu(menu(9, 3, old, names).put("ack", System.currentTimeMillis() + 1000));
+        see(root, "✓ Pull, hecho hoy");
+        // App del móvil antigua.
+        store.onMenu(menu(10, 3, old, names).put("app", 0));
+        shot(c, "9l-movil-antiguo");
+        see(root, "Actualiza Iron Log en el móvil");
+        store.onMenu(menu(11, 3, old, names));
+
         // En el descanso: el menú se queda quieto; se cierra deslizando a la izquierda o con atrás.
         see(root, "Empezar").performClick();
         store.completeSet(store.steps().get(0), "50", "10", "good");
@@ -373,7 +396,7 @@ public class ScreensTest {
         store.onSnapshot(null);
         see(root, "Empezar");
         // Nombre largo.
-        store.onMenu(menu(9, 0, new JSONArray(), "Torso pesado con énfasis en espalda", "B"));
+        store.onMenu(menu(19, 0, new JSONArray(), "Torso pesado con énfasis en espalda", "B"));
         shot(c, "9i-nombre-largo");
         right(act);
         check(act.isFinishing(), "en el menú, deslizar no cierra la app");

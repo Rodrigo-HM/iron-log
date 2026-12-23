@@ -64,21 +64,36 @@ final class Music {
                 buf = Tasks.await(Wearable.getDataClient(ctx).getDataItems(
                     new Uri.Builder().scheme("wear").path(PhoneLink.MUSIC).build()), 10, TimeUnit.SECONDS);
                 JSONObject best = null;
-                Bitmap cover = null;
+                DataItemAsset asset = null;
                 for (DataItem item : buf) {
                     if (item.getUri() == null || !PhoneLink.MUSIC.equals(item.getUri().getPath())) continue;
                     JSONObject j = PhoneLink.json(item);
                     if (j == null || (best != null && best.optLong("ts") >= j.optLong("ts"))) continue;
                     best = j;
-                    cover = load(ctx, item.getAssets().get("art"));
+                    asset = item.getAssets().get("art");
                 }
-                set(best, cover);
+                // La miniatura va con el título: se ve ya, mientras llega la carátula.
+                Bitmap mini = mini(best);
+                set(best, mini);
+                Bitmap cover = load(ctx, asset);
+                if (cover != null) set(best, cover);
             } catch (Exception ignored) {
                 // Móvil lejos o sin Google Play Services: se queda como estaba.
             } finally {
                 if (buf != null) buf.release();
             }
         });
+    }
+
+    static Bitmap mini(JSONObject info) {
+        String s = info != null ? info.optString("mini") : "";
+        if (s.isEmpty()) return null;
+        try {
+            byte[] b = android.util.Base64.decode(s, android.util.Base64.NO_WRAP);
+            return BitmapFactory.decodeByteArray(b, 0, b.length);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static Bitmap load(Context ctx, DataItemAsset asset) {

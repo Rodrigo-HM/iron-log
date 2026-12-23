@@ -199,9 +199,22 @@ public class WearBridgePlugin extends Plugin {
             call.resolve();
             return;
         }
-        put(getContext(), MENU, json)
+        put(getContext(), MENU, stamped(getContext(), json))
             .addOnSuccessListener(item -> call.resolve())
             .addOnFailureListener(e -> call.reject(e.getMessage()));
+    }
+
+    /** Añade al menú la versión de la app y hasta qué acción del reloj está todo resuelto. */
+    static String stamped(Context ctx, String json) {
+        try {
+            JSONObject menu = new JSONObject(json);
+            menu.put("app", ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode);
+            boolean settled = !sessionOn(ctx) && queue(ctx).length() == 0;
+            if (settled) menu.put("ack", ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("lastId", 0));
+            return menu.toString();
+        } catch (JSONException | android.content.pm.PackageManager.NameNotFoundException e) {
+            return json;
+        }
     }
 
     @PluginMethod

@@ -223,6 +223,9 @@ function step(ctx, st, a) {
 
 const seconds = (st, at) => Math.max(0, Math.floor((at - st.startedAt) / 1000));
 
+/** Descartado en el reloj: no se guarda nada (la 63 lo mandaba como 'finish' + discard). */
+export const isDiscard = (a) => a?.type === 'discard' || (a?.type === 'finish' && !!a.discard);
+
 /**
  * Recorre lo que hizo el reloj desde el primer "empezar" (puede haber más de un
  * entreno si el móvil ha tardado días en enterarse).
@@ -257,7 +260,7 @@ export function importWatchActions(actions, contextAt, active = null) {
       continue;
     }
     if (!st || a?.sid !== watchSid(st.dayIndex, st.session.date)) continue;
-    if (a.type === 'finish' && a.discard) st = st.before ?? null;
+    if (isDiscard(a)) st = st.before ?? null;
     else if (a.type === 'finish') close(a.at);
     else if (a.type === 'set' || a.type === 'warmup') st = step(contextAt(st.dayIndex), st, a);
   }
