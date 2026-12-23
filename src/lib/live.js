@@ -32,6 +32,7 @@ import { EFFORT_RANK, targetRpe } from './effort';
 import { workingSets, weightStep, snapKg, fmtKg } from './target';
 
 const GAP_DAYS = 14;
+const LIMIT_REST = 30; // segundos de más tras una serie Al límite
 
 const num = (v) => {
   if (v === '' || v === null || v === undefined) return null;
@@ -210,7 +211,7 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
       }
     }
   }
-  // Al límite: manda el aviso de mantener (+30 s en D2) y, si toca, la nota del día flojo.
+  // Al límite: manda el aviso de mantener y, si toca, la nota del día flojo.
   if (limitTip) {
     if (d8) return { ...limitTip, text: `${limitTip.text} Hoy rindes menos que la última vez (${r} frente a ${d8.repsLast}): sin buscar récord.`, why: `${limitTip.why} ${d8.why}` };
     return limitTip;
@@ -265,30 +266,25 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
   return null;
 }
 
-/** Segundos que la app suma sola al descanso tras ese aviso (D2: Al límite en un principal). */
-export const restExtra = (tip) => (tip?.code === 'D2' ? 30 : 0);
+/**
+ * Segundos que la app suma sola al descanso tras ese aviso: 30 siempre que la serie
+ * acabe Al límite y queden más (D2*, D3*), también si toca bajar el peso y en los
+ * de objetivo @9 (desde el 23/12/2026, lo decidió Rodrigo; antes solo D2).
+ */
+export const restExtra = (tip) => (/^D[23](-|$)/.test(tip?.code ?? '') ? LIMIT_REST : 0);
 
 /** Texto corto del descanso alargado (notificación y reloj; el mismo en Store.java). */
 export const extraLabel = (sec) => (sec > 0 ? `+${sec} s: al límite` : '');
 
 /**
- * Para que el reloj sume los segundos él solo, sin esperar al móvil: si la serie
- * `si` acaba Al límite con `kg`, cuántos segundos más y desde cuántas reps (con
- * menos, el aviso sería bajar el peso). Null si no se suma nada.
- *   from, sets y demás: como en liveAdvice.
+ * Para que el reloj sume los segundos él solo, sin esperar al móvil: cuántos si la
+ * serie `si` acaba Al límite. Null si es la última o el ejercicio no lleva avisos.
+ * Da igual el peso y las reps; `kg` y `minReps` son para la app del reloj de antes
+ * del 23/12/2026, que solo suma con ese peso (con otro, lo hace el móvil).
  */
-export function limitRest({ exDef, sets, si, kg, from = null, ...rest }) {
-  const w = num(kg);
-  if (w === null || si >= sets.length - 1) return null;
-  const extraWith = (r) => {
-    const sim = sets.map((s, i) => (i === si ? { ...s, kg: w, reps: r, effort: 'limit', live: s.live || (from !== null && w < from) } : s));
-    return restExtra(liveAdvice({ exDef, sets: sim, si, from, ...rest }));
-  };
-  let min = (exDef?.reps ?? [8, 10])[1] + 1;
-  const sec = extraWith(min);
-  if (!sec) return null;
-  while (min > 1 && extraWith(min - 1) === sec) min--;
-  return { sec, kg: String(w), minReps: min };
+export function limitRest({ exDef, sets, si, kg }) {
+  if (!exDef || exDef.scheme === 'topback' || si >= sets.length - 1) return null;
+  return { sec: LIMIT_REST, kg: String(num(kg) ?? ''), minReps: 0 };
 }
 
 /**

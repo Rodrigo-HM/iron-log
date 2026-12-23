@@ -930,7 +930,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     const isLast = a.set === copy.exercises[a.ex].sets.length - 1;
     let endAt = a.rest > 0 && a.endAt ? a.endAt : undefined;
     let restSec = a.rest || 0;
-    // +30 s del aviso D2 si el reloj no los ha sumado (app del reloj antigua o peso
+    // +30 s por ir Al límite si el reloj no los ha sumado (app del reloj antigua o peso
     // cambiado a mano): solo si al descanso del reloj le quedan más de 5 s
     // (si el móvil recibe la serie tarde, no se reabre un descanso ya acabado).
     // El descanso nuevo del móvil llega al reloj por la ruta /ironlog/rest.
@@ -985,10 +985,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     // Descanso extra si la serie acaba Al límite: lo suma el reloj al momento.
     const limitRestAt = tipAt ? (i, si, kg) => {
       try {
-        return limitRest({
-          exDef: defAt(i), sets: session.exercises[i].sets, si, kg, from: session.exercises[i].liveFrom ?? null,
-          target: targetAt(i), history: watchHistories[i], dayIndex,
-        });
+        return limitRest({ exDef: defAt(i), sets: session.exercises[i].sets, si, kg });
       } catch { return null; }
     } : null;
     syncWatch(buildWatchSnapshot({

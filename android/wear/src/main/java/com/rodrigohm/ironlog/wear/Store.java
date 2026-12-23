@@ -193,7 +193,7 @@ final class Store {
         long now = System.currentTimeMillis();
         long id = Math.max(now, lastId() + 1);
         int restSec = step.optInt("rest", 0);
-        int extra = restSec > 0 ? extraRest(step, kg, reps, effort) : 0;
+        int extra = restSec > 0 ? extraRest(step, reps, effort) : 0;
         restSec += extra;
         // Mismo texto que extraLabel() en src/lib/live.js.
         String why = extra > 0 ? "+" + extra + " s: al límite · " : "";
@@ -254,17 +254,14 @@ final class Store {
     }
 
     /**
-     * Segundos que se suman al descanso si la serie ha ido Al límite. Los calcula
-     * el móvil para el peso propuesto ("limitRest": {sec, kg, minReps}); con otro
-     * peso decide él cuando le llega la serie.
+     * Segundos que se suman al descanso si la serie ha ido Al límite y quedan más.
+     * Los manda el móvil ("limitRest": {sec, minReps}); da igual el peso.
      */
-    private static int extraRest(JSONObject step, String kg, String reps, String effort) {
+    private static int extraRest(JSONObject step, String reps, String effort) {
         JSONObject l = step.optJSONObject("limitRest");
         if (l == null || !"limit".equals(effort)) return 0;
         try {
-            double w = Double.parseDouble(kg.replace(',', '.'));
             double r = Double.parseDouble(reps.replace(',', '.'));
-            if (Math.abs(w - Double.parseDouble(l.optString("kg"))) > 0.001) return 0;
             return r >= l.optInt("minReps", 99) ? l.optInt("sec", 0) : 0;
         } catch (NumberFormatException | NullPointerException e) {
             return 0;

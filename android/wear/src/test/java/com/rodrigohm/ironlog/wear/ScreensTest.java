@@ -134,15 +134,15 @@ public class ScreensTest {
         // kg, reps, esfuerzo, segundos de descanso esperados (150 de base)
         Object[][] cases = {
             { "50", "9", "limit", 180 }, { "50.0", "12", "limit", 180 },
-            { "50", "8", "limit", 150 },   // tocaría bajar el peso: no se suma
+            { "50", "6", "limit", 180 },   // aunque toque bajar el peso
             { "50", "9", "hard", 150 },
-            { "52.5", "9", "limit", 150 }, // otro peso: lo decide el móvil
+            { "52.5", "9", "limit", 180 }, // o lleve otro peso
         };
         int n = 0;
         for (Object[] k : cases) {
             store.onSnapshot(null);
             JSONObject first = step(0, 0, "Press inclinado en multipower", "1", "Serie 1 de 4", "50", "10", 2.5, true, 150, "Objetivo: 50 kg × 10")
-                .put("limitRest", new JSONObject().put("sec", 30).put("kg", "50").put("minReps", 9));
+                .put("limitRest", new JSONObject().put("sec", 30).put("kg", "50").put("minReps", 0));
             JSONObject second = step(0, 1, "Press inclinado en multipower", "2", "Serie 2 de 4", "50", "10", 2.5, true, 150, "Objetivo: 50 kg × 10");
             store.onSnapshot(new JSONObject().put("v", 1).put("sid", "t" + (n++)).put("title", "Push").put("ack", 0)
                 .put("done", 0).put("total", 4).put("steps", new JSONArray().put(first).put(second)));

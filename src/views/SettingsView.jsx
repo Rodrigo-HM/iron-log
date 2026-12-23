@@ -473,8 +473,8 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
             <div>Tras subir: primero el mínimo en todas. Vuelve al peso anterior si la primera serie queda 2 por debajo del mínimo o no llegas en 4 sesiones (3 fuera de definición).</div>
 
             <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>AVISOS EN DIRECTO</strong></div>
-            <div>Solo con 💀 o 💪, y nunca en la última serie.</div>
-            <div>💀 antes de la última → mismo peso y para en 😤 (principales: +30 s de descanso). Baja un salto solo si quedaste 2 (principales) o 3 (resto) por debajo del mínimo.</div>
+            <div>Sobre todo con 💀 o 💪, y nunca en la última serie. Con 😐 o 😤, solo si quedas muy por debajo del mínimo: baja el peso.</div>
+            <div>💀 antes de la última → +30 s de descanso, y mismo peso con 1 rep menos. Baja el peso si hiciste el mínimo o menos, o si es la segunda 💀 sin llegar al tope (con un peso recién subido o un salto grande, solo si quedaste 2 o 3 por debajo).</div>
             <div>💪 → 2 o más por encima del tope: sube un salto; en el tope: apura más; en el rango: busca 1-2 reps más.</div>
             <div>Primera serie 2 reps peor que la última vez con el mismo peso → día flojo: sin buscar récord.</div>
             <div style={{ fontSize: 11, marginTop: 4 }}>Umbrales provisionales: se revisan con tus datos en febrero de 2027.</div>
