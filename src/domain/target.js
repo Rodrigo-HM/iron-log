@@ -260,6 +260,23 @@ export function computeTarget(exDef, history, { today = new Date().toISOString()
   return straightTarget(exDef, hist, step, { phase, pauseDays: pauseSince(last.date, trainingDates, today), snap });
 }
 
+/**
+ * Las reps que se piden de más a las series flojas (`asked` frente a `had`) se
+ * quitan de las que iban sobradas, sin bajarlas de `lo`: una primera serie a tope
+ * es lo que deja sin fuerzas a las siguientes. Devuelve { r, less, first }.
+ */
+function share(had, asked, lo) {
+  const r = [...asked];
+  const extra = asked.reduce((t, x, i) => t + x - had[i], 0);
+  let less = 0;
+  for (; less < extra; less++) {
+    const top = Math.max(...r);
+    if (top <= lo) break;
+    r[r.lastIndexOf(top)] -= 1;
+  }
+  return { r, less, first: r.every((x, i) => i === 0 || x >= asked[i]) };
+}
+
 function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round } = {}) {
   const [lo, hi] = exDef.reps ?? [8, 10];
   const seq = hist.map(h => ({ h, ...workingSets(h.sets) })); // más reciente primero
@@ -273,15 +290,20 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round 
   // con @9 u @9-10, "Al límite" solo en la última.
   const lastOk = limitOkOnLast(exDef);
   const effortOk = (x) => x.work.slice(0, n).every((st, i) => st.effort !== 'limit' || (lastOk && i === n - 1));
+  const ok = phase === 'cut' ? ' (igualar también vale)' : '';
   const plusOne = (arr) => {
     const r = arr.map(x => Math.min(hi, x));
-    if (r.some(x => x < lo)) return { r: r.map(x => (x < lo ? x + 1 : x)), why: 'primero el mínimo en las series que quedaron por debajo' };
+    if (r.some(x => x < lo)) {
+      const spread = share(r, r.map(x => (x < lo ? x + 1 : x)), lo);
+      if (!spread.less) return { r: spread.r, why: `primero el mínimo en las series que quedaron por debajo${ok}` };
+      const { less, first } = spread;
+      return { r: spread.r, why: `${less} rep${less > 1 ? 's' : ''} menos que la última vez ${first ? 'en la 1.ª' : 'en las primeras'}: guarda fuerzas para llegar a ${lo} en todas` };
+    }
     const k = r.findIndex(x => x < hi);
     if (k !== -1) r[k] += 1;
-    return { r, why: k !== -1 ? `+1 rep en la serie ${k + 1}` : `completa las ${n} series en ${hi} para subir` };
+    return { r, why: (k !== -1 ? `+1 rep en la serie ${k + 1}` : `completa las ${n} series en ${hi} para subir`) + ok };
   };
   const same = (repsArr, w) => repsArr.map(r => ({ kg: w, reps: r }));
-  const ok = phase === 'cut' ? ' (igualar también vale)' : '';
 
   // Racha con el peso actual y peso anterior (si hubo subida).
   let k = 0;
@@ -361,7 +383,8 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round 
 
   // La última vez un aviso le hizo bajar de peso: completar antes de pedir más.
   if (last.work.length < n && (last.h.sets ?? []).some(x => x?.live)) {
-    const r = lastReps.map(x => Math.max(lo, Math.min(hi, x)));
+    const had = lastReps.map(x => Math.min(hi, x));
+    const { r } = share(had, had.map(x => Math.max(lo, x)), lo);
     return {
       stale: false,
       sets: same(r, W),
@@ -376,6 +399,6 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round 
     stale: false,
     sets: same(r, W),
     text: `Hoy: ${fmtKg(W)} kg × ${r.join(' · ')}`,
-    reason: why + ok,
+    reason: why,
   };
 }
