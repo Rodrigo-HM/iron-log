@@ -7,7 +7,7 @@ import { SessionDone } from '../components/SessionDone';
 import { useTapInput } from '../lib/useTapInput';
 import { mainExerciseName } from '../components/CheckInForm';
 import { computeTarget, fmtKg, workingSets } from '../lib/target';
-import { needsWarmup, warmupSets } from '../lib/warmup';
+import { needsWarmup, pendingWarmup, warmupSets, warmupText } from '../lib/warmup';
 import { restWarnings } from '../lib/recovery';
 import { deloadSetCount, deloadTarget } from '../lib/deload';
 import { kgMover, lastSetup } from '../lib/machine';
@@ -151,7 +151,7 @@ function RestTimer({ seconds, endAt, extra = 0, next, onDone, onEndAtChange, hid
 
 // Texto de la notificación del descanso: qué serie toca y qué se hizo la
 // última vez en esa misma serie.
-function nextSetInfo(exercise, lastSession, goalAt, extra = 0) {
+function nextSetInfo(exercise, lastSession, goalAt, extra = 0, warmups = []) {
   const sets = exercise.sets ?? [];
   const i = sets.findIndex(st => st.kg === '' || st.reps === '');
   if (i === -1) return { exercise: exercise.name, setText: '', lastText: '' };
@@ -159,7 +159,8 @@ function nextSetInfo(exercise, lastSession, goalAt, extra = 0) {
   const prev = lastSession?.sets?.[i];
   const hasPrev = prev && prev.kg !== '' && prev.kg != null && prev.reps !== '' && prev.reps != null;
   let lastText = '';
-  if (goal) lastText = goal.kg != null ? `Objetivo: ${fmtKg(goal.kg)} kg × ${goal.reps}` : `Objetivo: ${goal.down ? 'baja' : 'sube'} peso × ${goal.reps}`;
+  if (warmups.length && !exercise.warmupDone) lastText = warmupText(warmups);
+  else if (goal) lastText = goal.kg != null ? `Objetivo: ${fmtKg(goal.kg)} kg × ${goal.reps}` : `Objetivo: ${goal.down ? 'baja' : 'sube'} peso × ${goal.reps}`;
   else if (hasPrev) lastText = `Última vez: ${String(prev.kg).replace('.', ',')} kg × ${prev.reps}`;
   return {
     exercise: exercise.name,
@@ -219,28 +220,39 @@ function RestWarning({ warning }) {
   );
 }
 
-function WarmupBox({ sets }) {
-  const [done, setDone] = useState([]);
-  if (!sets.length) return null;
+// Informativo: no se apunta. Un solo check para todas: el recuadro se pone en
+// verde y se recoge. `done` se guarda con el entreno en marcha, para que no
+// vuelva al cerrar el ejercicio o la app.
+const WARMUP_OUT_MS = 1000; // igual que .warmup-wrap.out en styles.css
+function WarmupBox({ sets, done, onDone }) {
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => setLeaving(false), WARMUP_OUT_MS);
+    return () => clearTimeout(t);
+  }, [leaving]);
+  if (!sets.length || (done && !leaving)) return null;
+  const finish = () => {
+    if (leaving) return;
+    try { navigator.vibrate?.(15); } catch {}
+    setLeaving(true);
+    onDone();
+  };
   return (
-    <div className="warmup">
-      <div className="warmup-title">Antes, aproxima</div>
-      <div className="warmup-sets">
-        {sets.map((s, i) => {
-          const on = done.includes(i);
-          return (
-            <button
-              key={i}
-              className={`warmup-set ${on ? 'done' : ''}`}
-              aria-pressed={on}
-              onClick={() => setDone(d => on ? d.filter(x => x !== i) : [...d, i])}
-            >
-              {on ? '✓ ' : ''}{s.kg > 0 ? `${fmtKg(s.kg)} kg` : 'Sin lastre'} × {s.reps}
-            </button>
-          );
-        })}
+    <div className={`warmup-wrap ${leaving ? 'out' : ''}`}>
+      <div className="warmup-clip">
+        <div className="warmup">
+          <div className="warmup-main">
+            <div className="warmup-title">{leaving ? 'Aproximación hecha' : 'Aproximación'}</div>
+            <div className="warmup-sets">
+              {sets.map((s, i) => (
+                <span key={i} className="warmup-set">{s.kg > 0 ? `${fmtKg(s.kg)} kg` : 'Sin lastre'} × {s.reps}</span>
+              ))}
+            </div>
+          </div>
+          <button className="warmup-check" onClick={finish} aria-label="Aproximación hecha"><span>✓</span></button>
+        </div>
       </div>
-      <div className="warmup-text">Sin cansarte y con 1 min de descanso. No {sets.length > 1 ? 'las apuntes' : 'la apuntes'} como series.</div>
     </div>
   );
 }
@@ -494,7 +506,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -570,7 +582,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
           seconds={timerSeconds}
           endAt={timerEndAt}
           extra={timerExtra}
-          next={nextSetInfo(exercise, lastSession, goalAt, timerExtra)}
+          next={nextSetInfo(exercise, lastSession, goalAt, timerExtra, warmups)}
           onDone={onTimerDone}
           onEndAtChange={onTimerEndAtChange}
           hidden={!expanded}
@@ -580,11 +592,10 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
       {expanded && (
         <div className="exercise-body">
           <ExerciseTarget exDef={exDef} deloadSets={isDeloadSession ? exercise.sets.length : undefined} />
+          <WarmupBox sets={warmups} done={!!exercise.warmupDone} onDone={onWarmupDone} />
           <GoalBox target={target} lastSession={lastSession} adjusted={started ? adjustedSummary(exercise, target, goalAt) : ''} />
           {setup && <SetupLine value={setup} onChange={onUpdateSetup} />}
           <PrevNote history={history} setup={setup} onKeep={onUpdateSetup} />
-          <WarmupBox sets={warmups} />
-
 
           <div className="set-row header">
             <span></span>
@@ -855,6 +866,16 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     });
   };
 
+  const markWarmupDone = (exIdx) => {
+    setSession(prev => {
+      const copy = JSON.parse(JSON.stringify(prev));
+      copy.exercises[exIdx].warmupDone = true;
+      sessionRef.current = copy;
+      persistNow({ session: copy });
+      return copy;
+    });
+  };
+
   const addSet = (exIdx) => {
     setSession(prev => {
       const copy = JSON.parse(JSON.stringify(prev));
@@ -997,6 +1018,15 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       finishFromWatch(a);
       return;
     }
+    // Aproximación marcada en el reloj: desaparece también aquí.
+    if (a?.type === 'warmup' && a.sid === watchSidRef.current && sessionRef.current.exercises[a.ex]) {
+      const copy = JSON.parse(JSON.stringify(sessionRef.current));
+      copy.exercises[a.ex].warmupDone = true;
+      sessionRef.current = copy;
+      setSession(copy);
+      persistNow({ session: copy });
+      return;
+    }
     if (!a || a.type !== 'set' || a.sid !== watchSidRef.current) return;
     const cur = sessionRef.current;
     const ex = cur.exercises[a.ex];
@@ -1075,7 +1105,11 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
         return limitRest({ exDef: defAt(i), sets: session.exercises[i].sets, si, kg });
       } catch { return null; }
     } : null;
+    const warmupAt = warmupEnabled && !session.isDeload
+      ? (i) => pendingWarmup(session.exercises, i, defAt(i), watchHistories[i], targetAt(i))
+      : null;
     syncWatch(buildWatchSnapshot({
+      warmupAt,
       tipAt,
       limitRestAt,
       sid: watchSid,
@@ -1087,7 +1121,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       startIdx,
       ack: watchAck,
     }));
-  }, [watchOn, started, session, timerState.exIdx, expandedIdx, watchAck, watchHistories, targetsEnabled, day, watchSid, dayIndex, settings?.phase, bodyWeight]);
+  }, [watchOn, started, session, timerState.exIdx, expandedIdx, watchAck, watchHistories, targetsEnabled, warmupEnabled, day, watchSid, dayIndex, settings?.phase, bodyWeight]);
 
   const endWatch = () => {
     watchEndedRef.current = true;
@@ -1114,7 +1148,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const buildSummary = (src, durationSeconds) => {
     const filtered = JSON.parse(JSON.stringify(src));
     filtered.exercises = filtered.exercises
-      .map(ex => ({ ...ex, sets: ex.sets.filter(s => s.kg !== '' && s.reps !== '') }))
+      .map(({ warmupDone: _hecha, ...ex }) => ({ ...ex, sets: ex.sets.filter(s => s.kg !== '' && s.reps !== '') }))
       .filter(ex => ex.sets.length > 0);
 
     if (filtered.exercises.length === 0) return null;
@@ -1320,6 +1354,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             onUpdateNote={makeUpdateNote(i)}
             setup={ex.setup ?? lastSetup(sessions, ex.name)}
             onUpdateSetup={makeUpdateSetup(i)}
+            onWarmupDone={() => markWarmupDone(i)}
             onAddSet={() => addSet(i)}
             onRemoveSet={() => removeSet(i)}
           />

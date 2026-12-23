@@ -158,6 +158,34 @@ public class ScreensTest {
         store.onSnapshot(null);
     }
 
+    /** Aproximación: sale antes de la serie 1, se marca con un toque y no vuelve. */
+    @Test
+    public void warmup() throws Exception {
+        prefix = "";
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        Store store = Store.get(c.get());
+        store.onSnapshot(null);
+        JSONObject first = step(1, 0, "Hack squat", "1", "Serie 1 de 4", "100", "10", 5, true, 180, "Objetivo: 100 kg × 10")
+            .put("warmupText", "Aproxima: 40×5 · 55×4 · 75×3")
+            .put("warmup", new JSONArray()
+                .put(new JSONObject().put("kg", "40 kg").put("reps", "5"))
+                .put(new JSONObject().put("kg", "55 kg").put("reps", "4"))
+                .put(new JSONObject().put("kg", "75 kg").put("reps", "3")));
+        JSONObject before = step(0, 2, "Aductor máquina", "3", "Serie 3 de 3", "89", "12", 2.27, true, 135, "Objetivo: 89 kg × 12");
+        store.onSnapshot(new JSONObject().put("v", 1).put("sid", "w").put("title", "Pierna A").put("ack", 0)
+            .put("done", 2).put("total", 19).put("steps", new JSONArray().put(before).put(first)));
+        store.completeSet(before, "89", "12", "hard");
+        shot(c, "7-descanso-aproxima");
+        store.restAction("skip");
+        shot(c, "7a-aproximacion");
+        findByText(c.get().getWindow().getDecorView(), "✓  Hecha").performClick();
+        if (store.warmup(first) != null) throw new AssertionError("la aproximación sigue pendiente");
+        ShadowLooper.idleMainLooper(1200, java.util.concurrent.TimeUnit.MILLISECONDS);
+        shot(c, "7b-serie");
+        if (findByText(c.get().getWindow().getDecorView(), "100 kg × 10") == null) throw new AssertionError("no pasa a la serie 1");
+        store.onSnapshot(null);
+    }
+
     private static View findByText(View v, String text) {
         if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) return v;
         if (v instanceof android.view.ViewGroup) {

@@ -62,6 +62,9 @@ public class WearListenerService extends com.google.android.gms.wearable.Wearabl
                 send(i);
             }
             WearBridgePlugin.emitAction();
+        } else if ("warmup".equals(type)) {
+            // Aproximación hecha: no toca el descanso.
+            if (WearBridgePlugin.enqueue(this, a)) WearBridgePlugin.emitAction();
         } else if ("finish".equals(type)) {
             if (!WearBridgePlugin.enqueue(this, a)) return;
             Intent i = new Intent(this, RestTimerService.class);

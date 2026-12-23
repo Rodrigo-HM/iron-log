@@ -104,6 +104,22 @@ final class Store {
         return false;
     }
 
+    /** Aproximación que falta antes de esa serie ([{kg, reps}] ya en texto) o null. */
+    synchronized JSONArray warmup(JSONObject step) {
+        JSONArray w = step.optJSONArray("warmup");
+        if (w == null || w.length() == 0) return null;
+        for (int i = 0; i < pending.length(); i++) {
+            JSONObject a = pending.optJSONObject(i);
+            if (a != null && a.optInt("ex", -1) == step.optInt("ex")) return null; // hecha, o ya con series
+        }
+        return w;
+    }
+
+    /** Lo que se enseña en el descanso: la aproximación si toca; si no, el objetivo. */
+    private String nextText(JSONObject step) {
+        return warmup(step) != null ? step.optString("warmupText") : step.optString("info");
+    }
+
     synchronized int doneCount() {
         if (snapshot == null) return 0;
         int n = snapshot.optInt("done", 0);
@@ -226,7 +242,7 @@ final class Store {
                 JSONObject n = new JSONObject();
                 n.put("exercise", next.optString("name"));
                 n.put("setText", why + next.optString("setText"));
-                n.put("lastText", next.optString("info"));
+                n.put("lastText", nextText(next));
                 a.put("next", n);
             }
         } catch (JSONException ignored) {}
@@ -240,7 +256,7 @@ final class Store {
                 r.put("ts", now);
                 r.put("exercise", next != null ? next.optString("name") : "");
                 r.put("setText", next != null ? why + next.optString("setText") : "");
-                r.put("lastText", next != null ? next.optString("info") : "");
+                r.put("lastText", next != null ? nextText(next) : "");
             } catch (JSONException ignored) {}
             rest = r;
             RestAlarm.schedule(ctx, endAt);
@@ -251,6 +267,23 @@ final class Store {
         PhoneLink.send(ctx, a);
         changed();
         return endAt > 0;
+    }
+
+    /** Aproximación hecha en el reloj: pasa a la serie 1 y desaparece también en el móvil. */
+    synchronized void completeWarmup(JSONObject step) {
+        if (snapshot == null) return;
+        long now = System.currentTimeMillis();
+        JSONObject a = new JSONObject();
+        try {
+            a.put("id", Math.max(now, lastId() + 1));
+            a.put("sid", snapshot.optString("sid"));
+            a.put("type", "warmup");
+            a.put("ex", step.optInt("ex"));
+            a.put("at", now);
+        } catch (JSONException ignored) {}
+        pending.put(a);
+        PhoneLink.send(ctx, a);
+        changed();
     }
 
     /**

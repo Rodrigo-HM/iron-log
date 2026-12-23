@@ -6,7 +6,7 @@
 // reglas-entrenador.md §2e. No se apuntan: si se guardaran como series,
 // cambiarían el objetivo y el progreso.
 
-import { snapKg, weightStep } from './target';
+import { snapKg, weightStep, workingSets } from './target';
 import { muscleOf } from './recovery';
 
 const LB = 0.45359237;
@@ -47,6 +47,23 @@ export function warmupSets(exDef, history, kg) {
     if (real > 0 && real <= w * 0.85 && !out.some(s => s.kg === real)) out.push({ kg: real, reps });
   }
   return out;
+}
+
+const fmt = (kg) => String(kg).replace('.', ',');
+/** En una línea, para el descanso anterior: "Aproxima: 40×5 · 55×4 · 75×3". */
+export function warmupText(sets) {
+  if (!sets?.length) return '';
+  return 'Aproxima: ' + sets.map(s => (s.kg > 0 ? `${fmt(s.kg)}×${s.reps}` : `${s.reps} sin lastre`)).join(' · ');
+}
+
+/**
+ * Las que faltan en el ejercicio `i` ahora mismo (vacío si no toca o ya están).
+ * La misma cuenta para el móvil y el reloj. `target`: objetivo de hoy o null.
+ */
+export function pendingWarmup(exercises, i, exDef, history, target) {
+  if (exercises[i]?.warmupDone || !needsWarmup(exercises, i)) return [];
+  const kg = target?.sets?.[0]?.kg ?? workingSets(history?.[0]?.sets).w;
+  return warmupSets(exDef, history, kg);
 }
 
 /**

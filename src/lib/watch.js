@@ -12,6 +12,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { DEFAULT_INCREMENT } from './workouts';
 import { weightStep, fmtKg } from './target';
 import { liveGoal } from './live';
+import { warmupText } from './warmup';
 
 const Native = registerPlugin('WearBridge');
 
@@ -132,9 +133,10 @@ const prevReps = (history, si) => str(history?.[0]?.sets?.[si]?.reps);
  *   exercises: los de la sesión en curso; defAt(i): su definición en la rutina;
  *   historyAt(i): historial del ejercicio (más reciente primero);
  *   targetAt(i): objetivo del programa o null; startIdx: ejercicio actual;
+ *   warmupAt(i): series de aproximación que faltan antes del ejercicio ([] si no toca);
  *   limitRestAt(i, si, kg): descanso extra si la serie acaba Al límite (live.js) o null.
  */
-export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, targetAt, tipAt, limitRestAt, startIdx, ack }) {
+export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, targetAt, tipAt, limitRestAt, warmupAt, startIdx, ack }) {
   const sim = exercises.map(ex => ({ ...ex, sets: ex.sets.map(s => ({ ...s })) }));
   let done = 0, total = 0;
   for (const ex of exercises) for (const s of ex.sets) { total++; if (isDone(s)) done++; }
@@ -196,6 +198,9 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
     try { kgStep = weightStep(def, history)?.step ?? null; } catch {}
     if (!kgStep) kgStep = def.loadType === 'machine' ? 1 : (DEFAULT_INCREMENT[def.loadType] ?? 2.5);
 
+    // Antes de la primera serie: el reloj enseña esto y, al tocar Hecha, la serie.
+    const warm = ex.sets.some(isDone) ? [] : warmupAt?.(cur) ?? [];
+
     const isLast = si === ex.sets.length - 1;
     set.kg = set.kg !== '' ? set.kg : 'x';
     set.reps = set.reps !== '' ? set.reps : 'x';
@@ -215,6 +220,10 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
       effort: !set.isBackOff,
       rest: rest ? restAfter(def, ex, set) : 0,
       ...(plus ? { limitRest: plus } : {}),
+      ...(warm.length ? {
+        warmup: warm.map(w => ({ kg: w.kg > 0 ? `${fmtKg(w.kg)} kg` : 'Sin lastre', reps: str(w.reps) })),
+        warmupText: warmupText(warm),
+      } : {}),
       info,
     });
     cur = target;

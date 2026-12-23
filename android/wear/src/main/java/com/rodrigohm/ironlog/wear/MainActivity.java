@@ -25,6 +25,8 @@ import org.json.JSONObject;
 /**
  * Pantalla del reloj. Estados:
  *  - sin entreno: "empieza en el móvil";
+ *  - aproximación (antes de la serie 1 de los principales): los pesos juntos y
+ *    "Hecha", que se pone en verde un momento y pasa a la serie;
  *  - serie: ejercicio, objetivo, kg y reps con − / + y "Hecha";
  *  - esfuerzo (básicos y compuestos): Fácil / Regular / Justo / Al límite;
  *  - descanso: cuenta atrás grande, lo siguiente y −30 / +30 / Saltar;
@@ -42,6 +44,8 @@ public class MainActivity extends Activity implements Store.Listener {
     private static final int DIM = 0xFF9A9A9A;
     private static final int ACCENT = 0xFFFF4500;
     private static final int CARD = 0xFF1E1E1E;
+    private static final int GREEN = 0xFF4ADE80;
+    private static final long WARMUP_FLASH_MS = 900;
 
     private Store store;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -59,6 +63,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private boolean editing = false;
     private int editField = 0; // 0 = kg, 1 = reps
     private boolean confirmingFinish = false;
+    private boolean warmupFlash = false; // "Aproximación hecha" en pantalla
 
     // Descanso: vistas que se refrescan cada segundo.
     private RingView ring;
@@ -104,6 +109,9 @@ public class MainActivity extends Activity implements Store.Listener {
         visible = false;
         store.removeListener(this);
         handler.removeCallbacks(tick);
+        handler.removeCallbacks(endFlash);
+        warmupFlash = false;
+        resetColumn();
         super.onPause();
     }
 
@@ -145,6 +153,8 @@ public class MainActivity extends Activity implements Store.Listener {
     }
 
     private void render() {
+        // La respuesta del móvil no corta la animación.
+        if (warmupFlash && store.hasSession() && !store.isFinishing()) return;
         column.removeAllViews();
         ring = null;
         showingRest = false;
@@ -184,7 +194,9 @@ public class MainActivity extends Activity implements Store.Listener {
             askingEffort = false;
             editing = false;
         }
-        if (askingEffort) renderEffort(step);
+        org.json.JSONArray warmup = store.warmup(step);
+        if (warmup != null) renderWarmup(step, warmup);
+        else if (askingEffort) renderEffort(step);
         else if (editing) renderEdit(step);
         else renderSet(step);
     }
@@ -247,6 +259,77 @@ public class MainActivity extends Activity implements Store.Listener {
         column.addView(text("El diario, en el móvil cuando puedas.", 11, DIM, false));
         space(4);
         column.addView(text("Si no termina, abre Iron Log en el móvil.", 10, DIM, false));
+    }
+
+    private void renderWarmup(JSONObject step, org.json.JSONArray sets) {
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        column.setPadding(dp(24), dp(10), dp(24), dp(8));
+        column.addView(text("Aproximación", 12, GREEN, true));
+        TextView name = text(step.optString("name"), 13, TEXT, true);
+        name.setMaxLines(1);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setPadding(dp(8), 0, dp(8), 0);
+        column.addView(name);
+        boolean many = sets.length() > 2;
+        space(many ? 5 : 8);
+        for (int i = 0; i < sets.length(); i++) {
+            JSONObject s = sets.optJSONObject(i);
+            if (s == null) continue;
+            String w = s.optString("kg");
+            android.text.SpannableString line = new android.text.SpannableString(w + "  × " + s.optString("reps"));
+            line.setSpan(new android.text.style.ForegroundColorSpan(DIM), w.length(), line.length(), 0);
+            TextView t = text("", many ? 18 : 21, TEXT, true);
+            t.setText(line);
+            t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+            column.addView(t);
+        }
+        space(many ? 7 : 10);
+        TextView done = button("✓  Hecha", ACCENT, TEXT, 46);
+        done.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+            flashWarmupDone();
+            store.completeWarmup(step);
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(150), dp(46));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(done, lp);
+        if (!kg.isEmpty() && !reps.isEmpty()) {
+            space(4);
+            column.addView(text("Luego: " + fmtKg(kg) + " kg × " + reps, 10, DIM, false));
+        }
+    }
+
+    /** Check verde que aparece, se queda un momento, se desvanece y deja paso a la serie. */
+    private void flashWarmupDone() {
+        warmupFlash = true;
+        column.removeAllViews();
+        column.setGravity(Gravity.CENTER);
+        TextView check = text("✓", 32, 0xFF06210F, true);
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(GREEN);
+        check.setBackground(d);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(64), dp(64));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(check, lp);
+        space(8);
+        column.addView(text("Aproximación hecha", 15, GREEN, true));
+        check.setScaleX(0.6f);
+        check.setScaleY(0.6f);
+        check.animate().scaleX(1f).scaleY(1f).setDuration(200);
+        column.animate().alpha(0f).setStartDelay(WARMUP_FLASH_MS - 300).setDuration(300);
+        handler.postDelayed(endFlash, WARMUP_FLASH_MS);
+    }
+
+    private final Runnable endFlash = () -> {
+        warmupFlash = false;
+        resetColumn();
+        render();
+    };
+
+    private void resetColumn() {
+        column.animate().cancel();
+        column.setAlpha(1f);
     }
 
     private void renderSet(JSONObject step) {
@@ -445,6 +528,9 @@ public class MainActivity extends Activity implements Store.Listener {
         }
         String set = rest.optString("setText");
         String last = rest.optString("lastText").replace("Objetivo: ", "");
+        // Aproximación de lo siguiente: en su línea y en verde, para hacerla mientras descansa.
+        String warm = last.startsWith("Aproxima") ? last : "";
+        if (!warm.isEmpty()) last = "";
         String line = set + (set.isEmpty() || last.isEmpty() ? "" : " · ") + last;
         if (!line.isEmpty()) {
             TextView l = text(line, 10, DIM, false);
@@ -452,6 +538,12 @@ public class MainActivity extends Activity implements Store.Listener {
             l.setEllipsize(android.text.TextUtils.TruncateAt.END);
             l.setPadding(dp(20), 0, dp(20), 0);
             column.addView(l);
+        }
+        if (!warm.isEmpty()) {
+            TextView w = text(warm, 10, GREEN, true);
+            w.setMaxLines(2);
+            w.setPadding(dp(14), 0, dp(14), 0);
+            column.addView(w);
         }
         space(6);
         TextView skip = button("Saltar", ACCENT, TEXT, 38);
