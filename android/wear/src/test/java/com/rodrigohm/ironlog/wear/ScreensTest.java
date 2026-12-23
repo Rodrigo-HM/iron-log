@@ -197,7 +197,13 @@ public class ScreensTest {
             JSONObject plan = new JSONObject().put("v", 1).put("title", names[i]).put("done", 0).put("total", 2).put("steps", steps);
             days.put(new JSONObject().put("day", i).put("name", names[i]).put("plan", plan).put("session", new JSONObject().put("workoutId", i).put("exercises", new JSONArray())));
         }
-        return new JSONObject().put("v", 1).put("ts", ts).put("app", 1).put("next", next).put("count", names.length).put("goal", 5).put("recent", recent).put("days", days);
+        return new JSONObject().put("v", 1).put("ts", ts).put("app", version()).put("next", next).put("count", names.length).put("goal", 5).put("recent", recent).put("days", days);
+    }
+
+    /** La versión de este APK: en GitHub no es la 1, y con un móvil más antiguo el menú cambia. */
+    private static int version() throws Exception {
+        android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
+        return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
     }
 
     private static JSONObject did(String date, int day) throws Exception { return new JSONObject().put("date", date).put("day", day); }

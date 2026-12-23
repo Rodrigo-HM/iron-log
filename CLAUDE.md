@@ -74,6 +74,7 @@ Normas (las comprueba `tests/arquitectura.test.js`):
 npm test             # web: segundos
 npm run test:watch   # mientras se programa
 cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # móvil y reloj (capturas en wear/build/capturas)
+# Como en GitHub, donde la versión no es la 1: IRONLOG_VERSION_CODE=999 ./gradlew …
 ```
 
 `npm run build` pasa antes las pruebas: si una falla, ni Vercel ni el APK se publican. Los `[skip ci]` en ramas `claude/**` evitan que la app ofrezca versiones a medias.
