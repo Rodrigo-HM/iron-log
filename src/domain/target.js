@@ -165,6 +165,16 @@ function timesBackedOff(ws, lo, hi) {
   return n;
 }
 
+/**
+ * En qué serie va la rep de más: primero se igualan las series y luego sube la
+ * primera (9·8·8 → 9·9·8; 9·9·9 → 10·9·9). -1 si todas están en el tope.
+ */
+function nextRepSet(reps, hi) {
+  const best = Math.max(...reps);
+  const k = reps.findIndex(r => r < best);
+  return k !== -1 || best >= hi ? k : 0;
+}
+
 // Progresión de un bloque de series rectas (mismo rango de repeticiones).
 function progressBlock(sets, n, lo, hi, step, snap = round) {
   const w = Math.max(...sets.map(s => s.kgN));
@@ -178,11 +188,10 @@ function progressBlock(sets, n, lo, hi, step, snap = round) {
       from: w,
     };
   }
-  // Mismo peso: repetir las reps de la última vez y +1 en la primera serie
-  // que no llegó al tope.
+  // Mismo peso: repetir las reps de la última vez y +1 en una serie.
   const reps = Array.from({ length: n }, (_, i) => Math.min(hi, work[i]?.repsN ?? work[work.length - 1]?.repsN ?? lo));
-  const k = reps.findIndex(r => r < hi);
-  if (k !== -1) reps[k] = Math.min(hi, reps[k] + 1);
+  const k = nextRepSet(reps, hi);
+  if (k !== -1) reps[k] += 1;
   return { up: false, sets: reps.map(r => ({ kg: w, reps: r })), weight: w, plusSet: k };
 }
 
@@ -245,7 +254,7 @@ export function computeTarget(exDef, history, { today = new Date().toISOString()
     if (b) {
       parts.push(`back ${kgLabel(b.sets[0].kg)} × ${b.up ? `${bLo}-${bHi}` : b.sets.map(s => s.reps).join(' · ')}`);
       if (b.up) reasons.push(step ? `back-offs: sube ${fmtKg(step)} kg` : 'back-offs: toca subir al siguiente peso');
-      else if (b.plusSet !== -1) reasons.push(`back-offs: +1 rep en la ${b.plusSet + 1}ª`);
+      else if (b.plusSet !== -1) reasons.push(`back-offs: +1 rep en la ${b.plusSet + 1}.ª`);
     }
     if (!t.up) reasons.unshift(t.sets[0].reps > topSets[0].repsN ? 'top: +1 rep' : 'top: mantén');
     return {
@@ -299,9 +308,9 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round 
       const { less, first } = spread;
       return { r: spread.r, why: `${less} rep${less > 1 ? 's' : ''} menos que la última vez ${first ? 'en la 1.ª' : 'en las primeras'}: guarda fuerzas para llegar a ${lo} en todas` };
     }
-    const k = r.findIndex(x => x < hi);
+    const k = nextRepSet(r, hi);
     if (k !== -1) r[k] += 1;
-    return { r, why: (k !== -1 ? `+1 rep en la serie ${k + 1}` : `completa las ${n} series en ${hi} para subir`) + ok };
+    return { r, why: (k !== -1 ? `+1 rep en la ${k + 1}.ª o en otra` : `completa las ${n} series en ${hi} para subir`) + ok };
   };
   const same = (repsArr, w) => repsArr.map(r => ({ kg: w, reps: r }));
 
@@ -393,7 +402,7 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round 
     };
   }
 
-  // 3. Mismo peso: primero el mínimo; después +1 rep en la primera que no llegó al tope.
+  // 3. Mismo peso: primero el mínimo; después +1 rep, igualando primero las series.
   const { r, why } = plusOne(lastReps);
   return {
     stale: false,

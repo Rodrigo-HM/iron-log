@@ -513,7 +513,7 @@ export function SettingsView({ sessions, settings, activeRoutine, theme, onTheme
             <div style={{ fontSize: 11, marginTop: 2 }}>En todas las series, también en aislamientos.</div>
 
             <div style={{ margin: '14px 0 8px' }}><strong style={{ color: 'var(--text)' }}>OBJETIVO DEL DÍA</strong></div>
-            <div>Peso de trabajo: el de más series. +1 rep en la primera serie que no llegó al tope.</div>
+            <div>Peso de trabajo: el de más series. +1 rep cada vez: primero se igualan las series (9·8·8 → 9·9·8) y luego sube la primera.</div>
             <div>Tope en todas → sube un salto, si el esfuerzo fue el del programa: con objetivo @8-9 ninguna «Al límite»; con @9-10, solo la última.</div>
             <div>Tras subir: primero el mínimo en todas. Vuelve al peso anterior si la primera serie queda 2 por debajo del mínimo o no llegas en 4 sesiones (3 fuera de definición).</div>
 

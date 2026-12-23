@@ -26,7 +26,28 @@ describe('objetivo del día: doble progresión', () => {
     expect(computeTarget(null, [])).toBeNull();
   });
 
-  it('dentro del rango: mismo peso y +1 rep en la primera serie que no llegó al tope', () => {
+  it('dentro del rango: primero iguala las series y luego sube la primera', () => {
+    const after = (...reps) => asked(target([past('2026-06-08', reps.map(n => [60, n]))], { ...PRESS, sets: reps.length })).replaceAll('60x', '');
+    expect(after(9, 8, 8)).toBe('9 9 8');
+    expect(after(9, 9, 8)).toBe('9 9 9');
+    expect(after(9, 9, 9)).toBe('10 9 9');
+    expect(after(10, 9, 8)).toBe('10 10 8');
+    expect(after(8, 10, 8)).toBe('9 10 8');
+    expect(after(9, 9, 8, 8)).toBe('9 9 9 8');
+    expect(after(12, 9, 9)).toBe('10 10 9');
+  });
+
+  it('dice en qué serie va la rep y que en otra también vale', () => {
+    expect(target([past('2026-06-08', [[60, 9], [60, 8], [60, 8]])]).reason).toBe('+1 rep en la 2.ª o en otra');
+  });
+
+  it('con top set, las back off también se igualan primero', () => {
+    const top = { ...PRESS, type: 'basic', scheme: 'topback', topReps: [4, 6], backReps: [6, 10], backSets: 3 };
+    const h = [past('2026-06-08', [[80, 5, null, { isTopSet: true }], [60, 9], [60, 8], [60, 8]])];
+    expect(target(h, top).text).toContain('9 · 9 · 8');
+  });
+
+  it('mismo peso y una sola rep más', () => {
     expect(asked(target([past('2026-06-08', [[60, 10], [60, 9], [60, 8]])]))).toBe('60x10 60x10 60x8');
   });
 
@@ -76,7 +97,7 @@ describe('objetivo del día: doble progresión', () => {
 
   it('compara con el mismo día de la rutina aunque haya algo más reciente en otro', () => {
     const h = [past('2026-06-11', same(3, 70, 8), { workoutId: 4 }), past('2026-06-08', [[60, 9], [60, 8], [60, 8]])];
-    expect(asked(target(h))).toBe('60x10 60x8 60x8');
+    expect(asked(target(h))).toBe('60x9 60x9 60x8');
   });
 
   it('solo en definición añade que igualar también vale', () => {
