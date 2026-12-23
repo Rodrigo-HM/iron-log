@@ -1129,6 +1129,15 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   // (ya se confirmó en el reloj). La duración, hasta que se pulsó en el reloj.
   const finishFromWatch = (a) => {
     if (watchEndedRef.current || !startedRef.current) return;
+    const drop = () => {
+      startedRef.current = false;
+      clearInterval(intervalRef.current);
+      clearActiveSession();
+      cancelRest();
+      endWatch();
+      onBack();
+    };
+    if (a.discard) { drop(); return; } // ya se confirmó en el reloj
     const at = Number(a.at) || Date.now();
     const duration = startTimeRef.current
       ? Math.max(0, Math.floor((Math.min(at, Date.now()) - startTimeRef.current) / 1000))
@@ -1137,15 +1146,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     if (!data) {
       // Nada que guardar: el reloj vuelve al menú. Si se empezó allí, se descarta;
       // si no, la sesión sigue aquí.
+      if (sessionRef.current.fromWatch) { drop(); return; }
       endWatch();
-      if (sessionRef.current.fromWatch) {
-        startedRef.current = false;
-        clearInterval(intervalRef.current);
-        clearActiveSession();
-        cancelRest();
-        onBack();
-        return;
-      }
       onSave(null, 'El reloj pidió terminar, pero no hay series con datos');
       return;
     }

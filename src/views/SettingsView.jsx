@@ -432,13 +432,13 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
             <div>
               <div className="setting-label">Música en el reloj</div>
               <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
-                {watchMusic
-                  ? 'La carátula de fondo. Desliza a la izquierda para pasar canción'
+                {watchMusic.allowed
+                  ? `${watchMusic.playing ? `Suena ahora: ${watchMusic.playing}` : 'Activada. Ahora no suena nada en el móvil'}. Se ve en el reloj durante el entreno; desliza a la izquierda para pasar canción`
                   : 'Android pide el permiso «Acceso a notificaciones». Iron Log solo lo usa para saber qué suena. Si no te deja activarlo: Ajustes → Aplicaciones → Iron Log → ⋮ → Permitir ajustes restringidos'}
               </div>
             </div>
             <button
-              className={`toggle-switch ${watchMusic ? 'on' : ''}`}
+              className={`toggle-switch ${watchMusic.allowed ? 'on' : ''}`}
               onClick={openWatchMusicAccess}
               aria-label="Música en el reloj: abrir el permiso"
             >

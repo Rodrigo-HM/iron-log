@@ -59,12 +59,13 @@ export async function clearWatch() {
   try { await Native.clear(); } catch {}
 }
 
-/** Música en el reloj: null si no hay reloj (o no es Android); si no, si tiene el permiso. */
+/** Música en el reloj: null si no hay reloj (o no es Android); si no, { allowed, playing }. */
 export async function watchMusicAllowed() {
   if (!isAndroid()) return null;
   try {
     if (!(await Native.status()).nodes) return null;
-    return !!(await Native.musicStatus()).allowed;
+    const { allowed, playing } = await Native.musicStatus();
+    return { allowed: !!allowed, playing: playing ?? '' };
   } catch {
     return null;
   }

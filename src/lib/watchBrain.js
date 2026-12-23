@@ -248,13 +248,17 @@ export function importWatchActions(actions, contextAt, active = null) {
     if (a?.type === 'start') {
       if (!a.session?.exercises) continue;
       const same = st && watchSid(st.dayIndex, st.session.date) === a.sid;
-      if (same && st.session.exercises.some(ex => ex.sets.some(isDone))) continue;
+      if (same && st.session.exercises.some(ex => ex.sets.some(isDone))) {
+        st = { ...st, before: st }; // descartar en el reloj no se lleva lo hecho en el móvil
+        continue;
+      }
       close(st?.lastAt);
       st = begin(a);
       continue;
     }
     if (!st || a?.sid !== watchSid(st.dayIndex, st.session.date)) continue;
-    if (a.type === 'finish') close(a.at);
+    if (a.type === 'finish' && a.discard) st = st.before ?? null;
+    else if (a.type === 'finish') close(a.at);
     else if (a.type === 'set' || a.type === 'warmup') st = step(contextAt(st.dayIndex), st, a);
   }
   return { finished, active: st };

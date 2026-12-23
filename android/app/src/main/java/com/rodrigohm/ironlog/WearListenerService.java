@@ -90,6 +90,7 @@ public class WearListenerService extends com.google.android.gms.wearable.Wearabl
             }
             changed();
         } else if ("set".equals(type)) {
+            MusicWatch.check(this);
             if (!WearBridgePlugin.enqueue(this, a)) return;
             long endAt = a.optLong("endAt", 0);
             if (a.optInt("rest", 0) > 0 && endAt > System.currentTimeMillis()) {
@@ -135,7 +136,7 @@ public class WearListenerService extends com.google.android.gms.wearable.Wearabl
             WearBridgePlugin.emitAction();
         } else if ("music".equals(type)) {
             // Siguiente canción. Si llega tarde (el móvil estaba lejos), ya no se pasa.
-            if (Math.abs(System.currentTimeMillis() - a.optLong("at", 0)) < 15_000) MusicListenerService.next(this);
+            if (Math.abs(System.currentTimeMillis() - a.optLong("at", 0)) < 15_000) MusicWatch.next(this);
         } else if ("rest".equals(type)) {
             String op = a.optString("op");
             String action = "add30".equals(op) ? RestTimerService.ACTION_ADD_30

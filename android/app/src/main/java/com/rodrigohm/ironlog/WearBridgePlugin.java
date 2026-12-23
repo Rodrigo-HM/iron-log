@@ -128,9 +128,8 @@ public class WearBridgePlugin extends Plugin {
     }
 
     static void setSessionOn(Context ctx, boolean on) {
-        if (sessionOn(ctx) == on) return;
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("sessionOn", on).apply();
-        MusicListenerService.sessionChanged();
+        if (sessionOn(ctx) != on) ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("sessionOn", on).apply();
+        MusicWatch.check(ctx);
     }
 
     // ─── Métodos para la web ────────────────────────────────────────────
@@ -187,7 +186,7 @@ public class WearBridgePlugin extends Plugin {
         WatchBrain.saveBase(ctx, null);
         Wearable.getDataClient(ctx).deleteDataItems(new Uri.Builder().scheme("wear").path(SESSION).build());
         Wearable.getDataClient(ctx).deleteDataItems(new Uri.Builder().scheme("wear").path(REST).build());
-        MusicListenerService.clear(ctx);
+        MusicWatch.clear(ctx);
         setSessionOn(ctx, false);
     }
 
@@ -208,14 +207,17 @@ public class WearBridgePlugin extends Plugin {
     @PluginMethod
     public void musicStatus(PluginCall call) {
         JSObject res = new JSObject();
-        res.put("allowed", MusicListenerService.allowed(getContext()));
+        String playing = MusicWatch.playing(getContext());
+        res.put("allowed", playing != null);
+        res.put("playing", playing);
+        MusicWatch.check(getContext());
         call.resolve(res);
     }
 
     @PluginMethod
     public void openMusicAccess(PluginCall call) {
         try {
-            MusicListenerService.openSettings(getContext());
+            MusicWatch.openSettings(getContext());
             call.resolve();
         } catch (Exception e) {
             call.reject(e.getMessage());

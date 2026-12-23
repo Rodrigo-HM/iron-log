@@ -1,0 +1,296 @@
+package com.rodrigohm.ironlog;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.media.AudioManager;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.KeyEvent;
+import com.google.android.gms.wearable.Asset;
+import com.google.android.gms.wearable.PutDataRequest;
+import com.google.android.gms.wearable.Wearable;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Música que suena en el móvil → reloj (carátula de fondo y título) y "siguiente
+ * canción" desde el reloj. Vale para cualquier app de música. Solo mira y manda
+ * algo durante un entreno con reloj.
+ *
+ * Android deja ver qué suena a quien tiene "Acceso a notificaciones"
+ * (MusicListenerService), esté o no ese servicio en marcha: algunos móviles no
+ * lo arrancan tras actualizar la app, y por eso aquí no se depende de él.
+ */
+final class MusicWatch {
+
+    static final String MUSIC = "/ironlog/music";
+    private static final int ART_PX = 360;
+    private static final long SETTLE_MS = 350; // el título y la carátula llegan por separado
+
+    private static MusicWatch instance; // null = no se está mirando
+
+    private final Context ctx;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final MediaSessionManager sessions;
+    private MediaController current;
+    private String lastSent = null; // lo que tiene el reloj ("" = nada)
+
+    private MusicWatch(Context ctx) {
+        this.ctx = ctx;
+        sessions = ctx.getSystemService(MediaSessionManager.class);
+    }
+
+    // ─── Permiso ────────────────────────────────────────────────────────
+
+    private static ComponentName me(Context ctx) { return new ComponentName(ctx, MusicListenerService.class); }
+
+    static boolean allowed(Context ctx) {
+        String on = Settings.Secure.getString(ctx.getContentResolver(), "enabled_notification_listeners");
+        if (on == null) return false;
+        ComponentName me = me(ctx);
+        for (String s : on.split(":")) if (me.equals(ComponentName.unflattenFromString(s))) return true;
+        return false;
+    }
+
+    static void openSettings(Context ctx) {
+        Intent i;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, me(ctx).flattenToString())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { ctx.startActivity(i); return; } catch (Exception ignored) {}
+        }
+        i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        ctx.startActivity(i);
+    }
+
+    // ─── Entreno en marcha o no ─────────────────────────────────────────
+
+    /**
+     * Empieza o deja de mirar según haya entreno y permiso. Se llama cada vez que
+     * algo puede haber cambiado (sin gastar nada si todo sigue igual).
+     */
+    static void check(Context context) {
+        Context app = context.getApplicationContext();
+        new Handler(Looper.getMainLooper()).post(() -> {
+            boolean want = WearBridgePlugin.sessionOn(app) && allowed(app);
+            if (want && instance == null) {
+                MusicWatch m = new MusicWatch(app);
+                if (m.start()) instance = m;
+            } else if (!want && instance != null) {
+                instance.stop();
+                instance = null;
+            }
+        });
+    }
+
+    private boolean start() {
+        try {
+            sessions.addOnActiveSessionsChangedListener(onSessions, me(ctx), main);
+        } catch (Exception e) {
+            return false; // permiso retirado justo ahora
+        }
+        pick();
+        return true;
+    }
+
+    private void stop() {
+        main.removeCallbacksAndMessages(null);
+        sessions.removeOnActiveSessionsChangedListener(onSessions);
+        follow(null);
+        clear(ctx);
+    }
+
+    /** Lo que se ve ahora mismo, para Ajustes: título, "" si no suena nada, null sin permiso. */
+    static String playing(Context context) {
+        if (!allowed(context)) return null;
+        try {
+            for (MediaController c : context.getSystemService(MediaSessionManager.class).getActiveSessions(me(context))) {
+                if (!sounding(c)) continue;
+                MediaMetadata m = c.getMetadata();
+                return m != null ? title(m) : "";
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
+    private static String title(MediaMetadata m) {
+        return first(m, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+    }
+
+    // ─── Siguiente canción (desde el reloj) ─────────────────────────────
+
+    static void next(Context ctx) {
+        MusicWatch s = instance;
+        MediaController c = s != null ? s.current : null;
+        if (c != null) {
+            c.getTransportControls().skipToNext();
+            return;
+        }
+        // Sin permiso para ver qué suena: la misma tecla que mandan unos cascos.
+        AudioManager am = ctx.getSystemService(AudioManager.class);
+        if (am == null || !am.isMusicActive()) return;
+        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT));
+        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_NEXT));
+    }
+
+    // ─── Qué suena ──────────────────────────────────────────────────────
+
+    private final MediaSessionManager.OnActiveSessionsChangedListener onSessions = list -> pick();
+
+    private final MediaController.Callback callback = new MediaController.Callback() {
+        @Override public void onMetadataChanged(MediaMetadata m) { settle(); }
+        @Override public void onPlaybackStateChanged(PlaybackState st) { pick(); }
+        @Override public void onSessionDestroyed() { pick(); }
+    };
+
+    private static boolean sounding(MediaController c) {
+        PlaybackState st = c != null ? c.getPlaybackState() : null;
+        if (st == null) return false;
+        switch (st.getState()) {
+            case PlaybackState.STATE_PLAYING:
+            case PlaybackState.STATE_BUFFERING:
+            case PlaybackState.STATE_CONNECTING:
+            case PlaybackState.STATE_SKIPPING_TO_NEXT:
+            case PlaybackState.STATE_SKIPPING_TO_PREVIOUS:
+            case PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Se queda con la app que suena; si no suena ninguna, con la que había (en pausa). */
+    private void pick() {
+        List<MediaController> all;
+        try {
+            all = sessions.getActiveSessions(me(ctx));
+        } catch (Exception e) {
+            return;
+        }
+        if (!sounding(current)) {
+            MediaController found = null;
+            for (MediaController c : all) if (sounding(c)) { found = c; break; }
+            if (found != null) {
+                follow(found);
+            } else if (current != null) {
+                boolean alive = false;
+                for (MediaController c : all) if (c.getSessionToken().equals(current.getSessionToken())) alive = true;
+                if (!alive) follow(null);
+            }
+        }
+        settle();
+    }
+
+    private void follow(MediaController c) {
+        if (current != null) current.unregisterCallback(callback);
+        current = c;
+        if (c != null) c.registerCallback(callback, main);
+    }
+
+    private final Runnable publish = this::publishNow;
+
+    private void settle() {
+        main.removeCallbacks(publish);
+        main.postDelayed(publish, SETTLE_MS);
+    }
+
+    // ─── Al reloj ───────────────────────────────────────────────────────
+
+    private void publishNow() {
+        if (!WearBridgePlugin.sessionOn(ctx)) return; // sin entreno no se manda nada
+        MediaMetadata m = sounding(current) ? current.getMetadata() : null;
+        if (m == null) {
+            if (!"".equals(lastSent)) clear(ctx);
+            lastSent = "";
+            return;
+        }
+        String title = title(m);
+        String artist = first(m, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+        Bitmap art = scaled(art(m));
+        String key = title + "\n" + artist + "\n" + print(art);
+        if (key.equals(lastSent)) return;
+        lastSent = key;
+
+        JSONObject j = new JSONObject();
+        try {
+            j.put("title", title);
+            j.put("artist", artist);
+            j.put("ts", System.currentTimeMillis());
+        } catch (JSONException ignored) {}
+        try {
+            PutDataRequest req = PutDataRequest.create(MUSIC);
+            req.setData(j.toString().getBytes(StandardCharsets.UTF_8));
+            if (art != null) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                art.compress(Bitmap.CompressFormat.JPEG, 80, out);
+                req.putAsset("art", Asset.createFromBytes(out.toByteArray()));
+            }
+            req.setUrgent();
+            Wearable.getDataClient(ctx).putDataItem(req);
+        } catch (Exception ignored) {
+            // Sin Google Play Services: no hay reloj.
+        }
+    }
+
+    static void clear(Context ctx) {
+        try {
+            Wearable.getDataClient(ctx).deleteDataItems(new Uri.Builder().scheme("wear").path(MUSIC).build());
+        } catch (Exception ignored) {}
+    }
+
+    private static String first(MediaMetadata m, String... keys) {
+        for (String k : keys) {
+            CharSequence s = m.getText(k);
+            if (s != null && s.length() > 0) return s.toString();
+        }
+        return "";
+    }
+
+    private static Bitmap art(MediaMetadata m) {
+        for (String k : new String[] { MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON }) {
+            Bitmap b = m.getBitmap(k);
+            if (b != null && b.getWidth() > 0 && b.getHeight() > 0) return b;
+        }
+        return null;
+    }
+
+    /** Cuadrada (recortada al centro) y pequeña: viaja por Bluetooth. */
+    private static Bitmap scaled(Bitmap b) {
+        if (b == null) return null;
+        try {
+            if (b.getConfig() == Bitmap.Config.HARDWARE) b = b.copy(Bitmap.Config.ARGB_8888, false);
+            int side = Math.min(b.getWidth(), b.getHeight());
+            int x = (b.getWidth() - side) / 2, y = (b.getHeight() - side) / 2;
+            int to = Math.min(ART_PX, side);
+            Bitmap out = Bitmap.createBitmap(to, to, Bitmap.Config.ARGB_8888);
+            new Canvas(out).drawBitmap(b, new Rect(x, y, x + side, y + side), new Rect(0, 0, to, to), new Paint(Paint.FILTER_BITMAP_FLAG));
+            return out;
+        } catch (Exception | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    /** Huella de la carátula, para no mandar dos veces la misma. */
+    private static int print(Bitmap b) {
+        if (b == null) return 0;
+        int h = 17;
+        int step = Math.max(1, b.getWidth() / 12);
+        for (int y = 0; y < b.getHeight(); y += step) for (int x = 0; x < b.getWidth(); x += step) h = h * 31 + b.getPixel(x, y);
+        return h;
+    }
+}

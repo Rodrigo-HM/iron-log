@@ -31,7 +31,8 @@ import org.json.JSONObject;
  *  - serie: ejercicio, objetivo, kg y reps con − / + y "Hecha";
  *  - esfuerzo (básicos y compuestos): Fácil / Regular / Justo / Al límite;
  *  - descanso: cuenta atrás grande, lo siguiente y −30 / +30 / Saltar;
- *  - fin: "Terminar" (también desde la serie, con confirmación) y
+ *  - salir: deslizando a la derecha, guardar, descartar o seguir;
+ *  - fin: "Terminar" y
  *    "Guardando…" hasta que el móvil guarda el entreno.
  * Arriba, siempre la hora. Si suena música en el móvil, su carátula de fondo y
  * deslizar a la izquierda pasa de canción (a la derecha es salir de la app).
@@ -48,6 +49,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private static final int ACCENT = 0xFFFF4500;
     private static final int CARD = 0xFF1E1E1E;
     private static final int GREEN = 0xFF4ADE80;
+    private static final int RED = 0xFFC62828;
     private static final long WARMUP_FLASH_MS = 900;
 
     private Store store;
@@ -75,7 +77,8 @@ public class MainActivity extends Activity implements Store.Listener {
     private boolean askingEffort = false;
     private boolean editing = false;
     private int editField = 0; // 0 = kg, 1 = reps
-    private boolean confirmingFinish = false;
+    private boolean exitMenu = false;    // menú de salir
+    private boolean discarding = false;  // "¿Descartar el entreno?"
     private boolean warmupFlash = false; // "Aproximación hecha" en pantalla
 
     // Descanso: vistas que se refrescan cada segundo.
@@ -93,7 +96,13 @@ public class MainActivity extends Activity implements Store.Listener {
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
         float sizeDp = Math.min(m.widthPixels, m.heightPixels) / m.density;
         k = Math.max(0.7f, Math.min(1.15f, sizeDp / 225f));
-        column = new LinearLayout(this);
+        column = new LinearLayout(this) {
+            @Override
+            protected void onMeasure(int w, int h) {
+                // Con su alto de verdad, aunque no quepa: así fit() sabe cuánto encogerlo.
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            }
+        };
         column.setOrientation(LinearLayout.VERTICAL);
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         art = new ArtView(this);
@@ -170,7 +179,7 @@ public class MainActivity extends Activity implements Store.Listener {
                     long left = r.optLong("endAt") - System.currentTimeMillis();
                     ring.set(left, r.optLong("total", 1));
                 }
-            } else if (r != null) {
+            } else if (r != null && !exitMenu) {
                 render();
             }
             handler.postDelayed(this, 250);
@@ -252,10 +261,11 @@ public class MainActivity extends Activity implements Store.Listener {
         handler.postDelayed(skipTimeout, 6000);
     }
 
-    // Deslizar a la izquierda. Se mira antes que los botones: si es un
-    // deslizamiento, el botón donde empezó no se pulsa.
+    // Deslizar: a la izquierda, siguiente canción; a la derecha, el menú de salir
+    // (fuera del entreno, cierra la app como en cualquier reloj). Se mira antes
+    // que los botones: si es un deslizamiento, el botón donde empezó no se pulsa.
     private float downX, downY;
-    private boolean swiping = false;
+    private int swiping = 0; // -1 izquierda, 1 derecha
     private boolean swipeOff = false;
 
     @Override
@@ -265,38 +275,86 @@ public class MainActivity extends Activity implements Store.Listener {
             case android.view.MotionEvent.ACTION_DOWN:
                 downX = ev.getX();
                 downY = ev.getY();
-                swiping = false;
-                swipeOff = !Music.on() || !store.hasSession();
+                swiping = 0;
+                swipeOff = false;
                 break;
             case android.view.MotionEvent.ACTION_MOVE:
-                if (swiping) {
-                    art.drag(dx);
+                if (swiping != 0) {
+                    if (swiping < 0 && !exitMenu) art.drag(dx);
                     return true;
                 }
-                if (!swipeOff && (dx > dp(12) || Math.abs(dy) > dp(16))) swipeOff = true;
-                if (!swipeOff && dx < -dp(14) && -dx > 1.5f * Math.abs(dy)) {
-                    swiping = true;
+                if (!swipeOff && Math.abs(dy) > dp(16) && Math.abs(dy) > Math.abs(dx)) swipeOff = true;
+                if (!swipeOff && Math.abs(dx) > dp(14) && Math.abs(dx) > 1.5f * Math.abs(dy)) {
+                    boolean left = dx < 0;
+                    if (left && !exitMenu && (!Music.on() || !store.hasSession())) {
+                        swipeOff = true;
+                        break;
+                    }
+                    swiping = left ? -1 : 1;
                     android.view.MotionEvent cancel = android.view.MotionEvent.obtain(ev);
                     cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
                     super.dispatchTouchEvent(cancel);
                     cancel.recycle();
-                    art.drag(dx);
+                    if (left && !exitMenu) art.drag(dx);
                     return true;
                 }
                 break;
             case android.view.MotionEvent.ACTION_UP:
             case android.view.MotionEvent.ACTION_CANCEL:
-                if (swiping) {
-                    swiping = false;
-                    if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP && dx < -dp(45)) nextSong();
-                    else art.back();
+                if (swiping != 0) {
+                    boolean far = ev.getActionMasked() == android.view.MotionEvent.ACTION_UP && dx * swiping > dp(45);
+                    boolean left = swiping < 0;
+                    swiping = 0;
+                    if (left && exitMenu) {
+                        if (far) closeExit();
+                    } else if (left) {
+                        if (far) nextSong();
+                        else art.back();
+                    } else if (far) {
+                        goBack();
+                    }
                     return true;
                 }
                 break;
             default:
-                if (swiping) return true;
+                if (swiping != 0) return true;
         }
         return super.dispatchTouchEvent(ev);
+    }
+
+    /** Deslizar a la derecha o el botón de atrás del reloj. */
+    private void goBack() {
+        if (list != null) {
+            closeList();
+            render();
+        } else if (store.hasSession() && !store.isFinishing()) {
+            if (discarding) { discarding = false; render(); }
+            else if (exitMenu) closeExit();
+            else openExit();
+        } else {
+            finish();
+        }
+    }
+
+    @Override
+    public void onBackPressed() { goBack(); }
+
+    private void openExit() {
+        root.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        exitMenu = true;
+        discarding = false;
+        handler.removeCallbacks(endFlash);
+        warmupFlash = false;
+        resetColumn();
+        render();
+        column.setTranslationX(-root.getWidth() * 0.5f);
+        column.animate().translationX(0).setStartDelay(0).setDuration(180);
+    }
+
+    private void closeExit() {
+        exitMenu = false;
+        discarding = false;
+        render();
     }
 
     /** Las dos líneas de arriba: lo de siempre o, tras pasar canción, su nombre. */
@@ -324,7 +382,7 @@ public class MainActivity extends Activity implements Store.Listener {
         column.setPadding(pad, dp(12), pad, dp(12));
 
         if (!store.hasSession()) {
-            confirmingFinish = false;
+            exitMenu = false;
             stepKey = null;
             renderNoSession();
             return;
@@ -332,12 +390,12 @@ public class MainActivity extends Activity implements Store.Listener {
         week.setVisibility(View.GONE);
         closeList();
         if (store.isFinishing()) {
-            confirmingFinish = false;
+            exitMenu = false;
             renderFinishing();
             return;
         }
-        if (confirmingFinish) {
-            renderConfirmFinish(store.steps().size());
+        if (exitMenu) {
+            renderExit(store.steps().size());
             return;
         }
         JSONObject rest = store.rest();
@@ -532,7 +590,7 @@ public class MainActivity extends Activity implements Store.Listener {
         TextView end = button("Terminar", ACCENT, TEXT, 46);
         end.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
-            store.finishSession();
+            store.finishSession(false);
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(140), dp(46));
         lp.gravity = Gravity.CENTER_HORIZONTAL;
@@ -541,37 +599,62 @@ public class MainActivity extends Activity implements Store.Listener {
         column.addView(text("Se guarda en el móvil; el diario, allí.", 11, dim(), false));
     }
 
-    /** "Terminar" con series sin hacer: se guardan solo las hechas. */
-    private void renderConfirmFinish(int left) {
+    /** Menú de salir (deslizar a la derecha): guardar, descartar o seguir. */
+    private void renderExit(int left) {
         column.setGravity(Gravity.CENTER);
-        column.addView(text("¿Terminar el entreno?", 15, TEXT, true));
-        space(4);
-        boolean none = store.doneCount() == 0;
-        String msg = none ? "No hay series hechas: no se guarda nada." : left == 1 ? "Queda 1 serie: se guardan solo las hechas."
-            : "Quedan " + left + " series: se guardan solo las hechas.";
-        column.addView(text(msg, 11, dim(), false));
-        space(8);
-        TextView yes = button(none ? "Salir" : "Terminar", ACCENT, TEXT, 44);
-        yes.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
-            confirmingFinish = false;
-            store.finishSession();
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(130), dp(44));
+        int done = store.doneCount();
+        if (discarding) {
+            column.addView(text("¿Descartar el entreno?", 15, TEXT, true));
+            space(4);
+            column.addView(text(done == 1 ? "Se pierde la serie hecha." : "Se pierden las " + done + " series hechas.", 12, dim(), false));
+            space(9);
+            column.addView(exitButton("Descartar", RED, TEXT, v -> leave(true)), exitParams());
+            space(6);
+            column.addView(exitButton("Volver", card(), TEXT, v -> { discarding = false; render(); }), exitParams());
+            return;
+        }
+        if (done == 0) {
+            column.addView(text("Sin series hechas", 14, TEXT, true));
+            space(9);
+            column.addView(exitButton("Salir sin guardar", ACCENT, TEXT, v -> leave(true)), exitParams());
+        } else {
+            column.addView(text(left == 0 ? "Entreno completo" : done + (done == 1 ? " serie hecha" : " series hechas"), 14, TEXT, true));
+            if (left > 0) column.addView(text(left == 1 ? "Queda 1" : "Quedan " + left, 11, dim(), false));
+            space(7);
+            column.addView(exitButton("Guardar y terminar", ACCENT, TEXT, v -> leave(false)), exitParams());
+            space(5);
+            column.addView(exitButton("Descartar", card(), 0xFFFF8A80, v -> { discarding = true; render(); }), exitParams());
+        }
+        space(5);
+        column.addView(exitButton("Seguir", card(), TEXT, v -> closeExit()), exitParams());
+    }
+
+    private void leave(boolean discard) {
+        root.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        exitMenu = false;
+        discarding = false;
+        store.finishSession(discard);
+    }
+
+    private TextView exitButton(String s, int bg, int fg, View.OnClickListener l) {
+        TextView b = button(s, bg, fg, 40);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(14));
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private LinearLayout.LayoutParams exitParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(156), dp(40));
         lp.gravity = Gravity.CENTER_HORIZONTAL;
-        column.addView(yes, lp);
-        TextView back = text("← Seguir entrenando", 12, dim(), false);
-        back.setPadding(0, dp(8), 0, dp(4));
-        back.setOnClickListener(v -> { confirmingFinish = false; render(); });
-        column.addView(back);
+        return lp;
     }
 
     private void renderFinishing() {
         column.setGravity(Gravity.CENTER);
         column.addView(text("✓", 30, ACCENT, true));
-        column.addView(text("Guardando en el móvil…", 15, TEXT, true));
+        column.addView(text(store.isDiscarding() ? "Descartando en el móvil…" : "Guardando en el móvil…", 15, TEXT, true));
         space(6);
-        column.addView(text("El diario, en el móvil cuando puedas.", 11, dim(), false));
+        if (!store.isDiscarding()) column.addView(text("El diario, en el móvil cuando puedas.", 11, dim(), false));
         space(4);
         column.addView(text("Si no termina, abre Iron Log en el móvil.", 10, dim(), false));
     }
@@ -644,6 +727,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private void resetColumn() {
         column.animate().cancel();
         column.setAlpha(1f);
+        column.setTranslationX(0);
     }
 
     private void renderSet(JSONObject step) {
@@ -691,11 +775,8 @@ public class MainActivity extends Activity implements Store.Listener {
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         column.addView(done, lp);
         space(4);
-        column.addView(text(store.doneCount() + "/" + store.totalCount() + " series", 10, dim(), false));
-        TextView end = text("Terminar entreno", 10, dim(), false);
-        end.setPadding(0, dp(2), 0, dp(2));
-        end.setOnClickListener(v -> { confirmingFinish = true; render(); });
-        column.addView(end);
+        // En la primera serie se recuerda cómo se sale.
+        column.addView(text(store.doneCount() == 0 ? "Para salir, desliza →" : store.doneCount() + "/" + store.totalCount() + " series", 10, dim(), false));
     }
 
     /** Cambiar peso y reps: − / + o girando el bisel (cambia el campo marcado). */

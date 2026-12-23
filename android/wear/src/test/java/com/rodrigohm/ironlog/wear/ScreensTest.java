@@ -102,11 +102,11 @@ public class ScreensTest {
 
         store.restAction("skip");
         shot(c, "5-siguiente");
-        findByText(c.get().getWindow().getDecorView(), "Terminar entreno").performClick();
+        right(c.get());
         shot(c, "5a-terminar-a-medias");
-        findByText(c.get().getWindow().getDecorView(), "← Seguir entrenando").performClick();
+        findByText(c.get().getWindow().getDecorView(), "Seguir").performClick();
         ShadowLooper.idleMainLooper();
-        if (findByText(c.get().getWindow().getDecorView(), "Terminar entreno") == null) throw new AssertionError("no vuelve a la serie");
+        if (findByText(c.get().getWindow().getDecorView(), "✓  Hecha") == null) throw new AssertionError("no vuelve a la serie");
         JSONObject sn = snapshot();
         sn.put("steps", new JSONArray().put(step(3, 1, "Extensión de cuádriceps en máquina", "2", "Serie 2 de 4", "", "", 5, false, 90, "")));
         store.onSnapshot(sn);
@@ -308,26 +308,75 @@ public class ScreensTest {
         for (JSONObject d : store.menuDays()) check(d.optInt("day") != 2, "se puede repetir el de hoy");
 
         // Empezar por error y salir: no cuenta como hecho y se puede volver a empezar.
+        MainActivity act = c.get();
         see(root, "Empezar").performClick();
-        see(root, "Terminar entreno").performClick();
+        see(root, "Para salir, desliza →");
+        right(act);
         shot(c, "9h-salir");
-        see(root, "Salir").performClick();
+        see(root, "Salir sin guardar").performClick();
         see(root, "LO SIGUIENTE");
         check(store.weekDone() == 1, "cuenta uno vacío");
+
+        // Descartar con series: pide confirmar, y no cuenta como hecho.
         see(root, "Empezar").performClick();
         see(root, "Ejercicio Pierna B");
-        see(root, "Terminar entreno").performClick();
-        see(root, "Salir").performClick();
+        store.completeSet(store.steps().get(0), "50", "10", "good");
+        right(act);
+        shot(c, "9j-menu-salir");
+        see(root, "Descartar").performClick();
+        shot(c, "9k-descartar");
+        see(root, "Se pierde la serie hecha.");
+        see(root, "Volver").performClick();
+        see(root, "Guardar y terminar");
+        see(root, "Descartar").performClick();
+        see(root, "Descartar").performClick();
+        check(!store.hasSession() && store.weekDone() == 1, "descartado cuenta como hecho");
+        see(root, "Pierna B");
+
+        // En el descanso: el menú se queda quieto; se cierra deslizando a la izquierda o con atrás.
+        see(root, "Empezar").performClick();
+        store.completeSet(store.steps().get(0), "50", "10", "good");
+        see(root, "Saltar");
+        right(act);
+        View save = see(root, "Guardar y terminar");
+        ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        check(see(root, "Guardar y terminar") == save, "el menú se repinta solo y se pierden toques");
+        swipe(act, root.getWidth() * 0.8f, root.getHeight() / 2f, root.getWidth() * 0.2f, root.getHeight() / 2f);
+        see(root, "Saltar");
+        act.onBackPressed();
+        see(root, "Guardar y terminar");
+        act.onBackPressed();
+        see(root, "Saltar");
+        right(act);
+        see(root, "Guardar y terminar").performClick();
+        see(root, "✓ Pierna B, hecho hoy");
+
+        // Desde la aproximación, empezado en el móvil: el móvil lo descarta.
+        JSONObject warm = phone("4-" + today, 0, 0);
+        warm.getJSONArray("steps").getJSONObject(0).put("warmup", new JSONArray().put(new JSONObject().put("kg", "4 sin lastre").put("reps", "5")));
+        store.onSnapshot(warm);
+        see(root, "Aproximación");
+        right(act);
+        see(root, "Salir sin guardar").performClick();
+        see(root, "Descartando en el móvil…");
+        store.onSnapshot(null);
+        // En "Otro día", vuelve al menú; en el menú, cierra la app.
+        see(root, "Otro día ›").performClick();
+        right(act);
+        see(root, "Empezar");
+        check(!act.isFinishing(), "se cierra desde la lista");
         // Uno empezado en el móvil: como siempre.
         store.onSnapshot(phone("4-" + today, 0, 0));
         see(root, "Del móvil");
-        store.finishSession();
+        store.finishSession(false);
         see(root, "Guardando en el móvil…");
         store.onSnapshot(null);
         see(root, "Empezar");
         // Nombre largo.
         store.onMenu(menu(9, 0, new JSONArray(), "Torso pesado con énfasis en espalda", "B"));
         shot(c, "9i-nombre-largo");
+        right(act);
+        check(act.isFinishing(), "en el menú, deslizar no cierra la app");
         store.onMenu(null);
         PhoneLink.connected = null;
     }
@@ -361,6 +410,11 @@ public class ScreensTest {
         for (int i = 1; i <= 8; i++) touch(a, android.view.MotionEvent.ACTION_MOVE, x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8);
         touch(a, android.view.MotionEvent.ACTION_UP, x2, y2);
         ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    private static void right(MainActivity a) {
+        View v = a.getWindow().getDecorView();
+        swipe(a, v.getWidth() * 0.2f, v.getHeight() / 2f, v.getWidth() * 0.8f, v.getHeight() / 2f);
     }
 
     private static void check(boolean ok, String what) {
@@ -410,6 +464,9 @@ public class ScreensTest {
 
         // Hacia la derecha, en vertical o muy corto: no pasa canción.
         swipe(a, w * 0.3f, w * 0.3f, w * 0.7f, w * 0.3f);
+        shot(c, "8h-musica-salir");
+        swipe(a, w * 0.7f, w * 0.3f, w * 0.3f, w * 0.3f); // cierra el menú, no pasa canción
+        check(findByText(root, "Guardar y terminar") == null, "el menú no se cierra");
         swipe(a, w * 0.5f, w * 0.7f, w * 0.45f, w * 0.2f);
         swipe(a, w * 0.6f, w * 0.3f, w * 0.48f, w * 0.3f);
         Music.set(song("Canción tres", "Artista tres"), cover(true));

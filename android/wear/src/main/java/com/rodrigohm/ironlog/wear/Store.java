@@ -42,6 +42,7 @@ final class Store {
     private JSONObject menu;       // días de la rutina listos para empezar (o null)
     private JSONObject local;      // entreno empezado aquí: {sid, id, adopted, endId}
     private JSONObject lastDone;   // último terminado aquí: {date, day}
+    private boolean discarding;    // `finishing` es sin guardar
     private String finishing;      // sid del entreno terminado desde el reloj, hasta que el móvil lo guarde
 
     private Store(Context ctx) {
@@ -53,6 +54,7 @@ final class Store {
         pending = p != null ? p : new JSONArray();
         rest = parse(prefs.getString("rest", null));
         finishing = prefs.getString("finishing", null);
+        discarding = prefs.getBoolean("discarding", false);
         menu = parse(prefs.getString("menu", null));
         local = parse(prefs.getString("local", null));
         lastDone = parse(prefs.getString("lastDone", null));
@@ -74,6 +76,7 @@ final class Store {
         e.putString("pending", pending.toString());
         e.putString("rest", rest != null ? rest.toString() : null);
         e.putString("finishing", finishing);
+        e.putBoolean("discarding", discarding);
         e.putString("menu", menu != null ? menu.toString() : null);
         e.putString("local", local != null ? local.toString() : null);
         e.putString("lastDone", lastDone != null ? lastDone.toString() : null);
@@ -358,7 +361,8 @@ final class Store {
      * (como su botón Terminar) y el diario queda pendiente en el móvil. El
      * reloj enseña "Guardando…" hasta que el móvil borra la sesión.
      */
-    synchronized void finishSession() {
+    /** Termina el entreno. discard = sin guardar nada (el móvil también lo descarta). */
+    synchronized void finishSession(boolean discard) {
         if (snapshot == null) return;
         boolean here = startedHere();
         int done = doneCount();
@@ -371,7 +375,8 @@ final class Store {
             a.put("type", "finish");
             a.put("at", now);
             if (here) a.put("watch", true);
-            if (done > 0) {
+            if (discard) a.put("discard", true);
+            if (done > 0 && !discard) {
                 // sid: "día-AAAA-MM-DD"
                 int cut = sid.indexOf('-');
                 lastDone = new JSONObject().put("day", Integer.parseInt(sid.substring(0, cut))).put("date", sid.substring(cut + 1));
@@ -384,6 +389,7 @@ final class Store {
             pending = new JSONArray();
         } else {
             finishing = sid;
+            discarding = discard;
         }
         rest = null;
         RestAlarm.cancel(ctx);
@@ -399,6 +405,8 @@ final class Store {
         menu = m;
         changed();
     }
+
+    synchronized boolean isDiscarding() { return discarding; }
 
     synchronized boolean hasMenu() { return menu != null; }
 
