@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { fillExercise } from '../domain/routine';
 
 // ───────────────────────────────────────────────────────────────────────────
 //   SESSIONS
@@ -313,7 +314,7 @@ export async function getAllRoutines() {
   return data.map(row => ({
     id: row.id,
     name: row.name,
-    days: row.days,
+    days: (row.days ?? []).map(d => ({ ...d, exercises: (d.exercises ?? []).map(fillExercise) })),
     isActive: row.is_active
   }));
 }
@@ -345,11 +346,11 @@ export async function deleteRoutine(id) {
 
 export async function setActiveRoutine(id) {
   const { data: { user } } = await supabase.auth.getUser();
-  // Desactivar todas
-  await supabase.from('routines').update({ is_active: false }).eq('user_id', user.id);
-  // Activar la elegida
-  const { error } = await supabase.from('routines').update({ is_active: true }).eq('id', id);
-  if (error) throw error;
+  // Primero la nueva: si la red falla a medias, siempre queda alguna activa.
+  const on = await supabase.from('routines').update({ is_active: true }).eq('id', id);
+  if (on.error) throw on.error;
+  const off = await supabase.from('routines').update({ is_active: false }).eq('user_id', user.id).neq('id', id);
+  if (off.error) throw off.error;
 }
 
 // ───────────────────────────────────────────────────────────────────────────
