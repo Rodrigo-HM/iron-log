@@ -16,6 +16,7 @@ import org.json.JSONObject;
  *  - serie hecha: se guarda en la cola (la web la apunta al volver) y se
  *    arranca el descanso aquí mismo, para que pite en los cascos;
  *  - −30 s / +30 s / saltar: se aplican al cronómetro;
+ *  - música: siguiente canción;
  *  - terminar: se para el descanso y va a la cola (la web guarda el entreno).
  */
 public class WearListenerService extends com.google.android.gms.wearable.WearableListenerService {
@@ -71,6 +72,9 @@ public class WearListenerService extends com.google.android.gms.wearable.Wearabl
             i.setAction(RestTimerService.ACTION_CANCEL_SILENT);
             send(i);
             WearBridgePlugin.emitAction();
+        } else if ("music".equals(type)) {
+            // Siguiente canción. Si llega tarde (el móvil estaba lejos), ya no se pasa.
+            if (Math.abs(System.currentTimeMillis() - a.optLong("at", 0)) < 15_000) MusicListenerService.next(this);
         } else if ("rest".equals(type)) {
             String op = a.optString("op");
             String action = "add30".equals(op) ? RestTimerService.ACTION_ADD_30

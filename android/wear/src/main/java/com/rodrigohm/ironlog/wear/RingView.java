@@ -25,7 +25,7 @@ public class RingView extends View {
         float d = ctx.getResources().getDisplayMetrics().density;
         track.setStyle(Paint.Style.STROKE);
         track.setStrokeWidth(7 * d);
-        track.setColor(0xFF2A2A2A);
+        track.setColor(0x33FFFFFF); // sobre negro o sobre la carátula
         arc.setStyle(Paint.Style.STROKE);
         arc.setStrokeWidth(7 * d);
         arc.setStrokeCap(Paint.Cap.ROUND);
@@ -33,7 +33,7 @@ public class RingView extends View {
         time.setColor(Color.WHITE);
         time.setTextAlign(Paint.Align.CENTER);
         time.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        label.setColor(0xFF9A9A9A);
+        label.setColor(0xFFB8B8B8);
         label.setTextAlign(Paint.Align.CENTER);
     }
 

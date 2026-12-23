@@ -15,6 +15,7 @@ import org.json.JSONObject;
  * internet). Rutas:
  *   /ironlog/session        móvil → reloj: series que faltan (JSON)
  *   /ironlog/rest           móvil → reloj: descanso en curso (JSON)
+ *   /ironlog/music          móvil → reloj: canción que suena (JSON y carátula)
  *   /ironlog/action/{id}    reloj → móvil: serie hecha o cambio del descanso
  * Las acciones van como datos (no como mensajes) para que, si el móvil no
  * está a mano en ese momento, lleguen en cuanto vuelva a conectarse.
@@ -23,6 +24,7 @@ final class PhoneLink {
 
     static final String SESSION = "/ironlog/session";
     static final String REST = "/ironlog/rest";
+    static final String MUSIC = "/ironlog/music";
     static final String ACTION = "/ironlog/action/";
 
     private PhoneLink() {}
@@ -59,6 +61,7 @@ final class PhoneLink {
         } catch (Exception ignored) {
             // Sin Google Play Services: se queda con lo guardado.
         }
+        Music.refresh(ctx);
     }
 
     private static void read(Context ctx) {

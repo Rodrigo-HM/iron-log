@@ -22,6 +22,7 @@ import org.json.JSONObject;
  *  - clear: el entreno se ha guardado o descartado.
  *  - takeActions: series hechas en el reloj que la web aún no ha apuntado.
  *  - status: si hay algún reloj conectado.
+ *  - musicStatus / openMusicAccess: permiso para la música en el reloj.
  * Evento hacia la web: "action" (hay acciones nuevas en la cola).
  */
 @CapacitorPlugin(name = "WearBridge")
@@ -70,6 +71,18 @@ public class WearBridgePlugin extends Plugin {
         return q;
     }
 
+    // ─── Entreno en marcha en el reloj (para mandar o no la música) ─────
+
+    static boolean sessionOn(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("sessionOn", false);
+    }
+
+    private static void setSessionOn(Context ctx, boolean on) {
+        if (sessionOn(ctx) == on) return;
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("sessionOn", on).apply();
+        MusicListenerService.sessionChanged();
+    }
+
     // ─── Métodos para la web ────────────────────────────────────────────
 
     @PluginMethod
@@ -100,6 +113,7 @@ public class WearBridgePlugin extends Plugin {
         PutDataRequest req = PutDataRequest.create(SESSION);
         req.setData(json.getBytes(StandardCharsets.UTF_8));
         req.setUrgent();
+        setSessionOn(getContext(), true);
         Wearable.getDataClient(getContext()).putDataItem(req)
             .addOnSuccessListener(item -> call.resolve())
             .addOnFailureListener(e -> call.reject(e.getMessage()));
@@ -111,7 +125,26 @@ public class WearBridgePlugin extends Plugin {
         Wearable.getDataClient(getContext()).deleteDataItems(uri);
         Uri rest = new Uri.Builder().scheme("wear").path(REST).build();
         Wearable.getDataClient(getContext()).deleteDataItems(rest);
+        MusicListenerService.clear(getContext());
+        setSessionOn(getContext(), false);
         call.resolve();
+    }
+
+    @PluginMethod
+    public void musicStatus(PluginCall call) {
+        JSObject res = new JSObject();
+        res.put("allowed", MusicListenerService.allowed(getContext()));
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void openMusicAccess(PluginCall call) {
+        try {
+            MusicListenerService.openSettings(getContext());
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
     }
 
     @PluginMethod

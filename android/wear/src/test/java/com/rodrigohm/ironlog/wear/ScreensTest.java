@@ -186,6 +186,112 @@ public class ScreensTest {
         store.onSnapshot(null);
     }
 
+    /** Portada inventada: colores vivos y zonas claras, para ver si se lee. */
+    private static Bitmap cover(boolean light) {
+        Bitmap b = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        c.drawColor(light ? 0xFFF4EFE4 : 0xFFB0306F);
+        p.setColor(light ? 0xFF17A398 : 0xFFFFE08A);
+        c.drawCircle(95, 110, 80, p);
+        p.setColor(light ? 0xFFEE6C4D : 0xFF1B1140);
+        c.drawRect(150, 120, 285, 290, p);
+        return b;
+    }
+
+    private static JSONObject song(String title, String artist) throws Exception {
+        return new JSONObject().put("title", title).put("artist", artist).put("ts", 1);
+    }
+
+    private static void touch(MainActivity a, int action, float x, float y) {
+        android.view.MotionEvent e = android.view.MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), action, x, y, 0);
+        a.dispatchTouchEvent(e);
+        e.recycle();
+    }
+
+    /** De (x1, y) a (x2, y2) pasando por medio, como un dedo. */
+    private static void swipe(MainActivity a, float x1, float y1, float x2, float y2) {
+        touch(a, android.view.MotionEvent.ACTION_DOWN, x1, y1);
+        for (int i = 1; i <= 8; i++) touch(a, android.view.MotionEvent.ACTION_MOVE, x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8);
+        touch(a, android.view.MotionEvent.ACTION_UP, x2, y2);
+        ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    private static void check(boolean ok, String what) {
+        if (!ok) throw new AssertionError(what);
+    }
+
+    /** Carátula de fondo en todas las pantallas y siguiente canción deslizando a la izquierda. */
+    @Test
+    public void music() throws Exception {
+        prefix = "";
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = c.get();
+        View root = a.getWindow().getDecorView();
+        Store store = Store.get(a);
+        store.onSnapshot(null);
+        store.onSnapshot(snapshot());
+        ShadowLooper.idleMainLooper();
+        float w = root.getWidth();
+
+        // Sin música, deslizar no hace nada.
+        swipe(a, w * 0.8f, w * 0.3f, w * 0.2f, w * 0.3f);
+        check(findByText(root, "100 kg × 8") != null, "sigue en la serie");
+
+        Music.set(song("Canción uno", "Artista uno"), cover(false));
+        ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        shot(c, "8-musica-serie");
+        check(findByText(root, "♪ Canción uno") == null, "el nombre solo sale al pasar canción");
+
+        // Un deslizamiento que empieza en el botón no lo pulsa.
+        View done = findByText(root, "✓  Hecha");
+        int[] at = new int[2];
+        done.getLocationInWindow(at);
+        float bx = at[0] + done.getWidth() * 0.7f, by = at[1] + done.getHeight() / 2f;
+        swipe(a, bx, by, bx - w * 0.5f, by);
+        check(findByText(root, "¿Cómo ha ido?") == null, "deslizar sobre Hecha la ha pulsado");
+        shot(c, "8a-pasando");
+        // El móvil repite la de antes: no vuelve la carátula vieja.
+        Music.set(song("Canción uno", "Artista uno"), cover(false));
+        ShadowLooper.idleMainLooper();
+        check(findByText(root, "♪ Canción uno") == null, "repite la canción de antes");
+        Music.set(song("Una canción con un nombre larguísimo que no cabe", "Artista dos"), cover(true));
+        ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        shot(c, "8b-cancion-nueva");
+        check(findByText(root, "Artista dos") != null, "sale el nombre de la nueva");
+        ShadowLooper.idleMainLooper(2200, java.util.concurrent.TimeUnit.MILLISECONDS);
+        shot(c, "8c-serie-clara");
+
+        // Hacia la derecha, en vertical o muy corto: no pasa canción.
+        swipe(a, w * 0.3f, w * 0.3f, w * 0.7f, w * 0.3f);
+        swipe(a, w * 0.5f, w * 0.7f, w * 0.45f, w * 0.2f);
+        swipe(a, w * 0.6f, w * 0.3f, w * 0.48f, w * 0.3f);
+        Music.set(song("Canción tres", "Artista tres"), cover(true));
+        ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        check(findByText(root, "♪ Canción tres") == null, "no se había pedido pasar canción");
+
+        // Tocar sigue funcionando con música.
+        touch(a, android.view.MotionEvent.ACTION_DOWN, bx, by);
+        touch(a, android.view.MotionEvent.ACTION_UP, bx, by);
+        ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS);
+        check(findByText(root, "¿Cómo ha ido?") != null, "tocar Hecha no funciona");
+        shot(c, "8d-musica-esfuerzo");
+        findByText(root, "Justo").performClick();
+        ShadowLooper.idleMainLooper();
+        shot(c, "8e-musica-descanso");
+        swipe(a, w * 0.8f, w * 0.75f, w * 0.2f, w * 0.75f);
+        Music.set(song("Canción cuatro", "Artista cuatro"), cover(false));
+        ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        shot(c, "8f-descanso-cancion");
+        check(findByText(root, "♪ Canción cuatro") != null, "en el descanso sale el nombre");
+
+        // Para la música: fondo negro.
+        Music.set(null, null);
+        ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS);
+        shot(c, "8g-sin-musica");
+        store.onSnapshot(null);
+    }
+
     private static View findByText(View v, String text) {
         if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) return v;
         if (v instanceof android.view.ViewGroup) {

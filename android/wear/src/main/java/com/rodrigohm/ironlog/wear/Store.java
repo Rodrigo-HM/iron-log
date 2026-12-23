@@ -358,6 +358,21 @@ final class Store {
         changed();
     }
 
+    /** Siguiente canción en el móvil. Como el descanso, no espera confirmación. */
+    synchronized void nextSong() {
+        if (snapshot == null) return;
+        long now = System.currentTimeMillis();
+        JSONObject a = new JSONObject();
+        try {
+            a.put("id", Math.max(now, lastId() + 1));
+            a.put("sid", snapshot.optString("sid"));
+            a.put("type", "music");
+            a.put("op", "next");
+            a.put("at", now);
+        } catch (JSONException ignored) {}
+        PhoneLink.send(ctx, a);
+    }
+
     /** La alarma del reloj ha sonado. */
     synchronized void restFinished(long endAt) {
         if (rest != null && Math.abs(rest.optLong("endAt", 0) - endAt) < 1500) {

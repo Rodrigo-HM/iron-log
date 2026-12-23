@@ -54,6 +54,22 @@ export async function clearWatch() {
   try { await Native.clear(); } catch {}
 }
 
+/** Música en el reloj: null si no hay reloj (o no es Android); si no, si tiene el permiso. */
+export async function watchMusicAllowed() {
+  if (!isAndroid()) return null;
+  try {
+    if (!(await Native.status()).nodes) return null;
+    return !!(await Native.musicStatus()).allowed;
+  } catch {
+    return null;
+  }
+}
+
+/** Abre el ajuste de Android donde se da (o se quita) ese permiso. */
+export async function openWatchMusicAccess() {
+  try { await Native.openMusicAccess(); } catch {}
+}
+
 export async function takeWatchActions() {
   if (!isAndroid()) return { actions: [], lastId: 0 };
   try {

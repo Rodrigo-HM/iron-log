@@ -1,3 +1,4 @@
+import { watchMusicAllowed, openWatchMusicAccess } from '../lib/watch';
 import { useRef, useCallback, useState, useEffect } from 'react';
 import { parseJefitCSV } from '../lib/jefit-import';
 import { exportAllData, importAllData, clearAllSessions, bulkAddSessions } from '../lib/storage';
@@ -114,6 +115,15 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
     setSpotifyEnabled(next);
     setSpotifyEnabledState(next);
   };
+
+  // Música en el reloj: el permiso se da en un ajuste de Android; al volver se mira otra vez.
+  const [watchMusic, setWatchMusic] = useState(null);
+  useEffect(() => {
+    const check = () => { if (document.visibilityState === 'visible') watchMusicAllowed().then(setWatchMusic); };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, []);
 
   const [warmupEnabled, setWarmupEnabled] = useState(() => localStorage.getItem(WARMUP_KEY) !== 'false');
   const toggleWarmup = () => {
@@ -417,6 +427,25 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
             <span className="toggle-knob" />
           </button>
         </div>
+        {watchMusic !== null && (
+          <div className="setting-row">
+            <div>
+              <div className="setting-label">Música en el reloj</div>
+              <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
+                {watchMusic
+                  ? 'La carátula de fondo. Desliza a la izquierda para pasar canción'
+                  : 'Android pide el permiso «Acceso a notificaciones». Iron Log solo lo usa para saber qué suena. Si no te deja activarlo: Ajustes → Aplicaciones → Iron Log → ⋮ → Permitir ajustes restringidos'}
+              </div>
+            </div>
+            <button
+              className={`toggle-switch ${watchMusic ? 'on' : ''}`}
+              onClick={openWatchMusicAccess}
+              aria-label="Música en el reloj: abrir el permiso"
+            >
+              <span className="toggle-knob" />
+            </button>
+          </div>
+        )}
       </div>
       {spotifyEnabled && spotifyLogged && (
         <button className="secondary-btn danger-btn" onClick={handleSpotifyLogout}>

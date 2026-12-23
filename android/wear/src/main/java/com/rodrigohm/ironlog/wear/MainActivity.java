@@ -32,6 +32,8 @@ import org.json.JSONObject;
  *  - descanso: cuenta atrás grande, lo siguiente y −30 / +30 / Saltar;
  *  - fin: "Terminar" (también desde la serie, con confirmación) y
  *    "Guardando…" hasta que el móvil guarda el entreno.
+ * Arriba, siempre la hora. Si suena música en el móvil, su carátula de fondo y
+ * deslizar a la izquierda pasa de canción (a la derecha es salir de la app).
  * Las decisiones (orden, pesos propuestos, descansos) las toma el móvil: el
  * reloj solo enseña y apunta. Así casi nunca hará falta actualizarlo.
  */
@@ -51,6 +53,8 @@ public class MainActivity extends Activity implements Store.Listener {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout root;
+    private ArtView art;
+    private TextView clock;
     /** Tamaño relativo de la pantalla (1 = 225 dp, la del Galaxy Watch de 44 mm). */
     private float k = 1f;
     private LinearLayout column;
@@ -83,7 +87,14 @@ public class MainActivity extends Activity implements Store.Listener {
         column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setGravity(Gravity.CENTER_HORIZONTAL);
+        art = new ArtView(this);
+        root.addView(art, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        clock = text("", 13, TEXT, true);
+        clock.setShadowLayer(dp(3), 0, dp(1), 0xB0000000);
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        cl.topMargin = dp(7);
+        root.addView(clock, cl);
         // Si aun así no cabe (nombres muy largos), se encoge un poco.
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, orr, ob) -> fit());
         column.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, orr, ob) -> fit());
@@ -99,6 +110,9 @@ public class MainActivity extends Activity implements Store.Listener {
         super.onResume();
         visible = true;
         store.addListener(this);
+        Music.listen(this::onMusic);
+        art.set(Music.art());
+        showClock();
         PhoneLink.refresh(this);
         render();
         handler.post(tick);
@@ -108,6 +122,11 @@ public class MainActivity extends Activity implements Store.Listener {
     protected void onPause() {
         visible = false;
         store.removeListener(this);
+        Music.listen(null);
+        handler.removeCallbacks(endSong);
+        handler.removeCallbacks(skipTimeout);
+        songUntil = 0;
+        skipping = false;
         handler.removeCallbacks(tick);
         handler.removeCallbacks(endFlash);
         warmupFlash = false;
@@ -123,6 +142,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
+            showClock();
             JSONObject r = store.rest();
             if (showingRest) {
                 if (r == null) {
@@ -141,15 +161,139 @@ public class MainActivity extends Activity implements Store.Listener {
 
     // ─── Pintado ────────────────────────────────────────────────────────
 
+    /** Lo de en medio, por debajo de la hora; si no cabe, se encoge un poco. */
     private void fit() {
         int avail = root.getHeight();
-        int h = column.getHeight();
+        int h = column.getHeight() - column.getPaddingTop() - column.getPaddingBottom();
         if (avail <= 0 || h <= 0) return;
-        float scale = Math.min(1f, avail * 0.93f / h);
+        float top = dp(25), bottom = dp(5);
+        float scale = Math.min(1f, (avail - top - bottom) / h);
+        // Centrado, y solo se baja lo justo para no pisar la hora.
+        float off = (column.getPaddingTop() - column.getPaddingBottom()) / 2f * scale;
+        float down = Math.max(0, top - (avail - h * scale) / 2f) - off;
         if (Math.abs(column.getScaleX() - scale) > 0.01f) {
             column.setScaleX(scale);
             column.setScaleY(scale);
         }
+        if (Math.abs(column.getTranslationY() - down) > 0.5f) column.setTranslationY(down);
+    }
+
+    private void showClock() {
+        boolean h24 = android.text.format.DateFormat.is24HourFormat(this);
+        String now = android.text.format.DateFormat.format(h24 ? "HH:mm" : "h:mm", System.currentTimeMillis()).toString();
+        if (!now.contentEquals(clock.getText())) clock.setText(now);
+    }
+
+    // ─── Música ─────────────────────────────────────────────────────────
+
+    private static final long SONG_MS = 2000;
+    private long songUntil = 0;       // el nombre de la canción, en pantalla hasta entonces
+    private boolean skipping = false; // se ha pedido la siguiente y aún no ha llegado
+    private String skipFrom = "";
+
+    private int dim() { return art != null && art.has() ? 0xFFDCDCDC : DIM; }
+    private int card() { return art != null && art.has() ? 0xC8141414 : CARD; }
+    private int accentText() { return art != null && art.has() ? 0xFFFFB199 : ACCENT; }
+    private boolean showSong() { return Music.on() && System.currentTimeMillis() < songUntil; }
+
+    private static String song() { return Music.title() + "\n" + Music.artist(); }
+
+    private void onMusic() {
+        // Mientras llega la siguiente, el móvil aún puede repetir la de antes.
+        if (skipping && Music.on() && song().equals(skipFrom)) return;
+        art.set(Music.art());
+        if (skipping) {
+            skipping = false;
+            handler.removeCallbacks(skipTimeout);
+            if (Music.on() && !Music.title().isEmpty()) {
+                songUntil = System.currentTimeMillis() + SONG_MS;
+                handler.removeCallbacks(endSong);
+                handler.postDelayed(endSong, SONG_MS + 20);
+            }
+        }
+        render();
+    }
+
+    private final Runnable endSong = () -> { songUntil = 0; render(); };
+
+    /** No ha cambiado de canción (era la última, o el móvil está lejos): vuelve la carátula. */
+    private final Runnable skipTimeout = () -> {
+        skipping = false;
+        art.set(Music.art());
+        render();
+    };
+
+    private void nextSong() {
+        root.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        skipping = true;
+        skipFrom = song();
+        songUntil = 0;
+        art.leave();
+        store.nextSong();
+        handler.removeCallbacks(skipTimeout);
+        handler.postDelayed(skipTimeout, 6000);
+    }
+
+    // Deslizar a la izquierda. Se mira antes que los botones: si es un
+    // deslizamiento, el botón donde empezó no se pulsa.
+    private float downX, downY;
+    private boolean swiping = false;
+    private boolean swipeOff = false;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        float dx = ev.getX() - downX, dy = ev.getY() - downY;
+        switch (ev.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                downX = ev.getX();
+                downY = ev.getY();
+                swiping = false;
+                swipeOff = !Music.on() || !store.hasSession();
+                break;
+            case android.view.MotionEvent.ACTION_MOVE:
+                if (swiping) {
+                    art.drag(dx);
+                    return true;
+                }
+                if (!swipeOff && (dx > dp(12) || Math.abs(dy) > dp(16))) swipeOff = true;
+                if (!swipeOff && dx < -dp(14) && -dx > 1.5f * Math.abs(dy)) {
+                    swiping = true;
+                    android.view.MotionEvent cancel = android.view.MotionEvent.obtain(ev);
+                    cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
+                    super.dispatchTouchEvent(cancel);
+                    cancel.recycle();
+                    art.drag(dx);
+                    return true;
+                }
+                break;
+            case android.view.MotionEvent.ACTION_UP:
+            case android.view.MotionEvent.ACTION_CANCEL:
+                if (swiping) {
+                    swiping = false;
+                    if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP && dx < -dp(45)) nextSong();
+                    else art.back();
+                    return true;
+                }
+                break;
+            default:
+                if (swiping) return true;
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+    /** Las dos líneas de arriba: lo de siempre o, tras pasar canción, su nombre. */
+    private void heading(TextView first, TextView second) {
+        if (showSong()) {
+            first = text("♪ " + Music.title(), 13, TEXT, true);
+            first.setMaxLines(1);
+            first.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            first.setPadding(dp(4), 0, dp(4), 0);
+            second = text(Music.artist().isEmpty() ? " " : Music.artist(), 12, dim(), false);
+            second.setMaxLines(1);
+            second.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        }
+        column.addView(first);
+        column.addView(second);
     }
 
     private void render() {
@@ -207,7 +351,7 @@ public class MainActivity extends Activity implements Store.Listener {
         space(8);
         column.addView(text("Empieza el entreno en el móvil y aparecerá aquí.", 14, TEXT, false));
         space(10);
-        column.addView(text("El móvil tiene que estar cerca (Bluetooth).", 11, DIM, false));
+        column.addView(text("El móvil tiene que estar cerca (Bluetooth).", 11, dim(), false));
     }
 
     private void renderFinished() {
@@ -224,7 +368,7 @@ public class MainActivity extends Activity implements Store.Listener {
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         column.addView(end, lp);
         space(6);
-        column.addView(text("Se guarda en el móvil; el diario, allí.", 11, DIM, false));
+        column.addView(text("Se guarda en el móvil; el diario, allí.", 11, dim(), false));
     }
 
     /** "Terminar" con series sin hacer: se guardan solo las hechas. */
@@ -234,7 +378,7 @@ public class MainActivity extends Activity implements Store.Listener {
         space(4);
         String msg = left == 1 ? "Queda 1 serie: se guardan solo las hechas."
             : "Quedan " + left + " series: se guardan solo las hechas.";
-        column.addView(text(msg, 11, DIM, false));
+        column.addView(text(msg, 11, dim(), false));
         space(8);
         TextView yes = button("Terminar", ACCENT, TEXT, 44);
         yes.setOnClickListener(v -> {
@@ -245,7 +389,7 @@ public class MainActivity extends Activity implements Store.Listener {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(130), dp(44));
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         column.addView(yes, lp);
-        TextView back = text("← Seguir entrenando", 12, DIM, false);
+        TextView back = text("← Seguir entrenando", 12, dim(), false);
         back.setPadding(0, dp(8), 0, dp(4));
         back.setOnClickListener(v -> { confirmingFinish = false; render(); });
         column.addView(back);
@@ -256,20 +400,19 @@ public class MainActivity extends Activity implements Store.Listener {
         column.addView(text("✓", 30, ACCENT, true));
         column.addView(text("Guardando en el móvil…", 15, TEXT, true));
         space(6);
-        column.addView(text("El diario, en el móvil cuando puedas.", 11, DIM, false));
+        column.addView(text("El diario, en el móvil cuando puedas.", 11, dim(), false));
         space(4);
-        column.addView(text("Si no termina, abre Iron Log en el móvil.", 10, DIM, false));
+        column.addView(text("Si no termina, abre Iron Log en el móvil.", 10, dim(), false));
     }
 
     private void renderWarmup(JSONObject step, org.json.JSONArray sets) {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         column.setPadding(dp(24), dp(10), dp(24), dp(8));
-        column.addView(text("Aproximación", 12, GREEN, true));
         TextView name = text(step.optString("name"), 13, TEXT, true);
         name.setMaxLines(1);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setPadding(dp(8), 0, dp(8), 0);
-        column.addView(name);
+        heading(text("Aproximación", 12, GREEN, true), name);
         boolean many = sets.length() > 2;
         space(many ? 5 : 8);
         for (int i = 0; i < sets.length(); i++) {
@@ -277,7 +420,7 @@ public class MainActivity extends Activity implements Store.Listener {
             if (s == null) continue;
             String w = s.optString("kg");
             android.text.SpannableString line = new android.text.SpannableString(w + "  × " + s.optString("reps"));
-            line.setSpan(new android.text.style.ForegroundColorSpan(DIM), w.length(), line.length(), 0);
+            line.setSpan(new android.text.style.ForegroundColorSpan(dim()), w.length(), line.length(), 0);
             TextView t = text("", many ? 18 : 21, TEXT, true);
             t.setText(line);
             t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
@@ -295,7 +438,7 @@ public class MainActivity extends Activity implements Store.Listener {
         column.addView(done, lp);
         if (!kg.isEmpty() && !reps.isEmpty()) {
             space(4);
-            column.addView(text("Luego: " + fmtKg(kg) + " kg × " + reps, 10, DIM, false));
+            column.addView(text("Luego: " + fmtKg(kg) + " kg × " + reps, 10, dim(), false));
         }
     }
 
@@ -339,11 +482,10 @@ public class MainActivity extends Activity implements Store.Listener {
         name.setMaxLines(2);
         name.setPadding(dp(8), 0, dp(8), 0);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        column.addView(name);
         String label = step.optString("label");
         String meta = step.optString("setText");
         if (!label.isEmpty() && !label.matches("\\d+")) meta = meta + " · " + label;
-        column.addView(text(meta, 12, ACCENT, true));
+        heading(name, text(meta, 12, accentText(), true));
         space(4);
 
         // Peso × reps en grande: un toque para cambiarlos.
@@ -353,13 +495,13 @@ public class MainActivity extends Activity implements Store.Listener {
         big.setOnClickListener(v -> { editing = true; editField = 0; render(); });
         column.addView(big);
         String info = step.optString("info");
-        TextView hint = text(info.isEmpty() ? "toca para cambiar" : info, 10, DIM, false);
+        TextView hint = text(info.isEmpty() ? "toca para cambiar" : info, 10, dim(), false);
         hint.setOnClickListener(v -> { editing = true; editField = 0; render(); });
         column.addView(hint);
         space(8);
 
         boolean ready = !kg.isEmpty() && !reps.isEmpty();
-        TextView done = button(ready ? "✓  Hecha" : "Pon peso y reps", ready ? ACCENT : CARD, ready ? TEXT : DIM, 48);
+        TextView done = button(ready ? "✓  Hecha" : "Pon peso y reps", ready ? ACCENT : card(), ready ? TEXT : dim(), 48);
         done.setOnClickListener(v -> {
             if (kg.isEmpty() || reps.isEmpty()) {
                 editing = true;
@@ -378,8 +520,8 @@ public class MainActivity extends Activity implements Store.Listener {
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         column.addView(done, lp);
         space(4);
-        column.addView(text(store.doneCount() + "/" + store.totalCount() + " series", 10, DIM, false));
-        TextView end = text("Terminar entreno", 10, DIM, false);
+        column.addView(text(store.doneCount() + "/" + store.totalCount() + " series", 10, dim(), false));
+        TextView end = text("Terminar entreno", 10, dim(), false);
         end.setPadding(0, dp(2), 0, dp(2));
         end.setOnClickListener(v -> { confirmingFinish = true; render(); });
         column.addView(end);
@@ -389,7 +531,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private void renderEdit(JSONObject step) {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         column.setPadding(dp(18), dp(10), dp(18), dp(10));
-        TextView name = text(step.optString("name"), 12, DIM, false);
+        TextView name = text(step.optString("name"), 12, dim(), false);
         name.setMaxLines(1);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         column.addView(name);
@@ -449,8 +591,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private void renderEffort(JSONObject step) {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         column.setPadding(dp(18), dp(10), dp(18), dp(6));
-        column.addView(text("¿Cómo ha ido?", 14, TEXT, true));
-        column.addView(text(fmtKg(kg) + " kg × " + reps, 11, DIM, false));
+        heading(text("¿Cómo ha ido?", 14, TEXT, true), text(fmtKg(kg) + " kg × " + reps, 11, dim(), false));
         space(6);
         String[][] levels = {
             { "easy", "Fácil", "#2E7D32" },
@@ -478,7 +619,7 @@ public class MainActivity extends Activity implements Store.Listener {
             rp.setMargins(side, 0, side, dp(6));
             column.addView(row, rp);
         }
-        TextView back = text("← Volver", 12, DIM, false);
+        TextView back = text("← Volver", 12, dim(), false);
         back.setPadding(0, dp(2), 0, dp(6));
         back.setOnClickListener(v -> { askingEffort = false; render(); });
         column.addView(back);
@@ -501,8 +642,8 @@ public class MainActivity extends Activity implements Store.Listener {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
-        TextView minus = button("−30", CARD, TEXT, 40);
-        TextView plus = button("+30", CARD, TEXT, 40);
+        TextView minus = button("−30", card(), TEXT, 40);
+        TextView plus = button("+30", card(), TEXT, 40);
         minus.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(12));
         plus.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(12));
         minus.setOnClickListener(v -> store.restAction("sub30"));
@@ -511,14 +652,18 @@ public class MainActivity extends Activity implements Store.Listener {
         long left = rest.optLong("endAt") - System.currentTimeMillis();
         ring.set(left, rest.optLong("total", 1));
         row.addView(minus, new LinearLayout.LayoutParams(dp(38), dp(38)));
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(102), dp(102));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(98), dp(98));
         rp.setMargins(dp(4), 0, dp(4), 0);
         row.addView(ring, rp);
         row.addView(plus, new LinearLayout.LayoutParams(dp(38), dp(38)));
-        column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(102)));
+        column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(98)));
         space(4);
 
         String ex = rest.optString("exercise");
+        if (showSong()) {
+            ex = "";
+            heading(null, null);
+        }
         if (!ex.isEmpty()) {
             TextView n = text(ex, 12, TEXT, true);
             n.setMaxLines(1);
@@ -531,9 +676,10 @@ public class MainActivity extends Activity implements Store.Listener {
         // Aproximación de lo siguiente: en su línea y en verde, para hacerla mientras descansa.
         String warm = last.startsWith("Aproxima") ? last : "";
         if (!warm.isEmpty()) last = "";
+        if (showSong()) { set = ""; last = ""; warm = ""; }
         String line = set + (set.isEmpty() || last.isEmpty() ? "" : " · ") + last;
         if (!line.isEmpty()) {
-            TextView l = text(line, 10, DIM, false);
+            TextView l = text(line, 10, dim(), false);
             l.setMaxLines(2);
             l.setEllipsize(android.text.TextUtils.TruncateAt.END);
             l.setPadding(dp(20), 0, dp(20), 0);
@@ -562,8 +708,8 @@ public class MainActivity extends Activity implements Store.Listener {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView minus = button("−", CARD, TEXT, 44);
-        TextView plus = button("+", CARD, TEXT, 44);
+        TextView minus = button("−", card(), TEXT, 44);
+        TextView plus = button("+", card(), TEXT, 44);
         minus.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(22));
         plus.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(22));
         minus.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); onDelta.apply(-1); });
@@ -575,7 +721,7 @@ public class MainActivity extends Activity implements Store.Listener {
         TextView val = text(value.isEmpty() ? "–" : value, 24, selected ? ACCENT : TEXT, true);
         val.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         mid.addView(val);
-        mid.addView(text(unit, 10, DIM, false));
+        mid.addView(text(unit, 10, dim(), false));
         mid.setOnClickListener(v -> onSelect.run());
 
         row.addView(minus, new LinearLayout.LayoutParams(dp(44), dp(44)));

@@ -19,6 +19,9 @@ public class ListenerService extends WearableListenerService {
                 else store.onSnapshot(PhoneLink.json(item));
             } else if (PhoneLink.REST.equals(path) && ev.getType() == DataEvent.TYPE_CHANGED) {
                 store.onPhoneRest(PhoneLink.json(item));
+            } else if (PhoneLink.MUSIC.equals(path)) {
+                if (ev.getType() == DataEvent.TYPE_DELETED) Music.set(null, null);
+                else if (MainActivity.visible) Music.refresh(this); // si no se ve, se lee al abrir
             }
         }
     }
