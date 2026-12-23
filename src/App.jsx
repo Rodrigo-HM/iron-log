@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { Header } from './components/Header';
 import { TabBar } from './components/TabBar';
 import { Toast, useToast } from './components/Toast';
@@ -28,12 +29,17 @@ import {
   withPendingSessions,
   withTimeout,
   loadPendingSessions,
-  loadActiveSession
+  loadActiveSession,
+  saveActiveSession,
+  clearActiveSession,
+  addDiaryTodo
 } from './lib/storage';
 import { getNextWorkoutDayIndex } from './lib/workouts';
 import './styles/styles.css';
 import { refreshPushSubscription } from './lib/webPush';
-import { clearWatch } from './lib/watch';
+import { clearWatch, onWatchAction, publishWatchMenu, takeWatchStart } from './lib/watch';
+import { buildWatchMenu, dayContext, importWatchActions, mergeSaved } from './lib/watchBrain';
+import { mainExerciseName } from './components/CheckInForm';
 
 const DEFAULT_SETTINGS = {
   bodyWeight: 87,
@@ -42,6 +48,15 @@ const DEFAULT_SETTINGS = {
   cutStart: '2026-05-15',
   weeklyGoal: 4
 };
+
+/** Ajustes que influyen en los pesos y los avisos (src/lib/watchBrain.js). */
+const brainOpts = (settings) => ({
+  phase: settings?.phase,
+  bodyWeight: parseFloat(String(settings?.bodyWeight ?? '').replace(',', '.')) || 0,
+  targets: localStorage.getItem('program_targets_enabled') !== 'false',
+  live: localStorage.getItem('live_tips_enabled') !== 'false',
+  warmup: localStorage.getItem('warmup_sets_enabled') !== 'false',
+});
 
 export default function App() {
   const [user, setUser] = useState(undefined);
@@ -56,6 +71,7 @@ export default function App() {
   const [routines, setRoutines] = useState(cache?.routines ?? []);
   const [activeRoutine, setActiveRoutine] = useState(cache?.routines?.find(r => r.isActive) ?? null);
   const [loading, setLoading] = useState(!cache);
+  const [dataRead, setDataRead] = useState(!!cache); // ya hay rutina y sesiones (o se ha intentado)
   const sessionsRef = useRef(sessions);
   const settingsRef = useRef(settings);
   const routinesRef = useRef(routines);
@@ -71,11 +87,10 @@ export default function App() {
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
 
-  // Al abrir la app sin entreno en curso, el reloj vuelve a "sin entreno"
-  // (limpia lo que quedara de una sesión ya guardada).
-  useEffect(() => {
-    if (!loadActiveSession()?.session?.exercises?.length) clearWatch();
-  }, []);
+  // Lo que hizo el reloj con la app cerrada se pasa aquí antes de enseñar nada
+  // (ver "Entrenos empezados en el reloj", más abajo).
+  const [watchRead, setWatchRead] = useState(false);
+  const [sessionKey, setSessionKey] = useState(0);
 
   useEffect(() => {
     const sync = () => setSpotifyEnabledState(localStorage.getItem('spotify_enabled') !== 'false');
@@ -112,14 +127,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!user) { setLoading(false); return; }
+    if (!user) {
+      setLoading(false);
+      if (!loadAppCache()) setDataRead(false);
+      return;
+    }
     coach.refresh();
     refreshPushSubscription();
     flushPendingSessions()
       .then(() => flushPendingCheckins())
       .catch(() => {});
     let cancelled = false;
-    const safety = setTimeout(() => { if (!cancelled) setLoading(false); }, 8000);
+    const safety = setTimeout(() => { if (!cancelled) { setLoading(false); setDataRead(true); } }, 8000);
     (async () => {
       if (!loadAppCache()) setLoading(true);
       try {
@@ -144,7 +163,7 @@ export default function App() {
       } catch (err) {
         console.error('Error loading data:', err);
       }
-      if (!cancelled) setLoading(false);
+      if (!cancelled) { setLoading(false); setDataRead(true); }
     })();
     return () => { cancelled = true; clearTimeout(safety); };
   }, [user, refreshRoutines]);
@@ -177,6 +196,98 @@ export default function App() {
       clearInterval(interval);
     };
   }, [user, refreshSessions]);
+
+  // ─── Entrenos empezados en el reloj ───────────────────────────────────
+  // El reloj lo guarda todo y lo manda en cuanto puede. Al abrir la app, y cada
+  // vez que se empieza uno en el reloj con la app abierta, se pasa aquí: los
+  // terminados se guardan y el que esté en curso se abre como uno más.
+  const importRef = useRef(null);
+  importRef.current = async (all) => {
+    if (!activeRoutine) return; // sin rutina no se puede: se queda en la cola
+    const actions = await takeWatchStart(all);
+    if (!actions.length) return;
+    const days = activeRoutine?.days ?? [];
+    const opts = brainOpts(settings);
+    const before = loadActiveSession();
+    const { finished, active } = importWatchActions(
+      actions,
+      (i) => (days[i] ? dayContext({ day: days[i], dayIndex: i, sessions, opts }) : null),
+      before,
+    );
+    // Se cierra la pantalla del entreno (si estaba abierta) para que no escriba encima.
+    if (tab === 'session') flushSync(() => { setTab('home'); setSessionDayIndex(null); });
+    for (const s of finished) {
+      const same = sessions.find(x => x.date === s.date && x.workoutId === s.workoutId);
+      handleSaveSession(same ? mergeSaved(same, s) : s, null, { stay: true });
+      const day = days[s.workoutId];
+      if (day) {
+        addDiaryTodo({
+          date: s.date, workoutId: s.workoutId, dayName: day.name,
+          mainExercise: mainExerciseName(day.exercises), showHunger: settings?.phase !== 'bulk',
+        });
+      }
+    }
+    if (active) {
+      saveActiveSession({
+        dayIndex: active.dayIndex,
+        session: active.session,
+        elapsed: Math.max(0, Math.floor((Date.now() - active.startedAt) / 1000)),
+        expandedIdx: active.expandedIdx ?? 0,
+        timer: active.timer ?? null,
+        lastInteractionAt: active.lastAt,
+      });
+      setSessionKey(k => k + 1);
+      // Editando una rutina no se cambia de pantalla: se perderían los cambios.
+      if (tab === 'routines') showToast('Entreno empezado en el reloj: ábrelo desde Inicio');
+      else handleOpenWorkout(active.dayIndex);
+    } else {
+      clearActiveSession();
+      clearWatch();
+      if (tab === 'session') handleBackFromSession();
+    }
+    if (finished.length) showToast('Entreno del reloj guardado ✓');
+  };
+
+  const ready = !!user && !loading && dataRead;
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    // Sin entreno en curso, el reloj vuelve al menú (limpia lo que quedara de
+    // una sesión ya guardada).
+    const first = importRef.current(true).catch(() => {}).then(() => {
+      if (!alive) return;
+      if (!loadActiveSession()?.session?.exercises?.length) clearWatch();
+      setWatchRead(true);
+    });
+    const check = () => first.then(() => { if (alive) return importRef.current(false); }).catch(() => {});
+    const onVisible = () => { if (document.visibilityState === 'visible') check(); };
+    const off = onWatchAction(check);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { alive = false; off(); document.removeEventListener('visibilitychange', onVisible); };
+  }, [ready]);
+
+  // El menú del reloj: los días de la rutina, ya preparados. Se rehace si cambia
+  // algo que influye y al volver a la app (puede ser otro día).
+  useEffect(() => {
+    if (user === null) { publishWatchMenu(null, null); return; }
+    if (!ready || !watchRead) return;
+    const publish = () => {
+      try {
+        const { menu, brain } = buildWatchMenu({
+          routine: activeRoutine, sessions, opts: brainOpts(settings), weeklyGoal: settings?.weeklyGoal, deload,
+        });
+        publishWatchMenu(menu, brain);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    const t = setTimeout(publish, 1200);
+    const onVisible = () => { if (document.visibilityState === 'visible') publish(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onVisible); };
+    // `tab`: los interruptores de Ajustes no pasan por `settings`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, ready, watchRead, activeRoutine, sessions, settings, deload?.from, deload?.to, tab]);
 
   const handleSettingsChange = async (newSettings) => {
     setSettings(newSettings);
@@ -258,7 +369,7 @@ export default function App() {
     localStorage.removeItem('iron_log_session_day');
   };
 
-  if (user === undefined || loading) {
+  if (user === undefined || loading || (user && !watchRead)) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: 'var(--bg)', gap: 20 }}>
         <svg width="48" height="48" viewBox="0 0 48 48">
@@ -284,18 +395,23 @@ export default function App() {
   if (tab === 'session' && sessionDayIndex !== null && activeRoutine) {
     const day = activeRoutine.days[sessionDayIndex];
     const today = new Date().toISOString().split('T')[0];
-    const existingSession = sessions.find(
+    const saved = sessions.find(
       s => s.date === today && s.workoutId === sessionDayIndex
     );
+    // Si hay uno en curso (empezado en el reloj el mismo día), manda ese; al guardar se juntan.
+    const running = loadActiveSession();
+    const again = !!saved && running?.dayIndex === sessionDayIndex && !!running.session?.fromWatch;
+    const existingSession = again ? undefined : saved;
     currentView = (
       <SessionView
+        key={sessionKey}
         day={day}
         dayIndex={sessionDayIndex}
         sessions={sessions}
         settings={settings}
         existingSession={existingSession}
         deload={deload}
-        onSave={handleSaveSession}
+        onSave={(s, err, o) => handleSaveSession(s && again ? mergeSaved(saved, s) : s, err, o)}
         onBack={handleBackFromSession}
       />
     );

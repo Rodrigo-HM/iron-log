@@ -9,6 +9,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.wearable.DataItem;
 import com.google.android.gms.wearable.PutDataRequest;
 import com.google.android.gms.wearable.Wearable;
 import java.nio.charset.StandardCharsets;
@@ -21,6 +23,8 @@ import org.json.JSONObject;
  *  - sync: deja en la capa de datos de Wear OS las series que faltan.
  *  - clear: el entreno se ha guardado o descartado.
  *  - takeActions: series hechas en el reloj que la web aún no ha apuntado.
+ *  - menu: los días de la rutina ya preparados, para empezar desde el reloj.
+ *  - takeStart: entrenos empezados en el reloj que la web aún no tiene.
  *  - status: si hay algún reloj conectado.
  *  - musicStatus / openMusicAccess: permiso para la música en el reloj.
  * Evento hacia la web: "action" (hay acciones nuevas en la cola).
@@ -30,6 +34,7 @@ public class WearBridgePlugin extends Plugin {
 
     static final String SESSION = "/ironlog/session";
     static final String REST = "/ironlog/rest";
+    static final String MENU = "/ironlog/menu";
     static final String ACTION = "/ironlog/action/";
     private static final String PREFS = "ironlog_wear";
 
@@ -45,6 +50,9 @@ public class WearBridgePlugin extends Plugin {
         if (instance == this) instance = null;
     }
 
+    /** La app está abierta (aunque sea en segundo plano): las cuentas las hace ella. */
+    static boolean alive() { return instance != null; }
+
     static void emitAction() {
         WearBridgePlugin p = instance;
         if (p != null) p.notifyListeners("action", new JSObject(), true);
@@ -52,23 +60,65 @@ public class WearBridgePlugin extends Plugin {
 
     // ─── Cola de acciones (la escribe WearListenerService) ──────────────
 
+    /**
+     * Apunta una acción del reloj. false si ya se tenía. Al reconectar pueden
+     * llegar varias a la vez y desordenadas: se colocan por su número.
+     */
     static synchronized boolean enqueue(Context ctx, JSONObject action) {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long id = action.optLong("id", 0);
-        if (id <= prefs.getLong("lastId", 0)) return false; // repetida
-        JSONArray q;
-        try { q = new JSONArray(prefs.getString("queue", "[]")); } catch (JSONException e) { q = new JSONArray(); }
-        q.put(action);
-        prefs.edit().putString("queue", q.toString()).putLong("lastId", id).apply();
+        long last = prefs.getLong("lastId", 0);
+        JSONArray seen;
+        try { seen = new JSONArray(prefs.getString("seen", "[]")); } catch (JSONException e) { seen = new JSONArray(); }
+        if (id <= 0 || id == last) return false;
+        for (int i = 0; i < seen.length(); i++) if (seen.optLong(i) == id) return false;
+        JSONArray keep = new JSONArray();
+        for (int i = Math.max(0, seen.length() - 299); i < seen.length(); i++) keep.put(seen.optLong(i));
+        keep.put(id);
+
+        JSONArray q = queue(ctx);
+        JSONArray out = new JSONArray();
+        boolean placed = false;
+        for (int i = 0; i < q.length(); i++) {
+            JSONObject a = q.optJSONObject(i);
+            if (a == null) continue;
+            if (!placed && a.optLong("id") > id) {
+                out.put(action);
+                placed = true;
+            }
+            out.put(a);
+        }
+        if (!placed) out.put(action);
+        prefs.edit().putString("queue", out.toString()).putString("seen", keep.toString()).putLong("lastId", Math.max(last, id)).apply();
         return true;
     }
 
-    private static synchronized JSONArray drain(Context ctx) {
+    static synchronized JSONArray queue(Context ctx) {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        JSONArray q;
-        try { q = new JSONArray(prefs.getString("queue", "[]")); } catch (JSONException e) { q = new JSONArray(); }
-        prefs.edit().putString("queue", "[]").apply();
-        return q;
+        try { return new JSONArray(prefs.getString("queue", "[]")); } catch (JSONException e) { return new JSONArray(); }
+    }
+
+    /** Posición del primer "empezar" de la cola, o -1. */
+    private static int startAt(JSONArray q) {
+        for (int i = 0; i < q.length(); i++) {
+            JSONObject a = q.optJSONObject(i);
+            if (a != null && "start".equals(a.optString("type"))) return i;
+        }
+        return -1;
+    }
+
+    /** Saca de la cola las acciones [from, to) y deja las demás. */
+    private static JSArray cut(Context ctx, JSONArray q, int from, int to) {
+        JSArray out = new JSArray();
+        JSONArray keep = new JSONArray();
+        for (int i = 0; i < q.length(); i++) {
+            JSONObject a = q.optJSONObject(i);
+            if (a == null) continue;
+            if (i >= from && i < to) out.put(a);
+            else keep.put(a);
+        }
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("queue", keep.toString()).apply();
+        return out;
     }
 
     // ─── Entreno en marcha en el reloj (para mandar o no la música) ─────
@@ -77,7 +127,7 @@ public class WearBridgePlugin extends Plugin {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("sessionOn", false);
     }
 
-    private static void setSessionOn(Context ctx, boolean on) {
+    static void setSessionOn(Context ctx, boolean on) {
         if (sessionOn(ctx) == on) return;
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("sessionOn", on).apply();
         MusicListenerService.sessionChanged();
@@ -110,24 +160,49 @@ public class WearBridgePlugin extends Plugin {
             call.reject("json requerido");
             return;
         }
-        PutDataRequest req = PutDataRequest.create(SESSION);
-        req.setData(json.getBytes(StandardCharsets.UTF_8));
-        req.setUrgent();
         setSessionOn(getContext(), true);
-        Wearable.getDataClient(getContext()).putDataItem(req)
+        WatchBrain.saveBase(getContext(), call.getString("base"));
+        put(getContext(), SESSION, json)
             .addOnSuccessListener(item -> call.resolve())
             .addOnFailureListener(e -> call.reject(e.getMessage()));
     }
 
     @PluginMethod
     public void clear(PluginCall call) {
-        Uri uri = new Uri.Builder().scheme("wear").path(SESSION).build();
-        Wearable.getDataClient(getContext()).deleteDataItems(uri);
-        Uri rest = new Uri.Builder().scheme("wear").path(REST).build();
-        Wearable.getDataClient(getContext()).deleteDataItems(rest);
-        MusicListenerService.clear(getContext());
-        setSessionOn(getContext(), false);
+        endSession(getContext());
         call.resolve();
+    }
+
+    private static Task<DataItem> put(Context ctx, String path, String json) {
+        PutDataRequest req = PutDataRequest.create(path);
+        req.setData(json.getBytes(StandardCharsets.UTF_8));
+        req.setUrgent();
+        return Wearable.getDataClient(ctx).putDataItem(req);
+    }
+
+    static void putSession(Context ctx, String json) { put(ctx, SESSION, json); }
+
+    /** El entreno ha terminado (o se ha descartado): el reloj vuelve al menú. */
+    static void endSession(Context ctx) {
+        WatchBrain.saveBase(ctx, null);
+        Wearable.getDataClient(ctx).deleteDataItems(new Uri.Builder().scheme("wear").path(SESSION).build());
+        Wearable.getDataClient(ctx).deleteDataItems(new Uri.Builder().scheme("wear").path(REST).build());
+        MusicListenerService.clear(ctx);
+        setSessionOn(ctx, false);
+    }
+
+    @PluginMethod
+    public void menu(PluginCall call) {
+        String json = call.getString("json");
+        WatchBrain.saveBrain(getContext(), call.getString("brain"));
+        if (json == null) {
+            Wearable.getDataClient(getContext()).deleteDataItems(new Uri.Builder().scheme("wear").path(MENU).build());
+            call.resolve();
+            return;
+        }
+        put(getContext(), MENU, json)
+            .addOnSuccessListener(item -> call.resolve())
+            .addOnFailureListener(e -> call.reject(e.getMessage()));
     }
 
     @PluginMethod
@@ -147,17 +222,45 @@ public class WearBridgePlugin extends Plugin {
         }
     }
 
+    /** Las series del entreno abierto en la web; se para en el siguiente "empezar". */
     @PluginMethod
     public void takeActions(PluginCall call) {
-        JSArray arr = new JSArray();
-        JSONArray q = drain(getContext());
-        for (int i = 0; i < q.length(); i++) {
-            JSONObject a = q.optJSONObject(i);
-            if (a != null) arr.put(a);
-        }
+        Context ctx = getContext();
         JSObject res = new JSObject();
-        res.put("actions", arr);
-        res.put("lastId", getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("lastId", 0));
+        synchronized (WearBridgePlugin.class) {
+            JSONArray q = queue(ctx);
+            int start = startAt(q);
+            long lastId = start < 0
+                ? ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("lastId", 0)
+                : q.optJSONObject(start).optLong("id") - 1;
+            res.put("actions", cut(ctx, q, 0, start < 0 ? q.length() : start));
+            res.put("lastId", lastId);
+        }
+        call.resolve(res);
+    }
+
+    /** Desde el primer "empezar" hasta el final; con `all`, la cola entera. */
+    @PluginMethod
+    public void takeStart(PluginCall call) {
+        if (!Boolean.TRUE.equals(call.getBoolean("all", false))) {
+            resolveStart(call, false);
+            return;
+        }
+        // Al abrir la app: también lo que Android no llegó a entregar (app parada).
+        try {
+            WearListenerService.sweep(getContext(), () -> resolveStart(call, true));
+        } catch (Exception e) {
+            resolveStart(call, true); // sin Google Play Services
+        }
+    }
+
+    private void resolveStart(PluginCall call, boolean all) {
+        JSObject res = new JSObject();
+        synchronized (WearBridgePlugin.class) {
+            JSONArray q = queue(getContext());
+            int from = all ? 0 : startAt(q);
+            res.put("actions", from < 0 ? new JSArray() : cut(getContext(), q, from, q.length()));
+        }
         call.resolve(res);
     }
 }

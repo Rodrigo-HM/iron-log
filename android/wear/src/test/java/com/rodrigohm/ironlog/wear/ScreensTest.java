@@ -78,6 +78,8 @@ public class ScreensTest {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         Store store = Store.get(c.get());
         store.onSnapshot(null);
+        store.onMenu(null);
+        PhoneLink.connected = null;
         shot(c, "1-sin-entreno");
 
         store.onSnapshot(snapshot());
@@ -184,6 +186,150 @@ public class ScreensTest {
         shot(c, "7b-serie");
         if (findByText(c.get().getWindow().getDecorView(), "100 kg × 10") == null) throw new AssertionError("no pasa a la serie 1");
         store.onSnapshot(null);
+    }
+
+    private static JSONObject menu(long ts, int next, JSONArray recent, String... names) throws Exception {
+        JSONArray days = new JSONArray();
+        for (int i = 0; i < names.length; i++) {
+            JSONArray steps = new JSONArray()
+                .put(step(0, 0, "Ejercicio " + names[i], "1", "Serie 1 de 2", "50", "10", 2.5, true, 120, "Objetivo: 50 kg × 10"))
+                .put(step(0, 1, "Ejercicio " + names[i], "2", "Serie 2 de 2", "50", "9", 2.5, true, 120, "Objetivo: 50 kg × 9"));
+            JSONObject plan = new JSONObject().put("v", 1).put("title", names[i]).put("done", 0).put("total", 2).put("steps", steps);
+            days.put(new JSONObject().put("day", i).put("name", names[i]).put("plan", plan).put("session", new JSONObject().put("workoutId", i).put("exercises", new JSONArray())));
+        }
+        return new JSONObject().put("v", 1).put("ts", ts).put("next", next).put("count", names.length).put("goal", 5).put("recent", recent).put("days", days);
+    }
+
+    private static JSONObject did(String date, int day) throws Exception { return new JSONObject().put("date", date).put("day", day); }
+
+    private static View see(View root, String text) {
+        ShadowLooper.idleMainLooper();
+        View v = findByText(root, text);
+        if (v == null) throw new AssertionError("no se ve: " + text);
+        return v;
+    }
+
+    private static JSONObject phone(String sid, long ack, int done) throws Exception {
+        JSONArray steps = new JSONArray();
+        if (done < 1) steps.put(step(0, 0, "Del móvil", "1", "Serie 1 de 2", "50", "10", 2.5, true, 120, ""));
+        if (done < 2) steps.put(step(0, 1, "Del móvil", "2", "Serie 2 de 2", "47.5", "9", 2.5, true, 120, ""));
+        return new JSONObject().put("v", 1).put("sid", sid).put("ack", ack).put("done", done).put("total", 2).put("steps", steps);
+    }
+
+    @Test
+    public void menuScreens() throws Exception { menuAll(""); }
+
+    @Test
+    @Config(sdk = 34, qualifiers = "w192dp-h192dp-round-watch-xhdpi")
+    public void menuSmall() throws Exception {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f);
+        menuAll("p-");
+    }
+
+    private void menuAll(String pre) throws Exception {
+        prefix = pre;
+        org.robolectric.util.ReflectionHelpers.setStaticField(Store.class, "instance", null); // sin restos de otra prueba
+        String[] names = { "Pierna A", "Push", "Pull", "Pierna B", "Upper" };
+        String today = Store.today();
+        java.time.LocalDate mon = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY);
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        View root = c.get().getWindow().getDecorView();
+        Store store = Store.get(c.get());
+        store.onSnapshot(null);
+        PhoneLink.connected = true;
+        store.onMenu(null);
+        shot(c, "9-sin-rutina");
+        see(root, "Abre Iron Log en el móvil y tus entrenos aparecerán aquí.");
+        JSONArray before = new JSONArray().put(did(mon.minusDays(3).toString(), 1)).put(did(mon.minusDays(4).toString(), 0));
+        store.onMenu(menu(1, 2, before, names));
+        shot(c, "9a-menu-lunes");
+        see(root, "Esta semana: 0 de 5");
+        see(root, "Pull");
+
+        // Otro día → elegido → empezar.
+        see(root, "Otro día ›").performClick();
+        shot(c, "9b-otro-dia");
+        if (findByText(root, "Pull") != null && findByText(root, "Pull").isShown()) throw new AssertionError("el que toca no va en la lista");
+        see(root, "Upper").performClick();
+        shot(c, "9c-elegido");
+        see(root, "HAS ELEGIDO");
+        see(root, "Otro día ›").performClick();
+        see(root, "Pull").performClick();
+        see(root, "TE TOCA");
+
+        // Sin móvil.
+        PhoneLink.connected = false;
+        store.onMenu(menu(2, 2, before, names));
+        shot(c, "9d-sin-movil");
+        see(root, "Conecta tu móvil");
+        see(root, "Empezar sin móvil").performClick();
+        shot(c, "9e-menu-sin-movil");
+        see(root, "Empezar").performClick();
+        see(root, "Ejercicio Pull");
+        String sid = "2-" + today;
+
+        // El móvil aún no lo sabe: ni un borrado ni otro entreno suyo cortan el de aquí.
+        store.onSnapshot(null);
+        store.onSnapshot(phone("1-" + today, 0, 0));
+        store.onSnapshot(phone(sid, 0, 0));
+        see(root, "Ejercicio Pull");
+        store.completeSet(store.steps().get(0), "50", "10", "limit");
+        store.restAction("skip");
+        see(root, "Serie 2 de 2");
+        check(store.doneCount() == 1, "cuenta la serie");
+        // Ya lo sabe: ahora manda él (peso ajustado).
+        long ack = System.currentTimeMillis() + 5;
+        Thread.sleep(20);
+        store.onSnapshot(phone(sid, ack, 1));
+        see(root, "Del móvil");
+        see(root, "47,5 kg × 9");
+        check(store.doneCount() == 1, "serie contada dos veces");
+        store.completeSet(store.steps().get(0), "47.5", "9", "good");
+        store.restAction("skip");
+        see(root, "Entreno completo");
+        see(root, "Terminar").performClick();
+        shot(c, "9f-hecho-hoy");
+        see(root, "✓ Pull, hecho hoy");
+        see(root, "Pierna B");
+        // Copia atrasada: no lo reabre. El móvil borra: sigue el menú.
+        store.onSnapshot(phone(sid, ack, 1));
+        check(!store.hasSession(), "se ha reabierto un entreno terminado");
+        store.onSnapshot(null);
+        // El móvil manda un menú de antes de guardarlo, y luego el bueno.
+        store.onMenu(menu(3, 2, before, names));
+        see(root, "✓ Pull, hecho hoy");
+        check(store.weekDone() == 1, "semana " + store.weekDone());
+        store.onMenu(menu(4, 3, new JSONArray().put(did(today, 2)).put(before.get(0)), names));
+        PhoneLink.connected = true;
+        store.onMenu(menu(5, 3, new JSONArray().put(did(today, 2)).put(before.get(0)), names));
+        shot(c, "9g-hecho-guardado");
+        check(store.weekDone() == 1, "contado dos veces");
+        see(root, "Esta semana: 1 de 5");
+        for (JSONObject d : store.menuDays()) check(d.optInt("day") != 2, "se puede repetir el de hoy");
+
+        // Empezar por error y salir: no cuenta como hecho y se puede volver a empezar.
+        see(root, "Empezar").performClick();
+        see(root, "Terminar entreno").performClick();
+        shot(c, "9h-salir");
+        see(root, "Salir").performClick();
+        see(root, "LO SIGUIENTE");
+        check(store.weekDone() == 1, "cuenta uno vacío");
+        see(root, "Empezar").performClick();
+        see(root, "Ejercicio Pierna B");
+        see(root, "Terminar entreno").performClick();
+        see(root, "Salir").performClick();
+        // Uno empezado en el móvil: como siempre.
+        store.onSnapshot(phone("4-" + today, 0, 0));
+        see(root, "Del móvil");
+        store.finishSession();
+        see(root, "Guardando en el móvil…");
+        store.onSnapshot(null);
+        see(root, "Empezar");
+        // Nombre largo.
+        store.onMenu(menu(9, 0, new JSONArray(), "Torso pesado con énfasis en espalda", "B"));
+        shot(c, "9i-nombre-largo");
+        store.onMenu(null);
+        PhoneLink.connected = null;
     }
 
     /** Portada inventada: colores vivos y zonas claras, para ver si se lee. */

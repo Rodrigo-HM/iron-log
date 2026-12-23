@@ -54,6 +54,8 @@ dependencies {
     implementation project(':capacitor-android')
     // Capa de datos de Wear OS: hablar con la app del reloj (módulo "wear").
     implementation "com.google.android.gms:play-services-wearable:19.0.0"
+    // Las cuentas del entreno con la app cerrada (WatchBrain.java).
+    implementation "androidx.javascriptengine:javascriptengine:1.1.1"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

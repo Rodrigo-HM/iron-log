@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { getExerciseHistory } from '../lib/workouts';
 import { EFFORT_LEVELS } from '../lib/effort';
-import { liveAdvice, liveGoal, limitRest, restExtra, extraLabel } from '../lib/live';
+import { liveGoal, extraLabel } from '../lib/live';
 import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../lib/storage';
 import { SessionDone } from '../components/SessionDone';
 import { useTapInput } from '../lib/useTapInput';
@@ -9,42 +9,13 @@ import { mainExerciseName } from '../components/CheckInForm';
 import { computeTarget, fmtKg, workingSets } from '../lib/target';
 import { needsWarmup, pendingWarmup, warmupSets, warmupText } from '../lib/warmup';
 import { restWarnings } from '../lib/recovery';
-import { deloadSetCount, deloadTarget } from '../lib/deload';
+import { deloadTarget } from '../lib/deload';
 import { kgMover, lastSetup } from '../lib/machine';
 import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../lib/restTimer';
-import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet, buildWatchSnapshot } from '../lib/watch';
+import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet } from '../lib/watch';
+import { buildEmptySession, dayContext, snapshotOf, applyTip, savedSession, watchSid as sidOf } from '../lib/watchBrain';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────
-
-function getInitialSets(exDef, isDeload = false) {
-  const sets = [];
-  const count = (n) => (isDeload ? deloadSetCount(n, exDef.type) : n);
-  if (exDef.scheme === 'topback') {
-    sets.push({ kg: '', reps: '', effort: null, isTopSet: true });
-    for (let i = 0; i < count(exDef.backSets); i++) {
-      sets.push({ kg: '', reps: '', effort: null, isBackOff: true });
-    }
-  } else {
-    for (let i = 0; i < count(exDef.sets); i++) {
-      sets.push({ kg: '', reps: '', effort: null });
-    }
-  }
-  return sets;
-}
-
-function buildEmptySession(day, dayIndex, isDeload = false) {
-  return {
-    date: new Date().toISOString().split('T')[0],
-    workoutId: dayIndex,
-    ...(isDeload ? { isDeload: true } : {}),
-    exercises: (day.exercises ?? []).map(ex => ({
-      name: ex.name,
-      type: ex.type,
-      scheme: ex.scheme || null,
-      sets: getInitialSets(ex, isDeload)
-    }))
-  };
-}
 
 function fmtTime(sec) {
   const m = Math.floor(sec / 60);
@@ -914,43 +885,25 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     return [start, end];
   };
 
-  // Avisos en directo (src/lib/live.js) tras una serie hecha en el móvil o en
-  // el reloj. Marca `live` las series hechas con el peso bajado por un aviso
-  // (no cuentan para el peso de trabajo) y guarda el aviso en la serie (`tip`)
-  // y en el ejercicio (`liveTip`). Devuelve los segundos extra de descanso.
+  // Datos de hoy para las cuentas (src/lib/watchBrain.js): las mismas aquí, en
+  // el reloj y con la app cerrada.
+  const brain = useMemo(() => dayContext({
+    day, dayIndex, sessions, names: session.exercises.map(e => e.name),
+    opts: { phase: settings?.phase, bodyWeight, targets: targetsEnabled, live: liveEnabled, warmup: warmupEnabled },
+    // Solo cambian los nombres de los ejercicios, no las series.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [day, dayIndex, sessions, settings?.phase, bodyWeight, targetsEnabled, liveEnabled, warmupEnabled, session.exercises.map(e => e.name).join('|')]);
+
+  // Avisos en directo tras una serie hecha en el móvil o en el reloj.
+  // Devuelve los segundos extra de descanso.
   const applyLiveTip = (exIdx, si) => {
-    const cur = sessionRef.current;
-    if (!liveEnabled || cur.isDeload) return 0;
-    const copy = JSON.parse(JSON.stringify(cur));
-    const ex = copy.exercises[exIdx];
-    const set = ex?.sets?.[si];
-    if (!set) return 0;
-    const def = exDefAt(exIdx);
-    const history = getExerciseHistory(sessions, ex.name);
-    let target = null;
-    if (targetsEnabled) {
-      try { target = computeTarget(def, history, { dayIndex, phase: settings?.phase, trainingDates }); } catch {}
+    const { session: next, extra } = applyTip(brain, sessionRef.current, exIdx, si);
+    if (next) {
+      sessionRef.current = next;
+      setSession(next);
+      persistNow({ session: next });
     }
-    const kgNow = parseFloat(String(set.kg).replace(',', '.'));
-    const prevTip = ex.liveTip;
-    let changed = false;
-    // `liveFrom`: peso desde el que un aviso le hizo bajar. Lo que venga después
-    // con menos peso no cuenta, aunque no sea justo el que decía el aviso.
-    if (ex.liveFrom != null && kgNow < ex.liveFrom) { set.live = true; changed = true; }
-    let tip = null;
-    try { tip = liveAdvice({ exDef: def, sets: ex.sets, si, target, history, dayIndex, from: ex.liveFrom ?? null }); } catch {}
-    if (tip) {
-      set.tip = tip.code;
-      if (tip.drop && ex.liveFrom == null) ex.liveFrom = kgNow;
-      ex.liveTip = { ...tip, kg: tip.kg ?? (prevTip?.kg != null ? kgNow : null) };
-      changed = true;
-    }
-    if (changed) {
-      sessionRef.current = copy;
-      setSession(copy);
-      persistNow({ session: copy });
-    }
-    return restExtra(tip);
+    return extra;
   };
 
   // endAtOverride: fin del descanso que ya empezó en el reloj. extra: segundos de
@@ -991,7 +944,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const [watchOn, setWatchOn] = useState(false);
   const [watchAck, setWatchAck] = useState(0);
   const [forcedActive, setForcedActive] = useState({});
-  const watchSid = `${dayIndex}-${session.date}`;
+  const watchSid = sidOf(dayIndex, session.date);
   const watchSidRef = useRef(watchSid);
   watchSidRef.current = watchSid;
   // Entreno guardado o descartado: el reloj ya no debe recibir nada más,
@@ -1080,48 +1033,14 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     return () => { off(); document.removeEventListener('visibilitychange', onVis); };
   }, [watchOn, started]);
 
-  const watchHistories = useMemo(
-    () => session.exercises.map(ex => getExerciseHistory(sessions, ex.name)),
-    // Solo cambian los nombres de los ejercicios, no las series.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sessions, session.exercises.map(e => e.name).join('|')]
-  );
-
   useEffect(() => {
     if (!watchOn || !started || watchEndedRef.current) return;
-    const defAt = (i) => (day.exercises ?? []).find(d => d.name === session.exercises[i]?.name) ?? (day.exercises ?? [])[i] ?? {};
-    const targetAt = (i) => {
-      if (session.isDeload) {
-        try { return deloadTarget(defAt(i), watchHistories[i], { dayIndex, nSets: session.exercises[i].sets.length, bodyWeight }); } catch { return null; }
-      }
-      if (!targetsEnabled) return null;
-      try { return computeTarget(defAt(i), watchHistories[i], { dayIndex, phase: settings?.phase, trainingDates }); } catch { return null; }
-    };
     const startIdx = timerState.exIdx ?? expandedIdx;
-    const tipAt = liveEnabled && !session.isDeload ? (i) => session.exercises[i]?.liveTip ?? null : null;
-    // Descanso extra si la serie acaba Al límite: lo suma el reloj al momento.
-    const limitRestAt = tipAt ? (i, si, kg) => {
-      try {
-        return limitRest({ exDef: defAt(i), sets: session.exercises[i].sets, si, kg });
-      } catch { return null; }
-    } : null;
-    const warmupAt = warmupEnabled && !session.isDeload
-      ? (i) => pendingWarmup(session.exercises, i, defAt(i), watchHistories[i], targetAt(i))
-      : null;
-    syncWatch(buildWatchSnapshot({
-      warmupAt,
-      tipAt,
-      limitRestAt,
-      sid: watchSid,
-      title: day.name,
-      exercises: session.exercises,
-      defAt,
-      historyAt: (i) => watchHistories[i],
-      targetAt,
-      startIdx,
-      ack: watchAck,
-    }));
-  }, [watchOn, started, session, timerState.exIdx, expandedIdx, watchAck, watchHistories, targetsEnabled, warmupEnabled, day, watchSid, dayIndex, settings?.phase, bodyWeight]);
+    syncWatch(
+      snapshotOf(brain, session, { sid: watchSid, startIdx, ack: watchAck }),
+      { dayIndex, session, elapsed: elapsedRef.current, expandedIdx: startIdx },
+    );
+  }, [watchOn, started, session, timerState.exIdx, expandedIdx, watchAck, brain, watchSid, dayIndex]);
 
   const endWatch = () => {
     watchEndedRef.current = true;
@@ -1146,13 +1065,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
 
   // Resumen de lo que se guarda (solo las series con peso y reps), o null si no hay ninguna.
   const buildSummary = (src, durationSeconds) => {
-    const filtered = JSON.parse(JSON.stringify(src));
-    filtered.exercises = filtered.exercises
-      .map(({ warmupDone: _hecha, ...ex }) => ({ ...ex, sets: ex.sets.filter(s => s.kg !== '' && s.reps !== '') }))
-      .filter(ex => ex.sets.length > 0);
-
-    if (filtered.exercises.length === 0) return null;
-    filtered.durationSeconds = durationSeconds;
+    const filtered = savedSession(src, durationSeconds);
+    if (!filtered) return null;
 
     // Calcular resumen
     let totalVolume = 0;
@@ -1221,8 +1135,17 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       : elapsedRef.current;
     const data = buildSummary(sessionRef.current, duration);
     if (!data) {
-      // Nada que guardar: el reloj vuelve a "sin entreno" y la sesión sigue aquí.
+      // Nada que guardar: el reloj vuelve al menú. Si se empezó allí, se descarta;
+      // si no, la sesión sigue aquí.
       endWatch();
+      if (sessionRef.current.fromWatch) {
+        startedRef.current = false;
+        clearInterval(intervalRef.current);
+        clearActiveSession();
+        cancelRest();
+        onBack();
+        return;
+      }
       onSave(null, 'El reloj pidió terminar, pero no hay series con datos');
       return;
     }

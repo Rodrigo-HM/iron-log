@@ -24,7 +24,8 @@ import org.json.JSONObject;
 
 /**
  * Pantalla del reloj. Estados:
- *  - sin entreno: "empieza en el móvil";
+ *  - sin entreno: el menú (el entreno que toca, "Empezar" y la semana en el
+ *    borde), "Otro día" con los demás, o "Conecta tu móvil" si no está;
  *  - aproximación (antes de la serie 1 de los principales): los pesos juntos y
  *    "Hecha", que se pone en verde un momento y pasa a la serie;
  *  - serie: ejercicio, objetivo, kg y reps con − / + y "Hecha";
@@ -58,9 +59,17 @@ public class MainActivity extends Activity implements Store.Listener {
     /** Tamaño relativo de la pantalla (1 = 225 dp, la del Galaxy Watch de 44 mm). */
     private float k = 1f;
     private LinearLayout column;
+    private WeekRing week;
+    private android.widget.ScrollView list; // "Otro día", o null
+
+    // Menú.
+    private int chosenDay = -1;      // día elegido en "Otro día", o -1 (el que toca)
+    private boolean noPhone = false; // ha elegido empezar sin el móvil
+    private int phoneTicks = 0;
 
     // Serie que se está editando.
     private String stepKey = null;
+    private JSONObject planned;     // la serie tal y como la propuso el móvil
     private String kg = "";
     private String reps = "";
     private boolean askingEffort = false;
@@ -89,6 +98,9 @@ public class MainActivity extends Activity implements Store.Listener {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         art = new ArtView(this);
         root.addView(art, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        week = new WeekRing(this);
+        week.setVisibility(View.GONE);
+        root.addView(week, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         clock = text("", 13, TEXT, true);
         clock.setShadowLayer(dp(3), 0, dp(1), 0xB0000000);
@@ -114,6 +126,7 @@ public class MainActivity extends Activity implements Store.Listener {
         art.set(Music.art());
         showClock();
         PhoneLink.refresh(this);
+        PhoneLink.checkPhone(this, this::onPhone);
         render();
         handler.post(tick);
     }
@@ -130,6 +143,9 @@ public class MainActivity extends Activity implements Store.Listener {
         handler.removeCallbacks(tick);
         handler.removeCallbacks(endFlash);
         warmupFlash = false;
+        chosenDay = -1;
+        noPhone = false;
+        closeList();
         resetColumn();
         super.onPause();
     }
@@ -143,6 +159,8 @@ public class MainActivity extends Activity implements Store.Listener {
         @Override
         public void run() {
             showClock();
+            // En el menú, cada 2 s se mira si el móvil sigue ahí.
+            if (!store.hasSession() && ++phoneTicks % 8 == 0) PhoneLink.checkPhone(MainActivity.this, MainActivity.this::onPhone);
             JSONObject r = store.rest();
             if (showingRest) {
                 if (r == null) {
@@ -307,9 +325,12 @@ public class MainActivity extends Activity implements Store.Listener {
 
         if (!store.hasSession()) {
             confirmingFinish = false;
-            renderIdle();
+            stepKey = null;
+            renderNoSession();
             return;
         }
+        week.setVisibility(View.GONE);
+        closeList();
         if (store.isFinishing()) {
             confirmingFinish = false;
             renderFinishing();
@@ -337,6 +358,13 @@ public class MainActivity extends Activity implements Store.Listener {
             reps = step.optString("reps", "");
             askingEffort = false;
             editing = false;
+            planned = step;
+        } else if (planned != step && !editing && !askingEffort
+            && kg.equals(planned.optString("kg", "")) && reps.equals(planned.optString("reps", ""))) {
+            // Ha llegado el peso ajustado con la serie ya en pantalla (y no lo ha cambiado a mano).
+            kg = step.optString("kg", "");
+            reps = step.optString("reps", "");
+            planned = step;
         }
         org.json.JSONArray warmup = store.warmup(step);
         if (warmup != null) renderWarmup(step, warmup);
@@ -345,13 +373,155 @@ public class MainActivity extends Activity implements Store.Listener {
         else renderSet(step);
     }
 
-    private void renderIdle() {
+    // ─── Menú ───────────────────────────────────────────────────────────
+
+    private void onPhone() {
+        if (Boolean.TRUE.equals(PhoneLink.connected)) {
+            noPhone = false;
+            PhoneLink.refresh(this); // por si ha cambiado algo mientras no estaba
+        }
+        if (visible && !store.hasSession()) render();
+    }
+
+    private void renderNoSession() {
+        boolean away = Boolean.FALSE.equals(PhoneLink.connected);
+        List<JSONObject> days = store.menuDays();
+        boolean menu = !days.isEmpty() && (!away || noPhone);
+        week.setVisibility(menu && list == null ? View.VISIBLE : View.GONE);
+        if (menu) {
+            if (list == null) renderMenu(days, away);
+            return;
+        }
+        closeList();
         column.setGravity(Gravity.CENTER);
+        if (away) renderNoPhone(!days.isEmpty());
+        else renderNoMenu();
+    }
+
+    /** El entreno que toca (o el elegido) y "Empezar". */
+    private void renderMenu(List<JSONObject> days, boolean away) {
+        column.setGravity(Gravity.CENTER);
+        JSONObject day = days.get(0);
+        for (JSONObject d : days) if (d.optInt("day") == chosenDay) day = d;
+        boolean chosen = day != days.get(0);
+        String done = store.doneToday();
+        boolean rest = done != null && !chosen; // ya ha entrenado hoy
+
+        if (rest) {
+            TextView t = text("✓ " + done + ", hecho hoy", 12, GREEN, true);
+            oneLine(t);
+            column.addView(t);
+            space(3);
+        }
+        TextView over = text(away ? "SIN MÓVIL" : chosen ? "HAS ELEGIDO" : rest ? "LO SIGUIENTE" : "TE TOCA", 10, DIM, true);
+        over.setLetterSpacing(0.08f);
+        column.addView(over);
+        TextView name = text(day.optString("name"), rest ? 24 : 27, TEXT, true);
+        oneLine(name);
+        name.setAutoSizeTextTypeUniformWithConfiguration(Math.round(px(14)), Math.round(px(rest ? 24 : 27)), 1, TypedValue.COMPLEX_UNIT_PX);
+        column.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(rest ? 30 : 34)));
+        int n = store.weekDone(), goal = store.weekGoal();
+        week.set(n, goal);
+        if (rest && store.waitingPhone()) column.addView(text("Ábrelo en el móvil para guardarlo", 11, DIM, false));
+        else column.addView(text(n > goal ? "Esta semana: " + n : "Esta semana: " + n + " de " + goal, 11, n > 0 ? GREEN : DIM, false));
+        space(8);
+        TextView go = button("Empezar", rest ? CARD : ACCENT, TEXT, 44);
+        JSONObject start = day;
+        go.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+            chosenDay = -1;
+            store.startDay(start);
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(138), dp(44));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(go, lp);
+        if (days.size() > 1) {
+            TextView other = text("Otro día ›", 12, TEXT, true);
+            other.setPadding(dp(16), dp(8), dp(16), dp(6));
+            other.setOnClickListener(v -> openList());
+            column.addView(other);
+        }
+    }
+
+    /** "Otro día": la lista de los demás, con desplazamiento. Al tocar uno vuelve al menú con él. */
+    private void openList() {
+        closeList();
+        LinearLayout in = new LinearLayout(this);
+        in.setOrientation(LinearLayout.VERTICAL);
+        in.setPadding(dp(26), dp(2), dp(26), dp(34));
+        in.addView(text("Otro día", 12, DIM, true));
+        List<JSONObject> days = store.menuDays();
+        for (JSONObject d : days) {
+            boolean current = chosenDay < 0 ? d == days.get(0) : d.optInt("day") == chosenDay;
+            if (!current) in.addView(row(d.optString("name"), CARD, d.optInt("day")), rowParams());
+        }
+        in.addView(row("← Volver", BG, chosenDay), rowParams());
+        list = new android.widget.ScrollView(this);
+        list.setVerticalScrollBarEnabled(false);
+        list.addView(in);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        lp.topMargin = dp(26); // por debajo de la hora
+        root.addView(list, lp);
+        column.setVisibility(View.GONE);
+        week.setVisibility(View.GONE);
+    }
+
+    private TextView row(String name, int bg, int day) {
+        TextView b = button(name, bg, TEXT, 40);
+        oneLine(b);
+        b.setPadding(dp(12), 0, dp(12), 0);
+        b.setOnClickListener(v -> {
+            chosenDay = day;
+            closeList();
+            render();
+        });
+        return b;
+    }
+
+    private LinearLayout.LayoutParams rowParams() {
+        LinearLayout.LayoutParams lp = full(40);
+        lp.topMargin = dp(5);
+        return lp;
+    }
+
+    private void closeList() {
+        if (list == null) return;
+        root.removeView(list);
+        list = null;
+        column.setVisibility(View.VISIBLE);
+    }
+
+    private static void oneLine(TextView t) {
+        t.setMaxLines(1);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    }
+
+    /** El móvil no está: se dice claro, con una salida discreta. */
+    private void renderNoPhone(boolean canStart) {
+        android.widget.ImageView icon = new android.widget.ImageView(this);
+        icon.setImageResource(R.drawable.ic_no_phone);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(34), dp(34));
+        ip.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(icon, ip);
+        space(4);
+        column.addView(text("Conecta tu móvil", 15, TEXT, true));
+        space(3);
+        column.addView(text("Acércalo y activa el Bluetooth. Esta pantalla cambia sola.", 11, DIM, false));
+        if (!canStart) return;
+        space(9);
+        TextView go = button("Empezar sin móvil", CARD, TEXT, 38);
+        go.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(12));
+        go.setOnClickListener(v -> { noPhone = true; render(); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(144), dp(38));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(go, lp);
+    }
+
+    /** Con el móvil, pero aún no ha mandado la rutina. */
+    private void renderNoMenu() {
         column.addView(text("IRON LOG", 14, ACCENT, true));
         space(8);
-        column.addView(text("Empieza el entreno en el móvil y aparecerá aquí.", 14, TEXT, false));
-        space(10);
-        column.addView(text("El móvil tiene que estar cerca (Bluetooth).", 11, dim(), false));
+        column.addView(text("Abre Iron Log en el móvil y tus entrenos aparecerán aquí.", 14, TEXT, false));
     }
 
     private void renderFinished() {
@@ -376,11 +546,12 @@ public class MainActivity extends Activity implements Store.Listener {
         column.setGravity(Gravity.CENTER);
         column.addView(text("¿Terminar el entreno?", 15, TEXT, true));
         space(4);
-        String msg = left == 1 ? "Queda 1 serie: se guardan solo las hechas."
+        boolean none = store.doneCount() == 0;
+        String msg = none ? "No hay series hechas: no se guarda nada." : left == 1 ? "Queda 1 serie: se guardan solo las hechas."
             : "Quedan " + left + " series: se guardan solo las hechas.";
         column.addView(text(msg, 11, dim(), false));
         space(8);
-        TextView yes = button("Terminar", ACCENT, TEXT, 44);
+        TextView yes = button(none ? "Salir" : "Terminar", ACCENT, TEXT, 44);
         yes.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
             confirmingFinish = false;
@@ -566,6 +737,11 @@ public class MainActivity extends Activity implements Store.Listener {
 
     @Override
     public boolean onGenericMotionEvent(android.view.MotionEvent ev) {
+        if (list != null && ev.getAction() == android.view.MotionEvent.ACTION_SCROLL
+                && ev.isFromSource(android.view.InputDevice.SOURCE_ROTARY_ENCODER)) {
+            list.smoothScrollBy(0, Math.round(-ev.getAxisValue(android.view.MotionEvent.AXIS_SCROLL) * dp(48)));
+            return true;
+        }
         if (editing && ev.getAction() == android.view.MotionEvent.ACTION_SCROLL
                 && ev.isFromSource(android.view.InputDevice.SOURCE_ROTARY_ENCODER)) {
             List<JSONObject> steps = store.steps();

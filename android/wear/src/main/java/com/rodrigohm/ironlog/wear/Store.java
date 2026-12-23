@@ -39,6 +39,9 @@ final class Store {
     private JSONObject snapshot;   // null = no hay sesión en el móvil
     private JSONArray pending;     // acciones aún no confirmadas por el móvil
     private JSONObject rest;       // {endAt, total, ts, exercise, setText, lastText} o null
+    private JSONObject menu;       // días de la rutina listos para empezar (o null)
+    private JSONObject local;      // entreno empezado aquí: {sid, id, adopted, endId}
+    private JSONObject lastDone;   // último terminado aquí: {date, day}
     private String finishing;      // sid del entreno terminado desde el reloj, hasta que el móvil lo guarde
 
     private Store(Context ctx) {
@@ -50,6 +53,9 @@ final class Store {
         pending = p != null ? p : new JSONArray();
         rest = parse(prefs.getString("rest", null));
         finishing = prefs.getString("finishing", null);
+        menu = parse(prefs.getString("menu", null));
+        local = parse(prefs.getString("local", null));
+        lastDone = parse(prefs.getString("lastDone", null));
     }
 
     private static JSONObject parse(String s) {
@@ -68,6 +74,9 @@ final class Store {
         e.putString("pending", pending.toString());
         e.putString("rest", rest != null ? rest.toString() : null);
         e.putString("finishing", finishing);
+        e.putString("menu", menu != null ? menu.toString() : null);
+        e.putString("local", local != null ? local.toString() : null);
+        e.putString("lastDone", lastDone != null ? lastDone.toString() : null);
         e.apply();
         main.post(() -> {
             List<Listener> copy;
@@ -147,7 +156,16 @@ final class Store {
     // ─── Desde el móvil ─────────────────────────────────────────────────
 
     synchronized void onSnapshot(JSONObject snap) {
+        if (snapshot != null && startedHere() && !local.optBoolean("adopted")) {
+            // Empezado aquí y el móvil aún no lo sabe: lo que mande es de antes.
+            if (snap == null || !local.optString("sid").equals(snap.optString("sid")) || snap.optLong("ack", 0) < local.optLong("id")) return;
+            try { local.put("adopted", true); } catch (JSONException ignored) {}
+        }
+        // Terminado aquí: una copia de antes de terminar no lo vuelve a abrir.
+        if (snap != null && local != null && local.has("endId") && local.optString("sid").equals(snap.optString("sid"))
+            && snap.optLong("ack", 0) < local.optLong("endId")) return;
         if (snap == null) {
+            if (snapshot == null) return;
             snapshot = null;
             pending = new JSONArray();
             rest = null;
@@ -342,6 +360,8 @@ final class Store {
      */
     synchronized void finishSession() {
         if (snapshot == null) return;
+        boolean here = startedHere();
+        int done = doneCount();
         long now = System.currentTimeMillis();
         String sid = snapshot.optString("sid");
         JSONObject a = new JSONObject();
@@ -350,12 +370,153 @@ final class Store {
             a.put("sid", sid);
             a.put("type", "finish");
             a.put("at", now);
-        } catch (JSONException ignored) {}
-        finishing = sid;
+            if (here) a.put("watch", true);
+            if (done > 0) {
+                // sid: "día-AAAA-MM-DD"
+                int cut = sid.indexOf('-');
+                lastDone = new JSONObject().put("day", Integer.parseInt(sid.substring(0, cut))).put("date", sid.substring(cut + 1));
+            }
+            // Empezado aquí: el móvil lo recibe todo aunque ahora no esté; no hay que esperarle.
+            if (here) local.put("endId", a.optLong("id"));
+        } catch (JSONException | NumberFormatException | IndexOutOfBoundsException ignored) {}
+        if (here) {
+            snapshot = null;
+            pending = new JSONArray();
+        } else {
+            finishing = sid;
+        }
         rest = null;
         RestAlarm.cancel(ctx);
         PhoneLink.send(ctx, a);
         changed();
+    }
+
+    // ─── Menú: empezar desde el reloj ───────────────────────────────────
+
+    synchronized void onMenu(JSONObject m) {
+        if (m == null && menu == null) return;
+        if (m != null && menu != null && m.optLong("ts") == menu.optLong("ts")) return;
+        menu = m;
+        changed();
+    }
+
+    synchronized boolean hasMenu() { return menu != null; }
+
+    private boolean startedHere() {
+        return snapshot != null && local != null && !local.has("endId") && local.optString("sid").equals(snapshot.optString("sid"));
+    }
+
+    /** Fecha de las sesiones: en UTC, como en la app del móvil. */
+    static String today() {
+        return java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString();
+    }
+
+    /** Últimos entrenos: los que sabe el móvil y el terminado aquí si aún no lo sabe. */
+    private List<JSONObject> recent() {
+        List<JSONObject> out = new ArrayList<>();
+        JSONArray r = menu != null ? menu.optJSONArray("recent") : null;
+        boolean known = lastDone == null;
+        for (int i = 0; r != null && i < r.length(); i++) {
+            JSONObject s = r.optJSONObject(i);
+            if (s == null) continue;
+            out.add(s);
+            // Con uno más nuevo en el móvil, el de aquí ya no cuenta.
+            if (!known) {
+                int c = s.optString("date").compareTo(lastDone.optString("date"));
+                known = c > 0 || (c == 0 && s.optInt("day", -1) == lastDone.optInt("day", -2));
+            }
+        }
+        if (!known) out.add(0, lastDone);
+        return out;
+    }
+
+    /** Días de la rutina que se pueden empezar, en orden desde el que toca (sin el ya hecho hoy). */
+    synchronized List<JSONObject> menuDays() {
+        List<JSONObject> out = new ArrayList<>();
+        JSONArray days = menu != null ? menu.optJSONArray("days") : null;
+        if (days == null) return out;
+        List<JSONObject> recent = recent();
+        int count = Math.max(1, menu.optInt("count", days.length()));
+        int next = !recent.isEmpty() && recent.get(0) == lastDone ? (lastDone.optInt("day") + 1) % count : menu.optInt("next");
+        String today = today();
+        for (int k = 0; k < count; k++) {
+            int want = (next + k) % count;
+            boolean done = false;
+            for (JSONObject s : recent) if (today.equals(s.optString("date")) && s.optInt("day", -1) == want) done = true;
+            for (int i = 0; i < days.length() && !done; i++) {
+                JSONObject d = days.optJSONObject(i);
+                if (d != null && d.optInt("day", -1) == want) out.add(d);
+            }
+        }
+        return out;
+    }
+
+    /** Nombre del entreno hecho hoy, o null. */
+    synchronized String doneToday() {
+        JSONArray days = menu != null ? menu.optJSONArray("days") : null;
+        if (days == null) return null;
+        for (JSONObject s : recent()) {
+            if (!today().equals(s.optString("date"))) continue;
+            for (int i = 0; i < days.length(); i++) {
+                JSONObject d = days.optJSONObject(i);
+                if (d != null && d.optInt("day", -1) == s.optInt("day", -2)) return d.optString("name");
+            }
+        }
+        return null;
+    }
+
+    /** El último se hizo aquí y la app del móvil aún no lo ha guardado. */
+    synchronized boolean waitingPhone() {
+        List<JSONObject> r = recent();
+        return lastDone != null && !r.isEmpty() && r.get(0) == lastDone;
+    }
+
+    synchronized int weekGoal() { return menu != null ? Math.max(1, menu.optInt("goal", 4)) : 4; }
+
+    /** Entrenos de esta semana (desde el lunes). */
+    synchronized int weekDone() {
+        String monday = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).toString();
+        int n = 0;
+        for (JSONObject s : recent()) if (s.optString("date").compareTo(monday) >= 0) n++;
+        return n;
+    }
+
+    /**
+     * "Empezar" en el reloj: el entreno sale de lo que el móvil dejó preparado y
+     * se le avisa. Desde aquí es un entreno normal; si el móvil no está, las
+     * series le llegan cuando vuelva a conectarse.
+     */
+    synchronized boolean startDay(JSONObject day) {
+        JSONObject plan = day != null ? day.optJSONObject("plan") : null;
+        if (snapshot != null || plan == null) return false;
+        long now = System.currentTimeMillis();
+        long id = Math.max(now, lastId() + 1);
+        String date = today();
+        String sid = day.optInt("day") + "-" + date;
+        JSONObject a = new JSONObject();
+        try {
+            JSONObject snap = new JSONObject(plan.toString());
+            snap.put("sid", sid);
+            snap.put("ack", 0);
+            snap.put("ts", now);
+            a.put("id", id);
+            a.put("sid", sid);
+            a.put("type", "start");
+            a.put("day", day.optInt("day"));
+            a.put("date", date);
+            a.put("at", now);
+            a.put("session", day.optJSONObject("session"));
+            local = new JSONObject().put("sid", sid).put("id", id);
+            snapshot = snap;
+        } catch (JSONException e) {
+            return false;
+        }
+        pending = new JSONArray();
+        rest = null;
+        finishing = null;
+        PhoneLink.send(ctx, a);
+        changed();
+        return true;
     }
 
     /** Siguiente canción en el móvil. Como el descanso, no espera confirmación. */

@@ -57,6 +57,8 @@ public class RestTimerService extends Service {
     /** Entreno con reloj: extra "active". Ver goIdle(). */
     static final String ACTION_SESSION = "com.rodrigohm.ironlog.REST_SESSION";
     static final String EXTRA_ACTIVE = "active";
+    /** Cambia lo que toca después sin tocar la cuenta atrás (WatchBrain). */
+    static final String ACTION_TEXT = "com.rodrigohm.ironlog.REST_TEXT";
 
     static final String EXTRA_END_AT = "endAt";
     static final String EXTRA_TITLE = "title";
@@ -178,6 +180,14 @@ public class RestTimerService extends Service {
             boolean wasResting = endAt > 0;
             stopOrIdle();
             if (wasResting) publishRest("cancel");
+        } else if (ACTION_TEXT.equals(action)) {
+            String text = valueOr(intent.getStringExtra(EXTRA_LAST_TEXT), "");
+            if (endAt > 0 && exercise.equals(intent.getStringExtra(EXTRA_EXERCISE)) && !text.equals(lastText)) {
+                if (!lastText.isEmpty()) body = body.replace(lastText, text);
+                lastText = text;
+                refreshNotification();
+                publishRest("changed");
+            }
         } else if (ACTION_SESSION.equals(action)) {
             watchSession = intent.getBooleanExtra(EXTRA_ACTIVE, false);
             if (endAt <= 0) {
