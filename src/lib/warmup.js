@@ -16,7 +16,7 @@ const num = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 const isDone = (st) => num(st?.kg) !== null && num(st?.reps) !== null;
-const usesBodyweight = (name) => /lastrad|dominada/i.test(name ?? '');
+export const usesBodyweight = (name) => /lastrad|dominada/i.test(name ?? '');
 
 /** Series de aproximación para `kg` de trabajo: [{ kg, reps }]. */
 export function warmupSets(exDef, history, kg) {

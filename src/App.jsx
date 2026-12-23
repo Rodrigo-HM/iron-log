@@ -11,6 +11,7 @@ import { LoginView } from './views/LoginView';
 import { SpotifyMiniPlayer } from './components/SpotifyMiniPlayer';
 import { UpdateBanner } from './components/UpdateBanner';
 import { CoachCard, CoachView, useCoachMessages } from './components/Coach';
+import { deloadWeek } from './lib/deload';
 import { DiaryTodoCard } from './components/DiaryTodo';
 import { handleAuthCallback } from './lib/spotify';
 import { supabase } from './lib/supabase';
@@ -66,6 +67,7 @@ export default function App() {
   );
   const { toast, showToast, hideToast } = useToast();
   const coach = useCoachMessages();
+  const deload = deloadWeek(coach.messages); // semana de descarga aceptada, o null
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
 
@@ -292,6 +294,7 @@ export default function App() {
         sessions={sessions}
         settings={settings}
         existingSession={existingSession}
+        deload={deload}
         onSave={handleSaveSession}
         onBack={handleBackFromSession}
       />
@@ -311,6 +314,7 @@ export default function App() {
         settings={settings}
         activeRoutine={activeRoutine}
         activeSessionDayIndex={activeSessionDayIndex}
+        deload={deload}
         onOpenWorkout={handleOpenWorkout}
         onGoToRoutines={() => setTab('routines')}
         showToast={showToast}

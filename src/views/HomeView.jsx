@@ -71,7 +71,7 @@ function WorkoutCard({ day, dayIndex, isNext, isInProgress, isDisabled, lastDate
   );
 }
 
-export function HomeView({ sessions, settings, activeRoutine, activeSessionDayIndex, onOpenWorkout, onGoToRoutines }) {
+export function HomeView({ sessions, settings, activeRoutine, activeSessionDayIndex, deload, onOpenWorkout, onGoToRoutines }) {
   if (!activeRoutine) {
     return (
       <div className="page">
@@ -98,6 +98,13 @@ export function HomeView({ sessions, settings, activeRoutine, activeSessionDayIn
   return (
     <div className="page">
       <WeeklyProgress sessions={sessions} weeklyGoal={settings.weeklyGoal} />
+
+      {deload && (
+        <div className="deload-banner">
+          <strong>Semana de descarga</strong> hasta el {new Date(`${deload.to}T12:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}.
+          Tus entrenos salen con la mitad de series y el 90 % del peso.
+        </div>
+      )}
 
       <div className="routine-header-row">
         <div className="routine-header-name">{activeRoutine.name}</div>

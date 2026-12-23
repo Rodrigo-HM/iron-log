@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  cacheCoachMessages,
   getCoachMessages,
   loadCachedCoachMessages,
   markCoachMessagesRead,
@@ -212,7 +213,14 @@ export function CoachView({ messages, setMessages, refresh, onBack, showToast })
   const handleRespond = async (id, status, note) => {
     try {
       await respondCoachProposal(id, status, note);
-      setMessages(prev => prev.map(m => (m.id === id ? { ...m, status, response_note: note || null } : m)));
+      setMessages(prev => {
+        // Con la fecha y guardado en el móvil: una descarga aceptada vale ya y también sin red.
+        const next = prev.map(m => (m.id === id
+          ? { ...m, status, response_note: note || null, responded_at: m.status === status ? m.responded_at : new Date().toISOString() }
+          : m));
+        cacheCoachMessages(next);
+        return next;
+      });
       showToast?.(status === 'accepted' ? 'Aceptada: el entrenador la aplicará ✓' : 'Rechazada ✓');
     } catch (err) {
       showToast?.('No se pudo guardar: ' + (err?.message ?? 'sin conexión'));

@@ -48,6 +48,7 @@ src/
     workouts.js        — WORKOUTS hardcodeado (plantilla), helpers de secuencia
     progression.js     — lógica de sugerencia de peso con escala de esfuerzo
     warmup.js         — series de aproximación (solo se enseñan, no se guardan)
+    deload.js         — semana de descarga: propuesta aceptada `descarga-AAAA-MM-DD`, mitad de series y 90 % (sesión con isDeload)
     progress.js       — estado de cada ejercicio (3 últimas sesiones frente a las 3 anteriores); solo informa, no toca el objetivo
     jefit-import.js    — importar histórico desde Jefit CSV
     claude-export.js   — exportar resumen de sesiones

@@ -1683,7 +1683,42 @@ input[type="checkbox"]:checked::after {
   font-size: 12px;
   color: var(--blue);
   line-height: 1.5;
-  text-align: center;
+}
+
+.exercise-goal.deload {
+  background: rgba(96, 165, 250, 0.1);
+  border-color: rgba(96, 165, 250, 0.4);
+}
+
+.exercise-goal.deload .exercise-goal-reason {
+  color: var(--blue);
+}
+
+.deload-switch {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 12px;
+  min-height: 40px;
+  background: none;
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  border-radius: 4px;
+  color: var(--blue);
+  font: inherit;
+  cursor: pointer;
+}
+
+.deload-link {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin: -6px 0 10px;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .deload-modal-overlay {

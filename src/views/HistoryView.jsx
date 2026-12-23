@@ -14,7 +14,7 @@ function SessionSummary({ session }) {
   return (
     <div className="cal-summary">
       {session.isDeload && (
-        <div className="cal-summary-deload">🪶 Sesión de deload</div>
+        <div className="cal-summary-deload">Sesión de descarga</div>
       )}
       {session.exercises.map((ex, i) => {
         const validSets = ex.sets.filter(s => s.kg && s.reps);

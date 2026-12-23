@@ -518,6 +518,10 @@ export function loadCachedCoachMessages() {
   try { return JSON.parse(localStorage.getItem(COACH_CACHE_KEY) ?? '[]'); } catch { return []; }
 }
 
+export function cacheCoachMessages(messages) {
+  try { localStorage.setItem(COACH_CACHE_KEY, JSON.stringify(messages)); } catch {}
+}
+
 export async function getCoachMessages() {
   const { data, error } = await supabase
     .from('coach_messages')
@@ -529,7 +533,7 @@ export async function getCoachMessages() {
     if (error.code === '42P01' || /coach_messages/.test(error.message ?? '')) return [];
     throw error;
   }
-  try { localStorage.setItem(COACH_CACHE_KEY, JSON.stringify(data)); } catch {}
+  cacheCoachMessages(data);
   return data;
 }
 

@@ -9,35 +9,38 @@ import { mainExerciseName } from '../components/CheckInForm';
 import { computeTarget, fmtKg, workingSets } from '../lib/target';
 import { needsWarmup, warmupSets } from '../lib/warmup';
 import { restWarnings } from '../lib/recovery';
+import { deloadSetCount, deloadTarget } from '../lib/deload';
 import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../lib/restTimer';
 import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet, buildWatchSnapshot } from '../lib/watch';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────
 
-function getInitialSets(exDef) {
+function getInitialSets(exDef, isDeload = false) {
   const sets = [];
+  const count = (n) => (isDeload ? deloadSetCount(n, exDef.type) : n);
   if (exDef.scheme === 'topback') {
     sets.push({ kg: '', reps: '', effort: null, isTopSet: true });
-    for (let i = 0; i < exDef.backSets; i++) {
+    for (let i = 0; i < count(exDef.backSets); i++) {
       sets.push({ kg: '', reps: '', effort: null, isBackOff: true });
     }
   } else {
-    for (let i = 0; i < exDef.sets; i++) {
+    for (let i = 0; i < count(exDef.sets); i++) {
       sets.push({ kg: '', reps: '', effort: null });
     }
   }
   return sets;
 }
 
-function buildEmptySession(day, dayIndex) {
+function buildEmptySession(day, dayIndex, isDeload = false) {
   return {
     date: new Date().toISOString().split('T')[0],
     workoutId: dayIndex,
+    ...(isDeload ? { isDeload: true } : {}),
     exercises: (day.exercises ?? []).map(ex => ({
       name: ex.name,
       type: ex.type,
       scheme: ex.scheme || null,
-      sets: getInitialSets(ex)
+      sets: getInitialSets(ex, isDeload)
     }))
   };
 }
@@ -193,7 +196,7 @@ function GoalBox({ target, lastSession, adjusted }) {
   if (!target) return null;
   const last = lastSummary(lastSession);
   return (
-    <div className={`exercise-goal${target.stale ? ' stale' : ''}`}>
+    <div className={`exercise-goal${target.stale ? ' stale' : ''}${target.deload ? ' deload' : ''}`}>
       <div className="exercise-goal-text">{target.text}</div>
       <div className="exercise-goal-reason">{target.reason}</div>
       {adjusted && <div className="exercise-goal-now">Ahora te quedan: {adjusted}</div>}
@@ -322,10 +325,10 @@ function EffortSelector({ value, prevValue, onChange }) {
 
 // ─── SUGGESTION BOX ──────────────────────────────────────────────────────
 
-function ExerciseTarget({ exDef }) {
+function ExerciseTarget({ exDef, deloadSets }) {
   const label = exDef.scheme === 'topback'
     ? `Top ${exDef.topReps[0]}-${exDef.topReps[1]} · Back ${exDef.backReps[0]}-${exDef.backReps[1]} × ${exDef.backSets} · Descanso ${Math.round((exDef.restBetweenSets ?? 150) / 60)}min`
-    : `${exDef.sets ?? '?'} × ${exDef.reps[0]}-${exDef.reps[1]} reps · Descanso ${Math.round((exDef.restBetweenSets ?? 120) / 60)}min`;
+    : `${deloadSets ?? exDef.sets ?? '?'} × ${exDef.reps[0]}-${exDef.reps[1]} reps · Descanso ${Math.round((exDef.restBetweenSets ?? 120) / 60)}min`;
   return <div className="exercise-target">{label}</div>;
 }
 
@@ -455,7 +458,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -467,9 +470,12 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
   }, [forceActive?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const target = useMemo(() => {
-    if (!targetsEnabled || isDeloadSession) return null;
+    if (isDeloadSession) {
+      try { return deloadTarget(exDef, history, { dayIndex, nSets: exercise.sets.length, bodyWeight }); } catch { return null; }
+    }
+    if (!targetsEnabled) return null;
     try { return computeTarget(exDef, history, { dayIndex, phase, trainingDates }); } catch { return null; }
-  }, [targetsEnabled, isDeloadSession, exDef, history, dayIndex, phase, trainingDates]);
+  }, [targetsEnabled, isDeloadSession, exercise.sets.length, bodyWeight, exDef, history, dayIndex, phase, trainingDates]);
 
   const lastKg = useMemo(() => workingSets(lastSession?.sets).w, [lastSession]);
   const warmups = warmup ? warmupSets(exDef, history, target?.sets?.[0]?.kg ?? lastKg) : [];
@@ -510,7 +516,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
           {supersetWith && <div className="superset-tag">⇄ Superserie con {supersetWith}</div>}
           {!expanded && (
             <div className="exercise-collapsed-info">
-              {isCompleted ? <span className="collapsed-done">✓ completado</span> : doneSets > 0 ? `${doneSets}/${totalSets} series` : `${totalSets} series`}
+              {isCompleted ? <span className="collapsed-done">✓ completado</span> : doneSets > 0 ? `${doneSets}/${totalSets} series` : `${totalSets} ${totalSets === 1 ? 'serie' : 'series'}`}
               {isActive && timerSeconds !== null && <span className="collapsed-timer"> · descansando</span>}
             </div>
           )}
@@ -536,7 +542,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
 
       {expanded && (
         <div className="exercise-body">
-          <ExerciseTarget exDef={exDef} />
+          <ExerciseTarget exDef={exDef} deloadSets={isDeloadSession ? exercise.sets.length : undefined} />
           <GoalBox target={target} lastSession={lastSession} adjusted={started ? adjustedSummary(exercise, target, goalAt) : ''} />
           <PrevNote history={history} />
           <WarmupBox sets={warmups} />
@@ -599,16 +605,15 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
 
 // ─── SESSION VIEW ─────────────────────────────────────────────────────────
 
-export function SessionView({ day, dayIndex, sessions, settings, existingSession, onSave, onBack }) {
+export function SessionView({ day, dayIndex, sessions, settings, existingSession, deload, onSave, onBack }) {
   const [session, setSession] = useState(() =>
-    existingSession ? JSON.parse(JSON.stringify(existingSession)) : buildEmptySession(day, dayIndex)
+    existingSession ? JSON.parse(JSON.stringify(existingSession)) : buildEmptySession(day, dayIndex, !!deload)
   );
   const [started, setStarted] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [timerState, setTimerState] = useState({ seconds: null, key: 0, exIdx: null, endAt: null });
   const timerRef = useRef(null); // { seconds, exIdx, endAt } del descanso en curso, se guarda con la sesión
   const [expandedIdx, setExpandedIdx] = useState(0);
-  const [deloadPrompt, setDeloadPrompt] = useState(null);
   const [resumePrompt, setResumePrompt] = useState(null);
   // Avisos en directo tras cada serie (src/lib/live.js). Activados por defecto.
   const [liveEnabled] = useState(() => localStorage.getItem('live_tips_enabled') !== 'false');
@@ -738,12 +743,23 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elapsed]);
 
-  const deloadInfo = null; // el aviso de descarga lo decide el entrenador (informe del lunes)
+  // Semana de descarga (src/lib/deload.js): el entreno sale ya recortado y,
+  // antes de empezar, puede elegir hacerlo normal.
+  const deloadChosenRef = useRef(false);
+  const setDeloadMode = (on) => setSession(prev => {
+    const next = buildEmptySession(day, dayIndex, on);
+    next.exercises.forEach((ex, i) => { if (prev.exercises[i]?.note) ex.note = prev.exercises[i].note; });
+    return next;
+  });
+  // La respuesta puede llegar de la nube con la vista ya abierta.
+  useEffect(() => {
+    if (existingSession || startedRef.current || deloadChosenRef.current || !!session.isDeload === !!deload) return;
+    setDeloadMode(!!deload);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!deload]);
+  const bodyWeight = parseFloat(String(settings?.bodyWeight ?? '').replace(',', '.')) || 0;
 
-  const beginSession = (isDeload) => {
-    if (isDeload) {
-      setSession(prev => ({ ...prev, isDeload: true }));
-    }
+  const handleStart = () => {
     setStarted(true);
     startTimeRef.current = Date.now();
     intervalRef.current = setInterval(() => {
@@ -751,24 +767,6 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     }, 1000);
     ensureTimerPermissions();
     keepScreenOn(true);
-  };
-
-  const handleStart = () => {
-    if (deloadInfo && !existingSession) {
-      setDeloadPrompt(deloadInfo);
-      return;
-    }
-    beginSession(false);
-  };
-
-  const handleDeloadConfirm = () => {
-    setDeloadPrompt(null);
-    beginSession(true);
-  };
-
-  const handleDeloadDecline = () => {
-    setDeloadPrompt(null);
-    beginSession(false);
   };
 
   const updateSet = useCallback((exIdx, setIdx, field, value) => {
@@ -1009,7 +1007,10 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     if (!watchOn || !started || watchEndedRef.current) return;
     const defAt = (i) => (day.exercises ?? []).find(d => d.name === session.exercises[i]?.name) ?? (day.exercises ?? [])[i] ?? {};
     const targetAt = (i) => {
-      if (!targetsEnabled || session.isDeload) return null;
+      if (session.isDeload) {
+        try { return deloadTarget(defAt(i), watchHistories[i], { dayIndex, nSets: session.exercises[i].sets.length, bodyWeight }); } catch { return null; }
+      }
+      if (!targetsEnabled) return null;
       try { return computeTarget(defAt(i), watchHistories[i], { dayIndex, phase: settings?.phase, trainingDates }); } catch { return null; }
     };
     const startIdx = timerState.exIdx ?? expandedIdx;
@@ -1032,7 +1033,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       startIdx,
       ack: watchAck,
     }));
-  }, [watchOn, started, session, timerState.exIdx, expandedIdx, watchAck, watchHistories, targetsEnabled, day, watchSid, dayIndex, settings?.phase]);
+  }, [watchOn, started, session, timerState.exIdx, expandedIdx, watchAck, watchHistories, targetsEnabled, day, watchSid, dayIndex, settings?.phase, bodyWeight]);
 
   const endWatch = () => {
     watchEndedRef.current = true;
@@ -1181,10 +1182,16 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
         )}
       </div>
 
-      {started && session.isDeload && (
+      {session.isDeload ? (
         <div className="deload-banner">
-          🪶 Sesión de deload — 80% del peso, sin llegar al fallo. No afecta a tus próximas sesiones.
+          <strong>Entreno de descarga.</strong> Mitad de series, 90 % del peso y todo Fácil. No cuenta para tus
+          próximos objetivos: después vuelves al peso de siempre.
+          {!started && !existingSession && (
+            <button className="deload-switch" onClick={() => { deloadChosenRef.current = true; setDeloadMode(false); }}>Hoy, entreno normal</button>
+          )}
         </div>
+      ) : deload && !started && !existingSession && (
+        <div className="deload-banner">Estás en semana de descarga, pero hoy has elegido entreno normal.</div>
       )}
 
       {!session.isDeload && restNotices
@@ -1199,6 +1206,11 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
           Iniciar entrenamiento
         </button>
       )}
+      {!started && !resumePrompt && !existingSession && !session.isDeload && (
+        <button className="deload-link" onClick={() => { deloadChosenRef.current = true; setDeloadMode(true); }}>
+          Hacer hoy un entreno de descarga
+        </button>
+      )}
 
       {resumePrompt && (
         <div className="deload-modal-overlay">
@@ -1210,24 +1222,6 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             <div className="deload-modal-buttons">
               <button className="secondary-btn" onClick={discardResume}>Empezar de cero</button>
               <button className="primary-btn" onClick={resumeSession}>Retomar</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {deloadPrompt && (
-        <div className="deload-modal-overlay" onClick={handleDeloadDecline}>
-          <div className="deload-modal" onClick={e => e.stopPropagation()}>
-            <div className="deload-modal-title">Deload recomendado</div>
-            <div className="deload-modal-text">
-              {deloadPrompt.reason} Te recomendamos hacer hoy una sesión más ligera (80% del peso, sin llegar al fallo).
-            </div>
-            <div className="deload-modal-text" style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 8 }}>
-              No afectará a tus próximas sesiones — la app retomará tu peso anterior.
-            </div>
-            <div className="deload-modal-buttons">
-              <button className="secondary-btn" onClick={handleDeloadDecline}>No, entreno normal</button>
-              <button className="primary-btn" onClick={handleDeloadConfirm}>Sí, hacer deload</button>
             </div>
           </div>
         </div>
@@ -1249,6 +1243,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             trainingDates={trainingDates}
             started={started}
             isDeloadSession={!!session.isDeload}
+            bodyWeight={bodyWeight}
             targetsEnabled={targetsEnabled}
             liveEnabled={liveEnabled}
             warmup={warmupEnabled && !session.isDeload && needsWarmup(session.exercises, i, started)}
