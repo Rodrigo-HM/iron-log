@@ -637,6 +637,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const timerRef = useRef(null); // { seconds, exIdx, endAt } del descanso en curso, se guarda con la sesión
   const [expandedIdx, setExpandedIdx] = useState(0);
   const [resumePrompt, setResumePrompt] = useState(null);
+  const [resumed, setResumed] = useState(0); // al retomar, las tarjetas se montan de nuevo con lo ya hecho
   // Avisos en directo tras cada serie (src/domain/live.js). Activados por defecto.
   const [liveEnabled] = useState(() => isOn('live'));
   // Fechas de todas las sesiones guardadas (para detectar pausas generales en el objetivo).
@@ -667,6 +668,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
 
   const doResume = useCallback((saved) => {
     setSession(saved.session);
+    setResumed(n => n + 1);
     const t = saved.timer;
     if (t && t.endAt && t.endAt > Date.now()) {
       timerRef.current = t;
@@ -1247,7 +1249,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
         const lastSession = history.length > 0 ? history[0] : null;
         return (
           <ExerciseCard
-            key={i}
+            key={`${resumed}-${i}`}
             exercise={ex}
             exDef={exDef}
             history={history}

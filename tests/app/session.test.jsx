@@ -1,0 +1,329 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { SessionView } from '../../src/views/SessionView';
+import { cancelRest } from '../../src/adapters/restTimer';
+import { setOn } from '../../src/adapters/preferences';
+import { resetDb } from '../fakes/supabase';
+import { resetPhone } from '../fakes/capacitor';
+import { CURL, isoDaysAgo, PRESS, ROW, same, session } from '../fakes/training';
+
+// La pantalla del entreno usada con el dedo (lo del reloj, en app.test.jsx).
+vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
+vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
+
+const DAY = { name: 'Empuje', exercises: [PRESS, CURL] };
+const SUPERSET = { name: 'Brazos', exercises: [{ ...PRESS, supersetNext: true }, CURL, ROW] };
+const HISTORY = [session(isoDaysAgo(7), 0, { 'Press inclinado': same(3, 60, 9, 'hard'), 'Curl polea': same(3, 20, 11, 'hard') })];
+
+let onSave, onBack;
+beforeEach(() => { resetPhone({ native: false }); resetDb(); onSave = vi.fn(); onBack = vi.fn(); });
+afterEach(async () => { await cancelRest(); vi.useRealTimers(); });
+
+const open = (props = {}) => render(
+  <SessionView day={DAY} dayIndex={0} sessions={HISTORY} settings={{ phase: 'cut', bodyWeight: 80 }} onSave={onSave} onBack={onBack} {...props} />,
+);
+const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const begin = () => click('Iniciar entrenamiento');
+const start = (props) => { const v = open(props); begin(); return v; };
+
+const card = (i) => document.querySelectorAll('.exercise-card')[i];
+const isOpen = (i) => card(i).classList.contains('expanded');
+const row = (ex, si) => card(ex).querySelectorAll('.set-block')[si];
+const shown = (ex, si) => [...row(ex, si).querySelectorAll('.set-input')].map(x => x.textContent);
+const write = (ex, si, field, value) => {
+  const cell = () => row(ex, si).querySelectorAll('.set-input')[field];
+  fireEvent.click(cell());
+  fireEvent.change(cell(), { target: { value: String(value) } });
+  fireEvent.blur(cell());
+};
+const effort = (ex, si, name) => fireEvent.click(within(row(ex, si)).getByText(new RegExp(name)));
+const check = (ex, si) => fireEvent.click(row(ex, si).querySelector('.set-done-btn'));
+const doSet = (ex, si, kg, reps, how = 'Justo') => { write(ex, si, 0, kg); write(ex, si, 1, reps); effort(ex, si, how); check(ex, si); };
+
+const saved = () => JSON.parse(localStorage.getItem('iron_log_active_session'));
+const savedEx = (i) => saved().session.exercises[i];
+const goal = (ex) => card(ex).querySelector('.exercise-goal');
+
+describe('apuntar series', () => {
+  it('antes de empezar no se puede escribir; el objetivo sale en gris', () => {
+    open();
+    expect([0, 1, 2].map(si => shown(0, si))).toEqual([['60', '10'], ['60', '9'], ['60', '9']]);
+    fireEvent.click(row(0, 0).querySelectorAll('.set-input')[0]);
+    expect(row(0, 0).querySelector('input')).toBeNull();
+    expect(goal(0).textContent).toContain('Última vez: 60 × 9 · 9 · 9');
+  });
+
+  it('un toque acepta lo propuesto, y el ✓ no se activa hasta decir el esfuerzo', () => {
+    start();
+    row(0, 0).querySelectorAll('.set-input').forEach(cell => {
+      fireEvent.touchStart(cell, { touches: [{ clientY: 100 }] });
+      fireEvent.touchEnd(cell);
+    });
+    const ok = () => row(0, 0).querySelector('.set-done-btn');
+    expect(ok().disabled).toBe(true);
+    effort(0, 0, 'Justo');
+    expect(ok().disabled).toBe(false);
+    expect(savedEx(0).sets[0]).toEqual({ kg: '60', reps: '10', effort: 'hard' });
+  });
+
+  it('arrastrar sube el peso de disco en disco', () => {
+    start();
+    const cell = row(0, 0).querySelectorAll('.set-input')[0];
+    fireEvent.touchStart(cell, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(cell, { touches: [{ clientY: 58 }] });
+    fireEvent.touchEnd(cell);
+    expect(savedEx(0).sets[0].kg).toBe('65'); // dos saltos de 2,5
+  });
+
+  it('✓ pasa a la serie siguiente y arranca su descanso', () => {
+    start();
+    doSet(0, 0, 60, 10);
+    expect(row(0, 1).classList.contains('set-active')).toBe(true);
+    expect(saved().timer).toMatchObject({ seconds: 180, exIdx: 0, extra: 0 });
+    expect(card(0).querySelector('.rest-timer').textContent).toContain('3:00');
+  });
+
+  it('al acabar un ejercicio se abre el siguiente, con el descanso en él', () => {
+    start();
+    [0, 1, 2].forEach(si => doSet(0, si, 60, 9));
+    expect([isOpen(0), isOpen(1)]).toEqual([false, true]);
+    expect(card(0).textContent).toContain('✓ completado');
+    expect(saved().timer.exIdx).toBe(1);
+  });
+
+  it('«Al límite» en el mínimo: avisa, baja el peso de las que quedan y suma 30 s', () => {
+    start();
+    doSet(0, 0, 60, 8, 'Al límite');
+    expect(card(0).querySelector('.live-tip-label').textContent).toBe('AVISO · SERIE 1');
+    expect(shown(0, 1)[0]).toBe('57.5');
+    expect(goal(0).textContent).toContain('Ahora te quedan: 57,5 kg');
+    expect(saved().timer).toMatchObject({ seconds: 210, extra: 30 });
+    expect(card(0).querySelector('.timer-extra').textContent).toContain('+30 s');
+    click('¿Por qué?');
+    expect(card(0).querySelector('.live-tip-reason').textContent.length).toBeGreaterThan(20);
+  });
+
+  it('con los avisos apagados en Ajustes, ni avisa ni suma descanso', () => {
+    setOn('live', false);
+    start();
+    doSet(0, 0, 60, 8, 'Al límite');
+    expect(card(0).querySelector('.live-tip')).toBeNull();
+    expect(saved().timer).toMatchObject({ seconds: 180, extra: 0 });
+  });
+
+  it('añadir y quitar series, sin bajar nunca de una', () => {
+    start();
+    click('+ Serie');
+    expect(savedEx(0).sets).toHaveLength(4);
+    for (let i = 0; i < 3; i++) click('− Última');
+    expect(savedEx(0).sets).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: '− Última' })).toBeNull();
+  });
+});
+
+describe('descanso', () => {
+  it('±30 s se guarda y Saltar lo quita', async () => {
+    start();
+    doSet(0, 0, 60, 10);
+    const end = saved().timer.endAt;
+    await act(async () => click('+30s'));
+    expect(saved().timer.endAt).toBe(end + 30000);
+    await act(async () => click('Saltar'));
+    expect(saved().timer).toBeNull();
+    expect(card(0).querySelector('.rest-timer')).toBeNull();
+  });
+
+  it('al acabarse, desaparece', async () => {
+    vi.useFakeTimers();
+    start();
+    doSet(0, 0, 60, 10);
+    await act(async () => { await vi.advanceTimersByTimeAsync(181000); });
+    expect(card(0).querySelector('.rest-timer')).toBeNull();
+    expect(saved().timer).toBeNull();
+  });
+});
+
+describe('superseries', () => {
+  it('se pasa al otro ejercicio sin descanso; al acabar la vuelta se descansa y se vuelve', () => {
+    start({ day: SUPERSET });
+    expect(card(0).textContent).toContain('Superserie con Curl polea');
+    expect(card(1).textContent).toContain('Superserie con Press inclinado');
+    expect(card(2).textContent).not.toContain('Superserie');
+    doSet(0, 0, 60, 10);
+    expect([isOpen(1), saved().timer]).toEqual([true, null]);
+    doSet(1, 0, 20, 12);
+    expect(isOpen(0)).toBe(true);
+    expect(saved().timer).toMatchObject({ seconds: 90, exIdx: 0 });
+  });
+});
+
+describe('aproximación, notas y ajustes de la máquina', () => {
+  it('el check de la aproximación se recuerda', () => {
+    const v = start();
+    click('Aproximación hecha');
+    expect(savedEx(0).warmupDone).toBe(true);
+    v.unmount();
+    open();
+    expect(screen.queryByRole('button', { name: 'Aproximación hecha' })).toBeNull();
+  });
+
+  it('nota de hoy y nota de la última vez, que se puede dejar como ajuste fijo', () => {
+    const history = structuredClone(HISTORY);
+    history[0].exercises[0].note = 'Asiento 3';
+    start({ sessions: history });
+    expect(card(0).querySelector('.prev-note').textContent).toContain('Asiento 3');
+    click('Dejar como ajuste fijo');
+    expect(savedEx(0).setup).toBe('Asiento 3');
+    expect(card(0).querySelector('.setup-line').textContent).toContain('Asiento 3');
+
+    click('📝 Añadir nota');
+    const note = card(0).querySelector('textarea');
+    fireEvent.change(note, { target: { value: ' Bien ' } });
+    fireEvent.blur(note);
+    expect(savedEx(0).note).toBe('Bien');
+    fireEvent.change(note, { target: { value: '' } });
+    fireEvent.blur(note);
+    expect(savedEx(0)).not.toHaveProperty('note');
+  });
+
+  it('borrar un ajuste fijo lo guarda vacío, para que no vuelva', () => {
+    const history = structuredClone(HISTORY);
+    history[0].exercises[0].setup = 'Agarre neutro';
+    start({ sessions: history });
+    fireEvent.click(card(0).querySelector('.setup-line'));
+    const input = card(0).querySelector('.setup-input');
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(savedEx(0).setup).toBe('');
+  });
+});
+
+describe('semana de descarga', () => {
+  it('sale recortada; se puede elegir normal y volver, sin perder la nota', () => {
+    open({ deload: { from: isoDaysAgo(0) } });
+    expect(screen.getByText('Entreno de descarga.')).toBeTruthy();
+    const few = card(0).querySelectorAll('.set-block').length;
+    expect(few).toBeLessThan(3);
+    click('📝 Añadir nota');
+    fireEvent.change(card(0).querySelector('textarea'), { target: { value: 'Ojo' } });
+    fireEvent.blur(card(0).querySelector('textarea'));
+    click('Hoy, entreno normal');
+    expect(card(0).querySelectorAll('.set-block')).toHaveLength(3);
+    expect(card(0).querySelector('textarea').value).toBe('Ojo');
+    click('Hacer hoy un entreno de descarga');
+    expect(card(0).querySelectorAll('.set-block')).toHaveLength(few);
+  });
+});
+
+describe('poco descanso de un músculo', () => {
+  it('avisa hasta acabar ese ejercicio', () => {
+    // Pecho cada 4 días y ayer otra vez.
+    const sessions = [1, 5, 9, 13, 17, 21].map(n => session(isoDaysAgo(n), 0, { 'Press inclinado': same(3, 60, 9, 'hard') }));
+    start({ sessions });
+    expect(document.querySelector('.rest-warning-title').textContent).toContain('Poco descanso de');
+    [0, 1, 2].forEach(si => doSet(0, si, 60, 9));
+    expect(document.querySelector('.rest-warning')).toBeNull();
+  });
+});
+
+describe('dejarlo a medias', () => {
+  const half = (minutes) => {
+    const v = start();
+    doSet(0, 0, 60, 10);
+    v.unmount();
+    const s = saved();
+    s.lastInteractionAt = Date.now() - minutes * 60000;
+    if (minutes) s.timer.endAt = Date.now() - 1000;
+    localStorage.setItem('iron_log_active_session', JSON.stringify(s));
+  };
+
+  it('al volver enseguida sigue donde estaba, con su descanso', () => {
+    half(0);
+    open();
+    expect(shown(0, 0)).toEqual(['60', '10']);
+    expect(card(0).querySelector('.rest-timer')).toBeTruthy();
+    expect(row(0, 1).classList.contains('set-active')).toBe(true); // no vuelve a la serie 1
+    expect(screen.queryByText('Sesión a medias')).toBeNull();
+  });
+
+  it('pasada media hora pregunta: retomar', () => {
+    half(40);
+    open();
+    expect(screen.getByText('Sesión a medias')).toBeTruthy();
+    click('Retomar');
+    expect(shown(0, 0)).toEqual(['60', '10']);
+    expect(row(0, 1).classList.contains('set-active')).toBe(true);
+  });
+
+  it('pasada media hora pregunta: empezar de cero', () => {
+    half(40);
+    open();
+    click('Empezar de cero');
+    expect(saved()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Iniciar entrenamiento' })).toBeTruthy();
+  });
+
+  it('un entreno a medias de otro día no se mezcla con este', () => {
+    half(0);
+    open({ dayIndex: 1 });
+    expect(screen.getByRole('button', { name: 'Iniciar entrenamiento' })).toBeTruthy();
+  });
+
+  it('si Android esconde la app, queda guardado', () => {
+    start();
+    localStorage.removeItem('iron_log_active_session');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(saved()).toMatchObject({ dayIndex: 0 });
+  });
+});
+
+describe('terminar', () => {
+  it('sin series no guarda nada', () => {
+    start();
+    click('Guardar sesión');
+    expect(onSave).toHaveBeenCalledWith(null, 'Añade al menos una serie con datos');
+  });
+
+  it('confirma, guarda solo lo hecho, cuenta los récords y deja el diario pendiente', () => {
+    start();
+    doSet(0, 0, 62.5, 8);
+    doSet(0, 1, 60, 9);
+    click('Guardar sesión');
+    expect(screen.getByText(/2 series apuntadas/)).toBeTruthy();
+    click('Seguir entrenando');
+    expect(onSave).not.toHaveBeenCalled();
+    click('Guardar sesión');
+    click('Terminar y guardar');
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const [done, error, opts] = onSave.mock.calls[0];
+    expect(done.exercises.map(e => [e.name, e.sets.length])).toEqual([['Press inclinado', 2]]);
+    expect([error, opts]).toEqual([null, { stay: true }]);
+    expect(saved()).toBeNull();
+    expect(JSON.parse(localStorage.getItem('iron_log_diary_todo'))).toMatchObject([{ dayName: 'Empuje', mainExercise: 'Press inclinado', showHunger: true }]);
+    const text = document.body.textContent;
+    expect(text).toContain('¡Entreno completado!');
+    expect(text).toMatch(/1[.\s]?040/); // 62,5 × 8 + 60 × 9
+    expect(text).toContain('Press inclinado'); // récord de peso
+  });
+
+  it('descartar pide confirmación y no deja nada', () => {
+    start();
+    doSet(0, 0, 60, 10);
+    click('Descartar sesión');
+    click('Cancelar');
+    expect(onBack).not.toHaveBeenCalled();
+    click('Descartar sesión');
+    click('Descartar');
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(saved()).toBeNull();
+  });
+
+  it('corregir un entreno ya guardado: se guarda sin diario', () => {
+    open({ existingSession: { ...HISTORY[0], durationSeconds: 1800 } });
+    click('Guardar sesión');
+    click('Terminar y guardar');
+    expect(onSave.mock.calls[0]).toHaveLength(1);
+    expect(localStorage.getItem('iron_log_diary_todo')).toBeNull();
+  });
+});
