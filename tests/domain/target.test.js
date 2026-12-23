@@ -34,6 +34,24 @@ describe('objetivo del día: doble progresión', () => {
     expect(asked(target([past('2026-06-08', [[60, 8], [60, 7], [60, 6]])]))).toBe('60x8 60x8 60x7');
   });
 
+  it('si la primera iba sobrada y las otras no llegaron, reparte: no pide más reps en total', () => {
+    const after = (...r) => asked(target([past('2026-06-08', r.map(n => [60, n]))])).replaceAll('60x', '');
+    expect(after(10, 7, 7)).toBe('8 8 8');
+    expect(after(10, 8, 7)).toBe('9 8 8');
+    expect(after(10, 10, 7)).toBe('10 9 8');
+    expect(after(10, 6, 5)).toBe('8 7 6');
+    expect(after(9, 7, 6)).toBe('8 8 7'); // nadie baja del mínimo por ayudar a otra
+    expect(after(8, 8, 7)).toBe('8 8 8');
+  });
+
+  it('reparte también si la última vez tuvo que bajar de peso', () => {
+    const own = target([past('2026-06-08', [[60, 10], [60, 7], [50, 8]])]);
+    expect(asked(own)).toBe('60x8 60x8 60x8');
+    expect(own.reason).toBe('2 reps menos que la última vez en la 1.ª: guarda fuerzas para llegar a 8 en todas');
+    const live = target([past('2026-06-08', [[60, 10], [60, 7], [57.5, 8, null, { live: true }]])]);
+    expect(asked(live)).toBe('60x8 60x8 60x8');
+  });
+
   it('tope en todas: sube un salto y pide el mínimo', () => {
     const t = target([past('2026-06-08', same(3, 60, 10, 'hard'))]);
     expect(asked(t)).toBe('62.5x8 62.5x8 62.5x8');
