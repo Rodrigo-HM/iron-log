@@ -76,32 +76,18 @@ describe('entreno en curso', () => {
   });
 });
 
-describe('rutinas, ajustes y copias', () => {
+describe('rutinas y ajustes', () => {
   it('solo hay una rutina activa', async () => {
     const a = await storage.saveRoutine({ name: 'A', days: [] }), b = await storage.saveRoutine({ name: 'B', days: [] });
     await storage.setActiveRoutine(a);
     await storage.setActiveRoutine(b);
     expect((await storage.getAllRoutines()).map(r => [r.name, r.isActive])).toEqual([['A', false], ['B', true]]);
   });
-  it('ajuste sin guardar: el de por defecto', async () => {
-    expect(await storage.getSetting('phase', 'bulk')).toBe('bulk');
-    await storage.setSetting('phase', 'cut');
-    await storage.setSetting('weekly_goal', 5);
-    expect(await storage.getSetting('phase', 'bulk')).toBe('cut');
+  it('ajuste sin guardar: el de por defecto; guardar uno no toca los demás', async () => {
+    expect(await storage.getSettings()).toEqual(storage.DEFAULT_SETTINGS);
+    await storage.saveSettings({ phase: 'cut', height: 170 });
+    await storage.saveSettings({ weeklyGoal: 5 });
+    expect(await storage.getSettings()).toEqual({ ...storage.DEFAULT_SETTINGS, phase: 'cut', height: 170, weeklyGoal: 5 });
     expect(db.tables.settings).toHaveLength(1);
-  });
-  it('exportar e importar deja lo mismo', async () => {
-    await storage.saveSession(one());
-    await storage.saveRoutine({ name: ROUTINE.name, days: ROUTINE.days });
-    const copy = await storage.exportAllData();
-    resetDb();
-    await storage.importAllData(copy);
-    expect((await storage.exportAllData()).sessions.map(s => s.exercises)).toEqual(copy.sessions.map(s => s.exercises));
-    expect(db.tables.routines.map(r => r.name)).toEqual([ROUTINE.name]);
-  });
-  it('un archivo que no es una copia no borra nada', async () => {
-    await storage.saveSession(one());
-    await expect(storage.importAllData({})).rejects.toThrow(/Formato inválido/);
-    expect(rows()).toHaveLength(1);
   });
 });

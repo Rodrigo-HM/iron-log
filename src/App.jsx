@@ -20,8 +20,9 @@ import { isOn, lastScreen, rememberScreen } from './adapters/preferences';
 import { chooseTheme, currentTheme } from './adapters/theme';
 import {
   getAllSessions,
-  getSetting,
-  setSetting,
+  getSettings,
+  saveSettings,
+  DEFAULT_SETTINGS,
   getAllRoutines,
   saveAppCache,
   loadAppCache,
@@ -41,15 +42,7 @@ import './styles/styles.css';
 import { refreshPushSubscription } from './adapters/webPush';
 import { clearWatch, onWatchAction, publishWatchMenu, takeWatchStart } from './adapters/watch';
 import { buildWatchMenu, dayContext, importWatchActions, mergeSaved } from './domain/watchBrain';
-import { mainExerciseName } from './components/CheckInForm';
-
-const DEFAULT_SETTINGS = {
-  bodyWeight: 87,
-  height: 0,
-  phase: 'bulk',
-  cutStart: '2026-05-15',
-  weeklyGoal: 4
-};
+import { mainExerciseName } from './domain/checkin';
 
 /** Ajustes que influyen en los pesos y los avisos (src/domain/watchBrain.js). */
 const brainOpts = (settings) => ({
@@ -134,13 +127,8 @@ export default function App() {
         const active = allRoutines.find(r => r.isActive) ?? null;
         setRoutines(allRoutines);
         setActiveRoutine(active);
-        const bodyWeight  = await getSetting('body_weight', DEFAULT_SETTINGS.bodyWeight);
-        const height      = await getSetting('height', DEFAULT_SETTINGS.height);
-        const phase       = await getSetting('phase', DEFAULT_SETTINGS.phase);
-        const cutStart    = await getSetting('cut_start', DEFAULT_SETTINGS.cutStart);
-        const weeklyGoal  = await getSetting('weekly_goal', DEFAULT_SETTINGS.weeklyGoal);
+        const newSettings = await getSettings();
         if (cancelled) return;
-        const newSettings = { bodyWeight, height, phase, cutStart, weeklyGoal };
         setSettings(newSettings);
         saveAppCache({ sessions: allSessions, routines: allRoutines, settings: newSettings });
       } catch (err) {
@@ -156,6 +144,14 @@ export default function App() {
     setSessions(allSessions);
     saveAppCache({ sessions: allSessions, routines: routinesRef.current, settings: settingsRef.current });
   }, []);
+
+  const refreshAll = useCallback(async () => {
+    const saved = await getSettings();
+    setSettings(saved);
+    settingsRef.current = saved; // lo usa la caché antes de volver a pintar
+    await refreshSessions();
+    await refreshRoutines();
+  }, [refreshSessions, refreshRoutines]);
 
   // Reintenta subir lo pendiente al volver la red o al volver a la app.
   useEffect(() => {
@@ -274,12 +270,14 @@ export default function App() {
 
   const handleSettingsChange = async (newSettings) => {
     setSettings(newSettings);
-    await setSetting('body_weight', newSettings.bodyWeight);
-    await setSetting('height', newSettings.height);
-    await setSetting('phase', newSettings.phase);
-    await setSetting('cut_start', newSettings.cutStart);
-    await setSetting('weekly_goal', newSettings.weeklyGoal);
-    saveAppCache({ sessions: sessionsRef.current, routines: routinesRef.current, settings: newSettings });
+    try {
+      await saveSettings(newSettings);
+      saveAppCache({ sessions: sessionsRef.current, routines: routinesRef.current, settings: newSettings });
+      return true;
+    } catch {
+      showToast('Sin conexión: el ajuste no se ha guardado');
+      return false;
+    }
   };
 
   const handleThemeChange = (id) => {
@@ -442,12 +440,13 @@ export default function App() {
     currentView = (
       <SettingsView
         sessions={sessions}
+        routines={routines}
         settings={settings}
         activeRoutine={activeRoutine}
         theme={theme.id}
         onThemeChange={handleThemeChange}
         onSettingsChange={handleSettingsChange}
-        onDataChange={async () => { await refreshSessions(); await refreshRoutines(); }}
+        onDataChange={refreshAll}
         showToast={showToast}
       />
     );

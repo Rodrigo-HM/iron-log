@@ -11,7 +11,7 @@ import { nextAfterSet, supersetGroup } from '../domain/watchSteps';
 import { buildEmptySession, dayContext, snapshotOf, applyTip, watchSid as sidOf, isDiscard } from '../domain/watchBrain';
 import { addSet, isDone, markWarmup, markWatchSet, removeSet, sessionSummary, setField, setNote, setSetup, watchRest, withDeload } from '../domain/session';
 import { SessionDone } from '../components/SessionDone';
-import { mainExerciseName } from '../components/CheckInForm';
+import { mainExerciseName } from '../domain/checkin';
 import { ExerciseCard } from '../components/session/ExerciseCard';
 import { RestWarning } from '../components/session/Notices';
 import { fmtTime } from '../components/session/time';

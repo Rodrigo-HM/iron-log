@@ -11,6 +11,7 @@ const fresh = () => ({
   menu: null,
   cleared: 0,       // veces que se le ha dicho "sin entreno"
   notificationColor: null,
+  files: [],        // lo guardado en Descargas
 });
 export const phone = fresh();
 export const resetPhone = (over = {}) => Object.assign(phone, fresh(), over);
@@ -45,6 +46,7 @@ const plugins = {
     },
   },
   RestTimer: { setColor: async ({ color }) => { phone.notificationColor = color; } },
+  FileSaver: { save: async ({ name, text }) => { phone.files.push({ name, text }); } },
   AppUpdater: { info: async () => ({ versionName: `1.0.${phone.versionCode}`, versionCode: phone.versionCode }) },
 };
 

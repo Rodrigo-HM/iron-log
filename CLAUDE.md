@@ -40,15 +40,19 @@ src/
     session.js       cambios del entreno en curso, descanso, resumen y textos
     routine.js       editar la rutina: tipos, reps, series, qué se puede guardar
     watchBrain.js · watchSteps.js         entreno del reloj (también con la app cerrada: dist/watch-brain.js)
+    backup.js        copias: qué archivo vale, qué se pregunta y qué se añade, cambia o borra
+    checkin.js       preguntas del diario y ejercicio principal
     machine.js · workouts.js · exercise-library.js · fun.js · jefit-import.js
     themes.js        colores de la app: el único sitio donde se definen
   adapters/    lo de fuera, un archivo por cada cosa
     supabase.js (cliente) · auth.js (cuenta) · storage.js (entrenos, rutinas, ajustes, diario, mensajes)
+    backup.js (exportar e importar) · saveFile.js (guardar un archivo en Descargas)
     preferences.js (interruptores, color y última pantalla, solo en este móvil) · theme.js (pinta el color)
     watch.js · restTimer.js · restNotification.js · webPush.js · spotify.js · updater.js · nativeAuth.js
   hooks/       gestos para los campos de peso y reps
   components/ · views/ · App.jsx     pantallas: piden a domain y adapters, no deciden reglas
     components/session/   piezas de la pantalla del entreno (tarjeta, serie, descanso, notas, avisos)
+    components/settings/  piezas de Ajustes (perfil, datos, actualización, entreno, avisos)
     components/routine/   piezas del editor de rutinas (día, ejercicio, campos, biblioteca)
 android/       app del móvil (app) y del reloj (wear)
 tests/         domain · adapters · app (la app entera) · fakes (Supabase y Android de mentira)
@@ -58,6 +62,7 @@ Normas (las comprueba `tests/arquitectura.test.js`):
 - `domain` solo importa de `domain`. Si una regla necesita un dato de fuera, se le pasa como parámetro.
 - `adapters` no importa pantallas.
 - Las pantallas no usan Supabase, Capacitor ni `localStorage`: se lo piden a `adapters`.
+- Al sustituir datos, primero se guarda lo nuevo y al final se borra lo que sobra: si la red falla a medias, no se pierde nada.
 - Un valor se define en un solo sitio (los colores, en `themes.js`).
 - Sin sobreingeniería: nada de clases, interfaces, inyectores ni capas nuevas para algo que tiene una sola versión. Una función con un nombre claro basta.
 - Al tocar un archivo muy grande (`SessionView.jsx`, `HistoryView.jsx`), saca a `domain` la regla que estés cambiando. No hagas grandes reescrituras sin que se pidan.
