@@ -628,6 +628,7 @@ button { font-family: inherit; }
   cursor: pointer;
   margin-bottom: 12px;
 }
+.primary-btn:disabled { opacity: 0.45; }
 
 .primary-btn:active { background: var(--accent-dim); }
 

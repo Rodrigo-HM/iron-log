@@ -2,12 +2,14 @@
 // Uso: vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
 
 export const USER = { id: 'u1', email: 'prueba@example.com' };
-export const db = { tables: {}, offline: false, user: USER };
+// `fail(tabla, acción, datos)`: true para que falle solo esa consulta.
+export const db = { tables: {}, offline: false, fail: null, user: USER };
 let ids = 0;
 
 export function resetDb(tables = {}) {
   ids = 0;
   db.offline = false;
+  db.fail = null;
   db.user = USER;
   db.tables = { sessions: [], settings: [], routines: [], coach_messages: [] };
   for (const [name, rows] of Object.entries(tables)) db.tables[name] = rows.map(r => ({ id: `${name}-${++ids}`, user_id: USER.id, ...r }));
@@ -18,7 +20,7 @@ function query(name) {
   const filters = [];
   let action = 'select', payload = null, one = null, order = null, limit = Infinity;
   const run = () => {
-    if (db.offline) return { data: null, error: new Error('sin red') };
+    if (db.offline || db.fail?.(name, action, payload)) return { data: null, error: new Error('sin red') };
     const table = (db.tables[name] ??= []);
     const hit = table.filter(r => filters.every(f => f(r)));
     let data = hit;
@@ -43,6 +45,7 @@ function query(name) {
     upsert: (row) => { action = 'upsert'; payload = row; return q; },
     delete: () => { action = 'delete'; return q; },
     eq: (k, v) => { filters.push(r => r[k] === v); return q; },
+    neq: (k, v) => { filters.push(r => r[k] !== v); return q; },
     is: (k, v) => { filters.push(r => (r[k] ?? null) === v); return q; },
     in: (k, list) => { filters.push(r => list.includes(r[k])); return q; },
     order: (by, { ascending = true } = {}) => { order = { by, ascending }; return q; },

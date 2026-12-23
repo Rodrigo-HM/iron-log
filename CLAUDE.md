@@ -38,6 +38,7 @@ src/
     warmup.js · recovery.js · deload.js   aproximación, poco descanso, semana de descarga
     progress.js · week.js                 pantalla de Progreso e informe semanal
     session.js       cambios del entreno en curso, descanso, resumen y textos
+    routine.js       editar la rutina: tipos, reps, series, qué se puede guardar
     watchBrain.js · watchSteps.js         entreno del reloj (también con la app cerrada: dist/watch-brain.js)
     machine.js · workouts.js · exercise-library.js · fun.js · jefit-import.js
     themes.js        colores de la app: el único sitio donde se definen
@@ -48,6 +49,7 @@ src/
   hooks/       gestos para los campos de peso y reps
   components/ · views/ · App.jsx     pantallas: piden a domain y adapters, no deciden reglas
     components/session/   piezas de la pantalla del entreno (tarjeta, serie, descanso, notas, avisos)
+    components/routine/   piezas del editor de rutinas (día, ejercicio, campos, biblioteca)
 android/       app del móvil (app) y del reloj (wear)
 tests/         domain · adapters · app (la app entera) · fakes (Supabase y Android de mentira)
 ```
@@ -58,7 +60,7 @@ Normas (las comprueba `tests/arquitectura.test.js`):
 - Las pantallas no usan Supabase, Capacitor ni `localStorage`: se lo piden a `adapters`.
 - Un valor se define en un solo sitio (los colores, en `themes.js`).
 - Sin sobreingeniería: nada de clases, interfaces, inyectores ni capas nuevas para algo que tiene una sola versión. Una función con un nombre claro basta.
-- Al tocar un archivo muy grande (`RoutinesView.jsx`, `SessionView.jsx`), saca a `domain` la regla que estés cambiando. No hagas grandes reescrituras sin que se pidan.
+- Al tocar un archivo muy grande (`SessionView.jsx`, `HistoryView.jsx`), saca a `domain` la regla que estés cambiando. No hagas grandes reescrituras sin que se pidan.
 
 ## Cómo se programa aquí: primero la prueba (TDD)
 1. Escribe la prueba de lo que se quiere y mira cómo **falla** por el motivo esperado.

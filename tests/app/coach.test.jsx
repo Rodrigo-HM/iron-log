@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { CoachCard, CoachView, useCoachMessages } from '../../src/components/Coach';
+import { deloadWeek } from '../../src/domain/deload';
+import { db, resetDb } from '../fakes/supabase';
+import { isoDaysAgo, ROUTINE, same, session } from '../fakes/training';
+
+vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
+vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
+
+const msg = (over) => ({ kind: 'info', title: 'Hola', body: 'Texto.', status: null, read_at: '2026-01-01', created_at: '2026-01-05T08:00:00Z', ref_date: null, proposal_ref: null, response_note: null, responded_at: null, applied_note: null, ...over });
+const PROPOSAL = msg({ kind: 'proposal', title: 'Subir el descanso', status: 'pending', proposal_ref: 'x-1' });
+let toast, card;
+
+function Screen() {
+  const coach = useCoachMessages();
+  if (card) return <CoachCard messages={coach.messages} onOpen={card} />;
+  return coach.messages.length || db.empty ? <CoachView {...coach} data={{ sessions: SESSIONS, routine: ROUTINE, bodyWeight: 80 }} showToast={toast} onBack={() => {}} /> : null;
+}
+const SESSIONS = [session(isoDaysAgo(3), 0, { 'Press inclinado': same(3, 60, 9, 'hard') })];
+const open = async (...messages) => { resetDb({ coach_messages: messages }); localStorage.clear(); const v = render(<Screen />); await act(async () => {}); return v; };
+const click = async (name) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+const row = (i = 0) => db.tables.coach_messages[i];
+const status = () => document.querySelector('.coach-status').textContent;
+beforeEach(() => { toast = vi.fn(); card = null; db.empty = false; });
+
+describe('propuestas', () => {
+  it('aceptar con un comentario lo guarda y lo deja dicho', async () => {
+    await open(PROPOSAL);
+    screen.getByText('Esperan tu respuesta');
+    fireEvent.change(screen.getByPlaceholderText(/Comentario/), { target: { value: '  mejor 90 s ' } });
+    await click('Aceptar');
+    expect(row()).toMatchObject({ status: 'accepted', response_note: 'mejor 90 s' });
+    expect(status()).toContain('Aceptada');
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('Aceptada'));
+  });
+
+  it('se puede cambiar de idea', async () => {
+    await open(PROPOSAL);
+    await click('Aceptar');
+    await click('Rechazar');
+    expect(row().status).toBe('rejected');
+    expect(status()).toBe('Rechazada');
+  });
+
+  it('una descarga aceptada vale en el acto y también sin red', async () => {
+    await open({ ...PROPOSAL, proposal_ref: `descarga-${isoDaysAgo(0)}` });
+    await click('Aceptar');
+    expect(deloadWeek(JSON.parse(localStorage.getItem('iron_log_coach_messages')))).not.toBeNull();
+  });
+
+  it('sin red avisa y sigue pendiente', async () => {
+    await open(PROPOSAL);
+    db.offline = true;
+    await click('Aceptar');
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('No se pudo guardar'));
+    expect(status()).toBe('Pendiente de tu respuesta');
+    expect(screen.getByRole('button', { name: 'Aceptar' }).disabled).toBe(false);
+  });
+
+  it('ya aplicada o caducada: dice qué se hizo y no se puede tocar', async () => {
+    for (const s of ['applied', 'expired']) {
+      const v = await open({ ...PROPOSAL, status: s, applied_note: 'Descanso a 90 s.' });
+      expect(document.querySelector('.coach-applied').textContent).toBe('Descanso a 90 s.');
+      expect(screen.queryByRole('button', { name: 'Aceptar' })).toBeNull();
+      v.unmount();
+    }
+  });
+});
+
+describe('mensajes', () => {
+  it('al abrirlos quedan leídos', async () => {
+    await open(msg({ read_at: null }), msg({ title: 'Otro', read_at: null, created_at: '2026-01-04' }));
+    await waitFor(() => expect(db.tables.coach_messages.every(m => m.read_at)).toBe(true));
+    await waitFor(() => expect(document.querySelectorAll('.coach-dot')).toHaveLength(0));
+  });
+
+  it('solo sale abierto el último; los demás, plegados con su primera frase', async () => {
+    await open(msg({ title: 'Nuevo', created_at: '2026-01-06' }), msg({ title: 'Viejo', body: '### Press\n60×8 @9 · 60×7 @10\n- **Sube** el descanso' }));
+    const items = [...document.querySelectorAll('.coach-msg-toggle')];
+    expect(items.map(b => b.getAttribute('aria-expanded'))).toEqual(['true', 'false']);
+    expect(items[1].querySelector('.coach-msg-preview').textContent).toBe('Sube el descanso');
+    fireEvent.click(items[1]);
+    expect(items[1].getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('las series salen como fichas con su esfuerzo; el resto, como texto', async () => {
+    await open(msg({ kind: 'session', body: 'Buen día.\n\n### Press\n60×8 @9 · 57,5×7 @10\n- Descansa más\n\nBase: consenso' }));
+    expect([...document.querySelectorAll('.coach-set')].map(s => [s.className, s.textContent])).toEqual([
+      ['coach-set effort-hard', '860 kgJusto'], ['coach-set effort-limit', '757,5 kgAl límite'],
+    ]);
+    expect(document.querySelector('.coach-finding-title').textContent).toBe('Press');
+    expect(document.querySelector('.coach-base').textContent).toBe('Base: consenso');
+  });
+
+  it('el informe semanal lleva los gráficos entre el primer apartado y los demás', async () => {
+    await open(msg({ kind: 'weekly', ref_date: isoDaysAgo(0), body: 'Semáforo: verde · vas bien\n**Resumen.** has entrenado.\n**Qué mirar.** el press.' }));
+    expect([...document.querySelectorAll('.coach-finding-title')].map(t => t.textContent)).toEqual(['Resumen', 'Qué mirar']);
+    expect(document.body.textContent).toContain('Has entrenado.');
+    expect(document.body.textContent).toContain('vas bien');
+  });
+
+  it('sin red salen los últimos guardados', async () => {
+    const v = await open(msg({ title: 'Guardado' }));
+    v.unmount();
+    db.offline = true;
+    render(<Screen />);
+    await act(async () => {});
+    screen.getByText('Guardado');
+  });
+
+  it('sin mensajes lo explica', async () => {
+    db.empty = true;
+    await open();
+    screen.getByText(/Aún no hay mensajes/);
+  });
+});
+
+describe('tarjeta de Inicio', () => {
+  it('cuenta los nuevos y las propuestas pendientes, y abre la pantalla', async () => {
+    card = vi.fn();
+    await open(msg({ title: 'Último', read_at: null, created_at: '2026-01-09' }), PROPOSAL, { ...PROPOSAL, read_at: null });
+    const b = document.querySelector('.coach-card');
+    expect(b.textContent).toContain('2 nuevos');
+    expect(b.textContent).toContain('2 propuestas esperan');
+    expect(b.querySelector('.coach-msg-title').textContent).toBe('Último');
+    fireEvent.click(b);
+    expect(card).toHaveBeenCalled();
+  });
+  it('sin mensajes no sale', async () => { card = vi.fn(); await open(); expect(document.querySelector('.coach-card')).toBeNull(); });
+});
