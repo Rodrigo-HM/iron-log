@@ -1,9 +1,11 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useLayoutEffect } from 'react';
 import { Line } from 'react-chartjs-2';
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip } from 'chart.js';
+import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Tooltip } from 'chart.js';
 import { getExerciseHistory } from '../lib/workouts';
+import { exercisePoints, routineTrends } from '../lib/progress';
+import { fmtKg } from '../lib/target';
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
 
 const DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -135,44 +137,159 @@ function formatSet(s) {
   return text;
 }
 
-function ExerciseDetail({ exerciseName, sessions, onBack }) {
-  const history = getExerciseHistory(sessions, exerciseName);
+const fmtReps = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 
-  const points = history.slice().reverse().map(h => {
-    const maxKg = Math.max(...h.sets.map(s => parseFloat(s.kg) || 0));
-    return { date: h.date, kg: maxKg };
-  });
+const STATUS = {
+  up:   { label: 'Avanzan', arrow: '↗', empty: 'Ninguno avanza ahora mismo.' },
+  same: { label: 'Igual',   arrow: '→', empty: 'Ninguno está igual.' },
+  down: { label: 'Bajan',   arrow: '↘', empty: 'Ninguno baja. Bien.' },
+};
 
-  const chartData = {
-    labels: points.map(p => formatDate(p.date)),
-    datasets: [{
-      label: 'Top kg',
-      data: points.map(p => p.kg),
-      borderColor: '#ff4500',
-      backgroundColor: 'rgba(255, 69, 0, 0.1)',
-      borderWidth: 2,
-      tension: 0.3,
-      pointRadius: 3,
-      pointBackgroundColor: '#ff4500',
-      fill: true
-    }]
-  };
+function Sparkline({ points, status }) {
+  const pts = points.slice(-10);
+  const W = 64, H = 26, P = 4;
+  const ys = pts.map(p => p.score);
+  const min = Math.min(...ys), max = Math.max(...ys);
+  // Con menos de un 6 % de diferencia no se estira la escala: si no, el ruido parece un cambio.
+  const span = Math.max(max - min, max * 0.06);
+  const mid = (max + min) / 2;
+  const x = (i) => P + (pts.length < 2 ? 0 : i * (W - 2 * P) / (pts.length - 1));
+  const y = (v) => H / 2 - (v - mid) / span * (H - 2 * P);
+  return (
+    <svg className={`spark ${status}`} width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      <polyline points={pts.map((p, i) => `${x(i).toFixed(1)},${y(p.score).toFixed(1)}`).join(' ')} />
+      <circle cx={x(pts.length - 1)} cy={y(ys[ys.length - 1])} r="3" />
+    </svg>
+  );
+}
 
-  const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: { legend: { display: false } },
-    scales: {
-      x: {
-        grid: { color: '#262626' },
-        ticks: { color: '#888', maxTicksLimit: 8, font: { family: 'JetBrains Mono', size: 10 } }
-      },
-      y: {
-        grid: { color: '#262626' },
-        ticks: { color: '#888', font: { family: 'JetBrains Mono', size: 10 } }
-      }
-    }
-  };
+function trendText({ before, now }) {
+  const a = `${fmtKg(before.kg)} kg × ${fmtReps(before.reps)}`;
+  const b = `${fmtKg(now.kg)} kg × ${fmtReps(now.reps)}`;
+  return a === b ? `${b}, sin cambios` : `${a} → ${b}`;
+}
+
+function TrendSection({ sessions, routine, settings, status, onStatus, onSelect }) {
+  const rows = useMemo(
+    () => routineTrends(sessions, routine, { bodyWeight: parseFloat(settings?.bodyWeight) || 0 }),
+    [sessions, routine, settings?.bodyWeight]
+  );
+  const known = rows.filter(r => r.status !== 'new');
+  if (!known.length) return null;
+  const by = (st) => known.filter(r => r.status === st)
+    .sort((a, b) => st === 'same' ? b.streak - a.streak : Math.abs(b.pct) - Math.abs(a.pct));
+  const shown = by(status);
+  const fresh = rows.filter(r => r.status === 'new');
+
+  return (
+    <>
+      <div className="section-label">Cómo vas en tu rutina</div>
+      <div className="trend-tabs">
+        {Object.entries(STATUS).map(([key, st]) => (
+          <button
+            key={key}
+            className={`trend-tab ${key} ${status === key ? 'active' : ''}`}
+            aria-pressed={status === key}
+            onClick={() => onStatus(key)}
+          >
+            <span className="trend-tab-count">{by(key).length}</span>
+            <span className="trend-tab-label">{st.arrow} {st.label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="trend-help">
+        Peso y reps por serie: tus 3 últimas sesiones frente a las 3 anteriores.
+        {status === 'same' && settings?.phase === 'cut' && ' En definición, mantener ya es buen resultado.'}
+      </div>
+      {shown.length === 0 && <div className="trend-help">{STATUS[status].empty}</div>}
+      {shown.map(r => (
+        <button className="trend-row" key={`${r.dayIndex}-${r.name}`} onClick={() => onSelect(r)}>
+          <span className="trend-main">
+            <span className="trend-name">{r.name}</span>
+            <span className="trend-change">{trendText(r)}</span>
+            <span className="trend-meta">
+              {r.dayName}{r.streak >= 3 ? ` · ${r.streak} sesiones con ${fmtKg(r.points[r.points.length - 1].kg)} kg` : ''}
+            </span>
+          </span>
+          <Sparkline points={r.points} status={r.status} />
+        </button>
+      ))}
+      {fresh.length > 0 && (
+        <div className="trend-help trend-fresh">
+          Aún con pocas sesiones: {fresh.map(r => r.name).join(', ')}.
+        </div>
+      )}
+    </>
+  );
+}
+
+const CHART_FONT = { family: 'JetBrains Mono', size: 10 };
+
+function MiniChart({ title, points, value, color, stepped, unit, showDates }) {
+  const vals = points.map(value);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  // Eje con números redondos: el menor paso que deja 4 líneas o menos.
+  const step = [1, 2, 5, 10, 20, 50, 100].find(x => (Math.ceil((max + 0.1) / x) - Math.floor((min - 0.1) / x)) <= 4) ?? 200;
+  const lo = Math.max(0, Math.floor((min - 0.1) / step) * step);
+  const hi = Math.ceil((max + 0.1) / step) * step;
+  return (
+    <div className="mini-chart">
+      <div className="mini-chart-head">
+        <span>{title}</span>
+        <strong>{fmtReps(vals[vals.length - 1])} {unit}</strong>
+      </div>
+      <div className="mini-chart-canvas" style={{ height: showDates ? 132 : 112 }}>
+        <Line
+          data={{
+            labels: points.map(p => formatDate(p.date)),
+            datasets: [{
+              data: vals,
+              borderColor: color,
+              backgroundColor: color,
+              borderWidth: 2,
+              stepped: stepped ? 'before' : false,
+              pointRadius: points.length > 30 ? 0 : 3,
+              pointHitRadius: 14,
+            }]
+          }}
+          options={{
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                displayColors: false,
+                callbacks: { label: (c) => { const p = points[c.dataIndex]; return `${p.sets} × ${fmtKg(p.kg)} kg × ${fmtReps(p.reps)} reps`; } }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { display: !!showDates, align: 'inner', color: '#888', maxTicksLimit: 5, maxRotation: 0, font: CHART_FONT } },
+              y: {
+                min: lo, max: hi,
+                grid: { color: '#262626' },
+                afterFit: (axis) => { axis.width = 44; },
+                ticks: { color: '#888', stepSize: step, font: CHART_FONT, callback: (v) => fmtReps(v) }
+              }
+            }
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ExerciseDetail({ exerciseName, initialDay = null, routine, sessions, onBack }) {
+  const days = (routine?.days ?? [])
+    .map((d, i) => ({ i, name: d.name, has: (d.exercises ?? []).some(e => e.name === exerciseName) }))
+    .filter(d => d.has);
+  const [day, setDay] = useState(days.length > 1 ? initialDay : null);
+  const [all, setAll] = useState(false);
+
+  const history = getExerciseHistory(sessions, exerciseName).filter(h => day === null || h.workoutId === day);
+  const points = exercisePoints(sessions, exerciseName, { dayIndex: day });
+  const shown = all ? points : points.slice(-12);
 
   return (
     <div className="page">
@@ -181,9 +298,23 @@ function ExerciseDetail({ exerciseName, sessions, onBack }) {
         <div className="session-title">{exerciseName}</div>
       </div>
 
-      {points.length > 0 && (
-        <div className="chart-container">
-          <Line data={chartData} options={chartOptions} />
+      {days.length > 1 && (
+        <div className="chip-row">
+          {[{ i: null, name: 'Todos los días' }, ...days].map(d => (
+            <button key={d.i ?? 'all'} className={`chip ${day === d.i ? 'active' : ''}`} aria-pressed={day === d.i} onClick={() => setDay(d.i)}>{d.name}</button>
+          ))}
+        </div>
+      )}
+
+      {shown.length > 0 && (
+        <div className="progress-charts">
+          <MiniChart title="Peso" unit="kg" points={shown} value={p => p.kg} color="#ff4500" stepped />
+          <MiniChart title="Reps por serie" unit="reps" points={shown} value={p => p.reps} color="#60a5fa" showDates />
+          {points.length > 12 && (
+            <button className="chart-range" onClick={() => setAll(a => !a)}>
+              {all ? 'Ver solo las 12 últimas' : `Ver las ${points.length} sesiones`}
+            </button>
+          )}
         </div>
       )}
 
@@ -205,16 +336,23 @@ function ExerciseDetail({ exerciseName, sessions, onBack }) {
   );
 }
 
-export function HistoryView({ sessions }) {
-  const [selectedExercise, setSelectedExercise] = useState(null);
+export function HistoryView({ sessions, routine, settings }) {
+  const [selected, setSelected] = useState(null); // { name, dayIndex }
+  const [status, setStatus] = useState('up');
+  const scrollRef = useRef(0);
+  const open = (name, dayIndex = null) => { scrollRef.current = window.scrollY; setSelected({ name, dayIndex }); };
+  // El detalle empieza arriba; al volver, la lista se queda donde estaba.
+  useLayoutEffect(() => { window.scrollTo(0, selected ? 0 : scrollRef.current); }, [selected]);
   const [search, setSearch] = useState('');
 
-  if (selectedExercise) {
+  if (selected) {
     return (
       <ExerciseDetail
-        exerciseName={selectedExercise}
+        exerciseName={selected.name}
+        initialDay={selected.dayIndex}
+        routine={routine}
         sessions={sessions}
-        onBack={() => setSelectedExercise(null)}
+        onBack={() => setSelected(null)}
       />
     );
   }
@@ -258,7 +396,15 @@ export function HistoryView({ sessions }) {
   return (
     <div className="page">
       <SessionCalendar sessions={sessions} />
-      <div className="section-label">Progresión por ejercicio</div>
+      <TrendSection
+        sessions={sessions}
+        routine={routine}
+        settings={settings}
+        status={status}
+        onStatus={setStatus}
+        onSelect={r => open(r.name, r.dayIndex)}
+      />
+      <div className="section-label" style={{ marginTop: 28 }}>Todos los ejercicios</div>
       <div className="exercise-search-wrap">
         <input
           className="exercise-search"
@@ -277,7 +423,7 @@ export function HistoryView({ sessions }) {
         </div>
       )}
       {filtered.map(([name, info]) => (
-        <div className="exercise-list-item" key={name} onClick={() => setSelectedExercise(name)}>
+        <div className="exercise-list-item" key={name} onClick={() => open(name)}>
           <div>
             <div className="exercise-list-name">{name}</div>
             <div className="exercise-list-stat">

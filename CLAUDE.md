@@ -35,7 +35,7 @@ src/
     LoginView.jsx      — pantalla de login/registro
     HomeView.jsx       — siguiente entreno + stats + nombre rutina activa
     SessionView.jsx    — registro de una sesión (usa rutina dinámica)
-    HistoryView.jsx    — historial y gráficas por ejercicio
+    HistoryView.jsx    — Progreso: avanzan/igual/bajan, gráficas de peso y reps, historial
     SettingsView.jsx   — configuración, importar/exportar datos, cerrar sesión
     RoutinesView.jsx   — lista de rutinas, editor de rutina (días + ejercicios)
   components/
@@ -47,6 +47,7 @@ src/
     storage.js         — CRUD de sessions, settings y routines (usa Supabase)
     workouts.js        — WORKOUTS hardcodeado (plantilla), helpers de secuencia
     progression.js     — lógica de sugerencia de peso con escala de esfuerzo
+    progress.js       — estado de cada ejercicio (3 últimas sesiones frente a las 3 anteriores); solo informa, no toca el objetivo
     jefit-import.js    — importar histórico desde Jefit CSV
     claude-export.js   — exportar resumen de sesiones
   styles/

@@ -1,0 +1,93 @@
+// ─── PROGRESO POR EJERCICIO ────────────────────────────────────────────────
+//
+// Pantalla de Progreso: dice si un ejercicio avanza, sigue igual o baja. Solo
+// informa; no cambia el objetivo del día (eso es target.js).
+//
+// Compara la sesión central (mediana) de las 3 últimas con la de las 3
+// anteriores, en el mismo día de la rutina. Así un mal día suelto no cuenta.
+// El peso y las reps se juntan en una sola nota por sesión (Epley con el peso
+// de trabajo), para que subir de peso y bajar de reps no parezca un retroceso.
+
+import { workingSets } from './target';
+
+export const UP_PCT = 2;
+export const DOWN_PCT = -3;
+const WINDOW = 3;
+const MIN_SESSIONS = 5;
+const OLD_DAYS = 28;
+
+// En lastrados, la carga real es el peso corporal más el lastre.
+const usesBodyweight = (name) => /lastrad|dominada/i.test(name ?? '');
+
+/** Una sesión: peso de trabajo, series, reps por serie y nota combinada. */
+export function sessionPoint(h, bodyWeight = 0) {
+  const { w, work } = workingSets(h.sets);
+  if (w === null || !work.length) return null;
+  const reps = work.reduce((a, s) => a + s.repsN, 0) / work.length;
+  if (!(reps > 0)) return null;
+  const load = w + (usesBodyweight(h.name) ? bodyWeight : 0);
+  return { date: h.date, workoutId: h.workoutId, kg: w, load, reps, sets: work.length, score: load * (1 + reps / 30) };
+}
+
+/** Sesiones de un ejercicio, de la más antigua a la más reciente. */
+export function exercisePoints(sessions, name, { dayIndex = null, bodyWeight = 0 } = {}) {
+  const out = [];
+  for (const s of sessions ?? []) {
+    if (s.isDeload || (dayIndex !== null && s.workoutId !== dayIndex)) continue;
+    for (const ex of s.exercises ?? []) {
+      if (ex.name !== name) continue;
+      const p = sessionPoint({ name, date: s.date, workoutId: s.workoutId, sets: ex.sets }, bodyWeight);
+      if (p) out.push(p);
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// Un cambio de más del 25 % (y de más de 3 kg) de una sesión a la siguiente es
+// otra máquina, no progreso: solo cuenta lo de después.
+function sameMachine(points) {
+  let i = points.length - 1;
+  while (i > 0) {
+    const a = points[i - 1].load, b = points[i].load;
+    if (Math.abs(b - a) > 3 && (b > a * 1.25 || b < a * 0.8)) break;
+    i--;
+  }
+  return points.slice(Math.max(0, i));
+}
+
+const middle = (points) => [...points].sort((a, b) => a.score - b.score)[Math.floor((points.length - 1) / 2)];
+
+const days = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
+
+/**
+ * Estado de un ejercicio: 'up' | 'same' | 'down', o 'new' si aún no hay
+ * sesiones suficientes o hace más de 28 días que no se hace.
+ */
+export function exerciseTrend(allPoints, today = new Date().toISOString().slice(0, 10)) {
+  const points = sameMachine(allPoints);
+  const last = points[points.length - 1];
+  if (!last || points.length < MIN_SESSIONS || days(last.date, today) > OLD_DAYS) {
+    return { status: 'new', points, sessions: points.length };
+  }
+  const now = middle(points.slice(-WINDOW));
+  const before = middle(points.slice(-2 * WINDOW, -WINDOW));
+  const pct = (now.score / before.score - 1) * 100;
+  let streak = 1;
+  while (streak < points.length && points[points.length - 1 - streak].kg === last.kg) streak++;
+  return {
+    status: pct >= UP_PCT ? 'up' : pct <= DOWN_PCT ? 'down' : 'same',
+    pct, now, before, streak, points, sessions: points.length,
+  };
+}
+
+/** Todos los ejercicios de la rutina activa, con su estado. Uno por ejercicio y día. */
+export function routineTrends(sessions, routine, { bodyWeight = 0, today } = {}) {
+  const rows = [];
+  const seenDays = new Map();
+  (routine?.days ?? []).forEach((d, dayIndex) => (d.exercises ?? []).forEach(ex => {
+    seenDays.set(ex.name, (seenDays.get(ex.name) ?? 0) + 1);
+    const points = exercisePoints(sessions, ex.name, { dayIndex, bodyWeight });
+    rows.push({ name: ex.name, dayIndex, dayName: d.name, ...exerciseTrend(points, today) });
+  }));
+  return rows.map(r => ({ ...r, repeated: seenDays.get(r.name) > 1 }));
+}

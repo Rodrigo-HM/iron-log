@@ -328,7 +328,7 @@ export default function App() {
       />
     );
   } else if (tab === 'history') {
-    currentView = <HistoryView sessions={sessions} />;
+    currentView = <HistoryView sessions={sessions} routine={activeRoutine} settings={settings} />;
   } else if (tab === 'routines') {
     currentView = (
       <RoutinesView
