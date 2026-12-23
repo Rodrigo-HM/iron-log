@@ -327,6 +327,7 @@ export default function App() {
         messages={coach.messages}
         setMessages={coach.setMessages}
         refresh={coach.refresh}
+        data={{ sessions, routine: activeRoutine, bodyWeight: parseFloat(String(settings.bodyWeight ?? '').replace(',', '.')) || 0 }}
         showToast={showToast}
         onBack={() => { setTab('home'); localStorage.setItem('iron_log_tab', 'home'); }}
       />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   cacheCoachMessages,
   getCoachMessages,
@@ -6,6 +6,8 @@ import {
   markCoachMessagesRead,
   respondCoachProposal,
 } from '../lib/storage';
+import { weekReport } from '../lib/week';
+import { WeekCharts, WeekDays, DeloadLight } from './WeekReport';
 
 // ─── MENSAJES DEL ENTRENADOR ────────────────────────────────────────────────
 // El entrenador (tareas programadas) deja aquí el comentario de cada entreno,
@@ -60,6 +62,8 @@ function SetChips({ sets }) {
   );
 }
 
+const LIGHT_RE = /^Semáforo:\s*(verde|ámbar|rojo|sin datos)\b\s*[·:.–-]?\s*(.*)$/i;
+
 function Body({ text }) {
   const blocks = [];
   let list = null;
@@ -68,6 +72,12 @@ function Body({ text }) {
   for (const raw of (text ?? '').split('\n')) {
     const line = raw.trimEnd();
     const sets = parseSets(line);
+    const light = LIGHT_RE.exec(line);
+    if (light) {
+      list = null; section = null;
+      blocks.push({ light: light[1].toLowerCase(), text: light[2] });
+      continue;
+    }
     if (/^\s*[-•]\s+/.test(line)) {
       if (!list) { list = []; add({ list }); }
       list.push(line.replace(/^\s*[-•]\s+/, ''));
@@ -87,6 +97,7 @@ function Body({ text }) {
   }
   const render = (b, i) => {
     if (b.section) return <div key={i} className="coach-finding"><div className="coach-finding-title">{b.title}</div>{b.section.map(render)}</div>;
+    if (b.light) return <DeloadLight key={i} color={b.light} text={b.text} />;
     if (b.sets) return <SetChips key={i} sets={b.sets} />;
     if (b.list) return <ul key={i}>{b.list.map((li, j) => <li key={j}>{inline(li)}</li>)}</ul>;
     return <p key={i} className={b.heading ? 'coach-body-h' : b.base ? 'coach-base' : ''}>{inline(b.p)}</p>;
@@ -94,9 +105,37 @@ function Body({ text }) {
   return <div className="coach-body">{blocks.map(render)}</div>;
 }
 
+// Informe del lunes: cada apartado del entrenador en su tarjeta y los gráficos
+// de la semana (src/lib/week.js) después del primero.
+function WeeklyBody({ msg, data }) {
+  const week = useMemo(() => {
+    try {
+      return weekReport(data?.sessions, data?.routine, msg.ref_date ?? msg.created_at, { bodyWeight: data?.bodyWeight ?? 0 });
+    } catch { return null; }
+  }, [msg.ref_date, msg.created_at, data?.sessions, data?.routine, data?.bodyWeight]);
+  // "**Título.** texto" abre apartado, igual que "### Título".
+  const text = (msg.body ?? '').split('\n').map(line => {
+    const m = /^\*\*([^*]+?)[.:]?\*\*[.:]?\s*(.*)$/.exec(line);
+    if (!m) return line;
+    return `### ${m[1]}${m[2] ? `\n${m[2][0].toUpperCase()}${m[2].slice(1)}` : ''}`;
+  }).join('\n');
+  if (!week) return <Body text={text} />;
+  const first = text.search(/^### /m);
+  const second = first < 0 ? -1 : text.indexOf('\n### ', first + 1);
+  const cut = second < 0 ? text.length : second + 1;
+  return (
+    <>
+      <WeekDays week={week} />
+      <Body text={text.slice(0, cut)} />
+      <WeekCharts week={week} />
+      <Body text={text.slice(cut)} />
+    </>
+  );
+}
+
 // Primera frase del mensaje, sin títulos ni filas de series.
 function preview(body) {
-  const line = (body ?? '').split('\n').find(l => l.trim() && !/^#/.test(l) && !parseSets(l));
+  const line = (body ?? '').split('\n').find(l => l.trim() && !/^#/.test(l) && !LIGHT_RE.test(l) && !parseSets(l));
   return line?.replace(/\*\*/g, '').replace(/^\s*[-•]\s+/, '') ?? '';
 }
 
@@ -135,7 +174,7 @@ function Proposal({ msg, onRespond }) {
   );
 }
 
-function Message({ msg, onRespond, compact, collapsible, startOpen = true }) {
+function Message({ msg, onRespond, data, compact, collapsible, startOpen = true }) {
   const [open, setOpen] = useState(startOpen);
   const unread = !msg.read_at;
   const showBody = !compact && open;
@@ -157,7 +196,7 @@ function Message({ msg, onRespond, compact, collapsible, startOpen = true }) {
       {collapsible
         ? <button className="coach-msg-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>{head}</button>
         : head}
-      {showBody && <Body text={msg.body} />}
+      {showBody && (msg.kind === 'weekly' ? <WeeklyBody msg={msg} data={data} /> : <Body text={msg.body} />)}
       {showBody && msg.kind === 'proposal' && <Proposal msg={msg} onRespond={onRespond} />}
     </div>
   );
@@ -200,7 +239,7 @@ export function CoachCard({ messages, onOpen }) {
 }
 
 /** Pantalla con todos los mensajes. Al abrirla se marcan como leídos. */
-export function CoachView({ messages, setMessages, refresh, onBack, showToast }) {
+export function CoachView({ messages, setMessages, refresh, data, onBack, showToast }) {
   useEffect(() => {
     const ids = messages.filter(m => !m.read_at).map(m => m.id);
     if (!ids.length) return;
@@ -241,7 +280,7 @@ export function CoachView({ messages, setMessages, refresh, onBack, showToast })
       {pending.length > 0 && <div className="section-label">Esperan tu respuesta</div>}
       {pending.map(m => <Message key={m.id} msg={m} onRespond={handleRespond} />)}
       {rest.length > 0 && pending.length > 0 && <div className="section-label" style={{ marginTop: 18 }}>Mensajes</div>}
-      {rest.map((m, i) => <Message key={m.id} msg={m} onRespond={handleRespond} collapsible startOpen={i === 0 || !m.read_at} />)}
+      {rest.map((m, i) => <Message key={m.id} msg={m} data={data} onRespond={handleRespond} collapsible startOpen={i === 0 || !m.read_at} />)}
     </div>
   );
 }
