@@ -448,7 +448,7 @@ public class MainActivity extends Activity implements Store.Listener {
         String line = set + (set.isEmpty() || last.isEmpty() ? "" : " · ") + last;
         if (!line.isEmpty()) {
             TextView l = text(line, 10, DIM, false);
-            l.setMaxLines(1);
+            l.setMaxLines(2);
             l.setEllipsize(android.text.TextUtils.TruncateAt.END);
             l.setPadding(dp(20), 0, dp(20), 0);
             column.addView(l);

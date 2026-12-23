@@ -131,9 +131,10 @@ const prevReps = (history, si) => str(history?.[0]?.sets?.[si]?.reps);
  * con el peso y las reps propuestos y el descanso de después.
  *   exercises: los de la sesión en curso; defAt(i): su definición en la rutina;
  *   historyAt(i): historial del ejercicio (más reciente primero);
- *   targetAt(i): objetivo del programa o null; startIdx: ejercicio actual.
+ *   targetAt(i): objetivo del programa o null; startIdx: ejercicio actual;
+ *   limitRestAt(i, si, kg): descanso extra si la serie acaba Al límite (live.js) o null.
  */
-export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, targetAt, tipAt, startIdx, ack }) {
+export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, targetAt, tipAt, limitRestAt, startIdx, ack }) {
   const sim = exercises.map(ex => ({ ...ex, sets: ex.sets.map(s => ({ ...s })) }));
   let done = 0, total = 0;
   for (const ex of exercises) for (const s of ex.sets) { total++; if (isDone(s)) done++; }
@@ -200,6 +201,8 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
     set.reps = set.reps !== '' ? set.reps : 'x';
     const { target, rest } = nextAfterSet(sim, defAt, cur, isLast);
 
+    const plus = rest ? limitRestAt?.(cur, si, kg) ?? null : null;
+
     steps.push({
       ex: cur,
       set: si,
@@ -211,6 +214,7 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
       kgStep,
       effort: !set.isBackOff,
       rest: rest ? restAfter(def, ex, set) : 0,
+      ...(plus ? { limitRest: plus } : {}),
       info,
     });
     cur = target;

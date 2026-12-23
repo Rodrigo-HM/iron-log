@@ -126,6 +126,38 @@ public class ScreensTest {
         if (store.isFinishing()) throw new AssertionError("sigue en guardando");
     }
 
+    /** Al límite: el reloj suma los segundos él solo y dice por qué, sin esperar al móvil. */
+    @Test
+    public void limitAddsRest() throws Exception {
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        Store store = Store.get(c.get());
+        // kg, reps, esfuerzo, segundos de descanso esperados (150 de base)
+        Object[][] cases = {
+            { "50", "9", "limit", 180 }, { "50.0", "12", "limit", 180 },
+            { "50", "8", "limit", 150 },   // tocaría bajar el peso: no se suma
+            { "50", "9", "hard", 150 },
+            { "52.5", "9", "limit", 150 }, // otro peso: lo decide el móvil
+        };
+        int n = 0;
+        for (Object[] k : cases) {
+            store.onSnapshot(null);
+            JSONObject first = step(0, 0, "Press inclinado en multipower", "1", "Serie 1 de 4", "50", "10", 2.5, true, 150, "Objetivo: 50 kg × 10")
+                .put("limitRest", new JSONObject().put("sec", 30).put("kg", "50").put("minReps", 9));
+            JSONObject second = step(0, 1, "Press inclinado en multipower", "2", "Serie 2 de 4", "50", "10", 2.5, true, 150, "Objetivo: 50 kg × 10");
+            store.onSnapshot(new JSONObject().put("v", 1).put("sid", "t" + (n++)).put("title", "Push").put("ack", 0)
+                .put("done", 0).put("total", 4).put("steps", new JSONArray().put(first).put(second)));
+            store.completeSet(first, (String) k[0], (String) k[1], (String) k[2]);
+            JSONObject r = store.rest();
+            int want = (Integer) k[3];
+            String set = r.optString("setText");
+            String wantSet = (want > 150 ? "+30 s: al límite · " : "") + "Serie 2 de 4";
+            if (r.optLong("total") != want * 1000L || !set.equals(wantSet))
+                throw new AssertionError(java.util.Arrays.toString(k) + " → " + r);
+            if (n == 1) { prefix = ""; shot(c, "4b-descanso-limite"); }
+        }
+        store.onSnapshot(null);
+    }
+
     private static View findByText(View v, String text) {
         if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) return v;
         if (v instanceof android.view.ViewGroup) {

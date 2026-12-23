@@ -1539,6 +1539,8 @@ input[type="checkbox"]:checked::after {
   margin-bottom: 12px;
 }
 
+.timer-extra { margin: -4px 0 12px; padding: 0 16px; font-size: 13px; line-height: 1.45; color: var(--accent); }
+
 .timer-controls {
   display: flex;
   align-items: center;

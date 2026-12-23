@@ -159,8 +159,8 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
       limitTip = groupA
         ? {
             code: 'D2', at, drop: false, kg: w, reps: max,
-            text: `Mismo peso: ${next} reps en la siguiente, parando en Justo. Descansa 30 s más.${out}`,
-            short: 'Mismo peso · +30 s · para en Justo',
+            text: `Mismo peso: ${next} reps en la siguiente, parando en Justo.${out}`,
+            short: 'Mismo peso · para en Justo',
             why: `En los principales (objetivo @8-9) el fallo antes de la última quita reps en las siguientes sin más músculo [EVIDENCIA moderada]; más descanso conserva reps [EVIDENCIA débil + CONSENSO]. ${whyReps}`,
           }
         : {
@@ -263,6 +263,32 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
     };
   }
   return null;
+}
+
+/** Segundos que la app suma sola al descanso tras ese aviso (D2: Al límite en un principal). */
+export const restExtra = (tip) => (tip?.code === 'D2' ? 30 : 0);
+
+/** Texto corto del descanso alargado (notificación y reloj; el mismo en Store.java). */
+export const extraLabel = (sec) => (sec > 0 ? `+${sec} s: al límite` : '');
+
+/**
+ * Para que el reloj sume los segundos él solo, sin esperar al móvil: si la serie
+ * `si` acaba Al límite con `kg`, cuántos segundos más y desde cuántas reps (con
+ * menos, el aviso sería bajar el peso). Null si no se suma nada.
+ *   from, sets y demás: como en liveAdvice.
+ */
+export function limitRest({ exDef, sets, si, kg, from = null, ...rest }) {
+  const w = num(kg);
+  if (w === null || si >= sets.length - 1) return null;
+  const extraWith = (r) => {
+    const sim = sets.map((s, i) => (i === si ? { ...s, kg: w, reps: r, effort: 'limit', live: s.live || (from !== null && w < from) } : s));
+    return restExtra(liveAdvice({ exDef, sets: sim, si, from, ...rest }));
+  };
+  let min = (exDef?.reps ?? [8, 10])[1] + 1;
+  const sec = extraWith(min);
+  if (!sec) return null;
+  while (min > 1 && extraWith(min - 1) === sec) min--;
+  return { sec, kg: String(w), minReps: min };
 }
 
 /**

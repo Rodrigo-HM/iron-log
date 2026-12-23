@@ -193,6 +193,10 @@ final class Store {
         long now = System.currentTimeMillis();
         long id = Math.max(now, lastId() + 1);
         int restSec = step.optInt("rest", 0);
+        int extra = restSec > 0 ? extraRest(step, kg, reps, effort) : 0;
+        restSec += extra;
+        // Mismo texto que extraLabel() en src/lib/live.js.
+        String why = extra > 0 ? "+" + extra + " s: al límite · " : "";
         long endAt = restSec > 0 ? now + restSec * 1000L : 0;
 
         // Lo siguiente, para el texto del descanso (aquí y en el móvil).
@@ -216,11 +220,12 @@ final class Store {
             if (effort != null) a.put("effort", effort);
             a.put("at", now);
             a.put("rest", restSec);
+            if (extra > 0) a.put("extra", extra);
             a.put("endAt", endAt);
             if (next != null) {
                 JSONObject n = new JSONObject();
                 n.put("exercise", next.optString("name"));
-                n.put("setText", next.optString("setText"));
+                n.put("setText", why + next.optString("setText"));
                 n.put("lastText", next.optString("info"));
                 a.put("next", n);
             }
@@ -234,7 +239,7 @@ final class Store {
                 r.put("total", restSec * 1000L);
                 r.put("ts", now);
                 r.put("exercise", next != null ? next.optString("name") : "");
-                r.put("setText", next != null ? next.optString("setText") : "");
+                r.put("setText", next != null ? why + next.optString("setText") : "");
                 r.put("lastText", next != null ? next.optString("info") : "");
             } catch (JSONException ignored) {}
             rest = r;
@@ -246,6 +251,24 @@ final class Store {
         PhoneLink.send(ctx, a);
         changed();
         return endAt > 0;
+    }
+
+    /**
+     * Segundos que se suman al descanso si la serie ha ido Al límite. Los calcula
+     * el móvil para el peso propuesto ("limitRest": {sec, kg, minReps}); con otro
+     * peso decide él cuando le llega la serie.
+     */
+    private static int extraRest(JSONObject step, String kg, String reps, String effort) {
+        JSONObject l = step.optJSONObject("limitRest");
+        if (l == null || !"limit".equals(effort)) return 0;
+        try {
+            double w = Double.parseDouble(kg.replace(',', '.'));
+            double r = Double.parseDouble(reps.replace(',', '.'));
+            if (Math.abs(w - Double.parseDouble(l.optString("kg"))) > 0.001) return 0;
+            return r >= l.optInt("minReps", 99) ? l.optInt("sec", 0) : 0;
+        } catch (NumberFormatException | NullPointerException e) {
+            return 0;
+        }
     }
 
     /** −30 s, +30 s o saltar el descanso. */

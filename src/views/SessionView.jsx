@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { getExerciseHistory, DEFAULT_INCREMENT } from '../lib/workouts';
 import { EFFORT_LEVELS } from '../lib/effort';
-import { liveAdvice, liveGoal } from '../lib/live';
+import { liveAdvice, liveGoal, limitRest, restExtra, extraLabel } from '../lib/live';
 import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../lib/storage';
 import { SessionDone } from '../components/SessionDone';
 import { useTapInput } from '../lib/useTapInput';
@@ -53,7 +53,7 @@ function fmtTime(sec) {
 
 // El descanso sigue aunque se cambie de pestaña o Android recargue la app: su
 // fin (endAt) se guarda con la sesión en curso y al volver se retoma.
-function RestTimer({ seconds, endAt, next, onDone, onEndAtChange, hidden = false }) {
+function RestTimer({ seconds, endAt, extra = 0, next, onDone, onEndAtChange, hidden = false }) {
   const endAtRef = useRef(endAt ?? Date.now() + seconds * 1000);
   const [remaining, setRemaining] = useState(() => Math.max(0, Math.ceil(((endAt ?? Date.now() + seconds * 1000) - Date.now()) / 1000)));
   const onDoneRef = useRef(onDone);
@@ -113,6 +113,7 @@ function RestTimer({ seconds, endAt, next, onDone, onEndAtChange, hidden = false
   const dashoffset = circumference * (1 - pct);
 
   return (
+    <>
     <div className="rest-timer" style={hidden ? { display: 'none' } : undefined}>
       <svg width="64" height="64" viewBox="0 0 64 64">
         <circle cx="32" cy="32" r="26" fill="none" stroke="var(--border)" strokeWidth="4" />
@@ -136,12 +137,16 @@ function RestTimer({ seconds, endAt, next, onDone, onEndAtChange, hidden = false
         <button className="timer-skip-btn" onClick={handleSkip}>Saltar</button>
       </div>
     </div>
+      {extra > 0 && !hidden && (
+        <div className="timer-extra">+{extra} s sumados a tu descanso: la serie ha ido al límite y aún te quedan más.</div>
+      )}
+    </>
   );
 }
 
 // Texto de la notificación del descanso: qué serie toca y qué se hizo la
 // última vez en esa misma serie.
-function nextSetInfo(exercise, lastSession, goalAt) {
+function nextSetInfo(exercise, lastSession, goalAt, extra = 0) {
   const sets = exercise.sets ?? [];
   const i = sets.findIndex(st => st.kg === '' || st.reps === '');
   if (i === -1) return { exercise: exercise.name, setText: '', lastText: '' };
@@ -153,7 +158,7 @@ function nextSetInfo(exercise, lastSession, goalAt) {
   else if (hasPrev) lastText = `Última vez: ${String(prev.kg).replace('.', ',')} kg × ${prev.reps}`;
   return {
     exercise: exercise.name,
-    setText: `Serie ${i + 1} de ${sets.length}`,
+    setText: `${extra > 0 ? `${extraLabel(extra)} · ` : ''}Serie ${i + 1} de ${sets.length}`,
     lastText,
   };
 }
@@ -423,7 +428,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, targetsEnabled, liveEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, targetsEnabled, liveEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -491,7 +496,8 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
           key={timerKey}
           seconds={timerSeconds}
           endAt={timerEndAt}
-          next={nextSetInfo(exercise, lastSession, goalAt)}
+          extra={timerExtra}
+          next={nextSetInfo(exercise, lastSession, goalAt, timerExtra)}
           onDone={onTimerDone}
           onEndAtChange={onTimerEndAtChange}
           hidden={!expanded}
@@ -605,7 +611,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     const t = saved.timer;
     if (t && t.endAt && t.endAt > Date.now()) {
       timerRef.current = t;
-      setTimerState(prev => ({ seconds: t.seconds, key: prev.key + 1, exIdx: t.exIdx, endAt: t.endAt }));
+      setTimerState(prev => ({ seconds: t.seconds, key: prev.key + 1, exIdx: t.exIdx, endAt: t.endAt, extra: t.extra ?? 0 }));
     }
     setExpandedIdx(saved.expandedIdx ?? 0);
     setStarted(true);
@@ -839,11 +845,12 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       setSession(copy);
       persistNow({ session: copy });
     }
-    return tip?.code === 'D2' ? 30 : 0;
+    return restExtra(tip);
   };
 
-  // endAtOverride: fin del descanso que ya empezó en el reloj.
-  const makeSetDoneHandler = (exIdx) => (isLast, restSec, endAtOverride) => {
+  // endAtOverride: fin del descanso que ya empezó en el reloj. extra: segundos de
+  // `restSec` que ha sumado un aviso (se explica junto a la cuenta atrás).
+  const makeSetDoneHandler = (exIdx) => (isLast, restSec, endAtOverride, extra = 0) => {
     const exs = sessionRef.current.exercises;
     const { target, rest } = nextAfterSet(exs, exDefAt, exIdx, isLast);
 
@@ -854,8 +861,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       setTimerState(prev => ({ seconds: null, key: prev.key + 1, exIdx: null, endAt: null }));
     } else {
       const endAt = endAtOverride ?? Date.now() + restSec * 1000;
-      timerRef.current = target !== null ? { seconds: restSec, exIdx: target, endAt } : null;
-      setTimerState(prev => ({ seconds: restSec, key: prev.key + 1, exIdx: target, endAt }));
+      timerRef.current = target !== null ? { seconds: restSec, exIdx: target, endAt, extra } : null;
+      setTimerState(prev => ({ seconds: restSec, key: prev.key + 1, exIdx: target, endAt, extra }));
     }
     if (target !== null && target !== exIdx) {
       expandedIdxRef.current = target;
@@ -918,18 +925,21 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     sessionRef.current = copy;
     setSession(copy);
     persistNow({ session: copy });
-    const extra = applyLiveTip(a.ex, a.set);
+    const tipExtra = applyLiveTip(a.ex, a.set);
+    let extra = a.extra || 0; // los que ya ha sumado el reloj (van en a.rest y a.endAt)
     const isLast = a.set === copy.exercises[a.ex].sets.length - 1;
     let endAt = a.rest > 0 && a.endAt ? a.endAt : undefined;
     let restSec = a.rest || 0;
-    // +30 s del aviso D2: solo si al descanso del reloj le quedan más de 5 s
+    // +30 s del aviso D2 si el reloj no los ha sumado (app del reloj antigua o peso
+    // cambiado a mano): solo si al descanso del reloj le quedan más de 5 s
     // (si el móvil recibe la serie tarde, no se reabre un descanso ya acabado).
     // El descanso nuevo del móvil llega al reloj por la ruta /ironlog/rest.
-    if (extra > 0 && restSec > 0 && (!endAt || endAt - Date.now() > 5000)) {
+    if (!extra && tipExtra > 0 && restSec > 0 && (!endAt || endAt - Date.now() > 5000)) {
+      extra = tipExtra;
       restSec += extra;
       if (endAt) endAt += extra * 1000;
     }
-    makeSetDoneHandler(a.ex)(isLast, Math.max(1, restSec), endAt);
+    makeSetDoneHandler(a.ex)(isLast, Math.max(1, restSec), endAt, extra);
     setForcedActive(prev => ({ ...prev, [a.ex]: { set: a.set + 1, n: (prev[a.ex]?.n ?? 0) + 1 } }));
   };
   const applyWatchRef = useRef(applyWatchAction);
@@ -972,8 +982,18 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     };
     const startIdx = timerState.exIdx ?? expandedIdx;
     const tipAt = liveEnabled && !session.isDeload ? (i) => session.exercises[i]?.liveTip ?? null : null;
+    // Descanso extra si la serie acaba Al límite: lo suma el reloj al momento.
+    const limitRestAt = tipAt ? (i, si, kg) => {
+      try {
+        return limitRest({
+          exDef: defAt(i), sets: session.exercises[i].sets, si, kg, from: session.exercises[i].liveFrom ?? null,
+          target: targetAt(i), history: watchHistories[i], dayIndex,
+        });
+      } catch { return null; }
+    } : null;
     syncWatch(buildWatchSnapshot({
       tipAt,
+      limitRestAt,
       sid: watchSid,
       title: day.name,
       exercises: session.exercises,
@@ -1208,12 +1228,13 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             timerSeconds={timerState.exIdx === i ? timerState.seconds : null}
             timerKey={timerState.exIdx === i ? timerState.key : 0}
             timerEndAt={timerState.exIdx === i ? timerState.endAt : null}
+            timerExtra={timerState.exIdx === i ? timerState.extra ?? 0 : 0}
             onTimerEndAtChange={handleTimerEndAtChange}
             supersetWith={supersetPartners(i)}
             forceActive={forcedActive[i]}
             onSetDone={(isLast, restSec, endAt, si) => {
               const extra = si != null ? applyLiveTip(i, si) : 0;
-              makeSetDoneHandler(i)(isLast, restSec + extra, endAt);
+              makeSetDoneHandler(i)(isLast, restSec + extra, endAt, extra);
             }}
             onTimerDone={handleTimerDone}
             onUpdateSet={makeUpdateSet(i)}
