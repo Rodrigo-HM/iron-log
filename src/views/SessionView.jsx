@@ -1300,7 +1300,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             bodyWeight={bodyWeight}
             targetsEnabled={targetsEnabled}
             liveEnabled={liveEnabled}
-            warmup={warmupEnabled && !session.isDeload && needsWarmup(session.exercises, i, started)}
+            warmup={warmupEnabled && !session.isDeload && needsWarmup(session.exercises, i)}
             expanded={expandedIdx === i}
             isActive={timerState.exIdx === i || (timerState.exIdx === null && expandedIdx === i)}
             onToggle={() => setExpandedIdx(expandedIdx === i ? -1 : i)}

@@ -50,15 +50,15 @@ export function warmupSets(exDef, history, kg) {
 }
 
 /**
- * ¿Toca aproximar en el ejercicio `i`? Es grande, no lleva ninguna serie hecha
- * y su músculo aún no ha trabajado hoy. Antes de empezar solo sale en el primero
- * de cada músculo; con el entreno en marcha, también en otro si se hace antes.
+ * ¿Toca aproximar en el ejercicio `i`? Solo en el principal de cada músculo (el
+ * primero grande de la rutina de hoy), si no lleva ninguna serie hecha y su
+ * músculo aún no ha trabajado. En los demás no sale nunca, aunque se abran o se
+ * hagan antes (Rodrigo, 23/12/2026).
  */
-export function needsWarmup(exercises, i, started) {
+export function needsWarmup(exercises, i) {
   const ex = exercises[i];
   const muscle = muscleOf(ex?.name);
   if (!muscle || ex.type === 'iso' || (ex.sets ?? []).some(isDone)) return false;
   const big = exercises.filter(o => o.type !== 'iso' && muscleOf(o.name) === muscle);
-  if (big.some(o => o !== ex && (o.sets ?? []).some(isDone))) return false;
-  return started || big[0] === ex;
+  return big[0] === ex && !big.some(o => (o.sets ?? []).some(isDone));
 }
