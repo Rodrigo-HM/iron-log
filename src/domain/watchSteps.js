@@ -46,7 +46,7 @@ export function restAfter(exDef, exercise, set) {
     : (exDef.restBetweenSets ?? (exercise.type === 'iso' ? 120 : 150));
 }
 
-function setLabel(sets, si) {
+export function setLabel(sets, si) {
   const s = sets[si];
   if (s.isTopSet) return 'TOP';
   if (s.isBackOff) return 'B' + sets.filter((x, idx) => x.isBackOff && idx <= si).length;

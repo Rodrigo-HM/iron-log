@@ -1,0 +1,135 @@
+import { EFFORT_LEVELS } from '../../domain/effort';
+import { isDone } from '../../domain/session';
+import { useTapInput } from '../../hooks/useTapInput';
+
+function EffortSelector({ value, prevValue, onChange }) {
+  const showPrev = !value && prevValue;
+  return (
+    <div className="effort-selector">
+      {EFFORT_LEVELS.map(lvl => {
+        const isActive = value === lvl.value;
+        const isPrev = showPrev && prevValue === lvl.value;
+        return (
+          <button
+            key={lvl.value}
+            className={`effort-btn ${isActive ? 'active' : ''} ${isPrev ? 'prev' : ''}`}
+            onClick={() => onChange(value === lvl.value ? null : lvl.value)}
+            title={lvl.desc}
+          >
+            <span>{lvl.label}</span>
+            <span className="effort-rir">{lvl.rir}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function TapInput({ value, fallback, onChange, step, move, min, inputMode, editable }) {
+  const { onTouchStart, onTouchMove, onTouchEnd, onClick, onWheel, keyboardOpen, closeKeyboard } = useTapInput({
+    value, fallback, onChange, step, move, min,
+  });
+
+  const hasValue = value !== '';
+  const displayText = hasValue ? value : (fallback ?? '—');
+  const filled = hasValue;
+  const isPlaceholder = !hasValue;
+
+  if (!editable) {
+    return (
+      <div className={`set-input ${filled ? 'filled' : ''}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <span style={{ color: filled ? 'var(--accent)' : 'var(--text-faint)', fontWeight: filled ? 600 : 400 }}>
+          {displayText}
+        </span>
+      </div>
+    );
+  }
+
+  if (keyboardOpen) {
+    return (
+      <input
+        type="number"
+        className={`set-input ${filled ? 'filled' : ''}`}
+        inputMode={inputMode}
+        value={value}
+        placeholder={fallback ?? '—'}
+        autoFocus
+        onChange={e => onChange(e.target.value)}
+        onBlur={closeKeyboard}
+        style={{ touchAction: 'none' }}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`set-input ${filled ? 'filled' : ''}`}
+      style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        cursor: 'pointer', touchAction: 'none',
+      }}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onClick={onClick}
+      onWheel={onWheel}
+    >
+      <span style={{
+        color: filled ? 'var(--accent)' : isPlaceholder ? 'var(--text-faint)' : 'var(--text)',
+        fontWeight: filled ? 600 : 400,
+      }}>
+        {displayText}
+      </span>
+    </div>
+  );
+}
+
+export function SetRow({ set, si, label, showEffort, started, isActive, prev, goal, moveKg, onUpdate, onDone }) {
+  const editable = started && isActive;
+
+  const canComplete = isDone(set) && (!showEffort || set.effort);
+  const isCompleted = isDone(set);
+
+  return (
+    <div className={`set-block ${set.isTopSet ? 'top-set-row' : ''} ${!started ? 'set-locked' : !isActive ? 'set-done' : 'set-active'} ${isCompleted ? 'set-completed' : ''}`}>
+      <div className="set-row">
+        <span className="set-num">{label}</span>
+        <TapInput
+          value={set.kg}
+          fallback={goal ? (goal.kg != null ? String(goal.kg) : undefined) : prev?.kg}
+          onChange={v => onUpdate(si, 'kg', v)}
+          move={moveKg}
+          min={0}
+          inputMode="decimal"
+          editable={editable}
+        />
+        <TapInput
+          value={set.reps}
+          fallback={goal ? String(goal.reps) : prev?.reps}
+          onChange={v => onUpdate(si, 'reps', v)}
+          step={1}
+          min={1}
+          inputMode="numeric"
+          editable={editable}
+        />
+        <button
+          className={`set-done-btn${editable && canComplete ? ' ready' : ''}`}
+          onClick={onDone}
+          disabled={!editable || !canComplete}
+          title="Completar serie → iniciar descanso"
+        >
+          ✓
+        </button>
+      </div>
+      {showEffort && isActive && started && (
+        <div className="set-effort-row">
+          <EffortSelector
+            value={set.effort}
+            prevValue={prev?.effort}
+            onChange={val => onUpdate(si, 'effort', val)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

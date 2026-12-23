@@ -1,631 +1,20 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { isOn } from '../adapters/preferences';
-import { getExerciseHistory } from '../domain/workouts';
-import { EFFORT_LEVELS } from '../domain/effort';
-import { liveGoal, extraLabel } from '../domain/live';
 import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../adapters/storage';
-import { SessionDone } from '../components/SessionDone';
-import { useTapInput } from '../hooks/useTapInput';
-import { mainExerciseName } from '../components/CheckInForm';
-import { computeTarget, fmtKg, workingSets } from '../domain/target';
-import { needsWarmup, pendingWarmup, warmupSets, warmupText } from '../domain/warmup';
+import { cancelRest, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../adapters/restTimer';
+import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction } from '../adapters/watch';
+import { getExerciseHistory } from '../domain/workouts';
+import { needsWarmup } from '../domain/warmup';
 import { restWarnings } from '../domain/recovery';
-import { deloadTarget } from '../domain/deload';
-import { kgMover, lastSetup } from '../domain/machine';
-import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../adapters/restTimer';
-import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet } from '../adapters/watch';
-import { buildEmptySession, dayContext, snapshotOf, applyTip, savedSession, watchSid as sidOf, isDiscard } from '../domain/watchBrain';
-
-// ─── HELPERS ─────────────────────────────────────────────────────────────
-
-function fmtTime(sec) {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-// ─── REST TIMER ───────────────────────────────────────────────────────────
-// La cuenta atrás, los pitidos y la notificación los lleva lib/restTimer.js
-// (nativo en la app Android, web en navegador / iOS). Aquí solo se pinta.
-
-// El descanso sigue aunque se cambie de pestaña o Android recargue la app: su
-// fin (endAt) se guarda con la sesión en curso y al volver se retoma.
-function RestTimer({ seconds, endAt, extra = 0, next, onDone, onEndAtChange, hidden = false }) {
-  const endAtRef = useRef(endAt ?? Date.now() + seconds * 1000);
-  const [remaining, setRemaining] = useState(() => Math.max(0, Math.ceil(((endAt ?? Date.now() + seconds * 1000) - Date.now()) / 1000)));
-  const onDoneRef = useRef(onDone);
-  onDoneRef.current = onDone;
-  const onEndAtChangeRef = useRef(onEndAtChange);
-  onEndAtChangeRef.current = onEndAtChange;
-
-  useEffect(() => {
-    const myEnd = endAtRef.current;
-    // Descanso que terminó mientras no se veía la sesión.
-    if (myEnd <= Date.now() + 300) {
-      setRemaining(0);
-      const t = setTimeout(() => onDoneRef.current?.(), 0);
-      return () => clearTimeout(t);
-    }
-    // Si ya está en marcha (se volvió de otra pestaña), no se reinicia.
-    const running = getRest();
-    if (!running || running.endAt !== myEnd) {
-      startRest({ endAt: myEnd, title: 'Descanso', body: nextSetBody(next), next });
-    }
-    const off = onFinish(() => {
-      setRemaining(0);
-      setTimeout(() => onDoneRef.current?.(), 0);
-    });
-    const interval = setInterval(() => {
-      const rest = getRest();
-      if (rest && rest.endAt !== endAtRef.current) {
-        endAtRef.current = rest.endAt;
-        onEndAtChangeRef.current?.(rest.endAt);
-      }
-      setRemaining(Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000)));
-    }, 250);
-    return () => {
-      // No se cancela: el descanso sigue (y pita) aunque esta vista desaparezca.
-      off();
-      clearInterval(interval);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const handleAdjust = async (delta) => {
-    const end = await adjustRest(delta);
-    if (end) {
-      endAtRef.current = end;
-      onEndAtChangeRef.current?.(end);
-      setRemaining(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
-    }
-  };
-
-  const handleSkip = async () => {
-    await cancelRest();
-    onDoneRef.current?.();
-  };
-
-  const pct = Math.max(0, remaining / seconds);
-  const circumference = 2 * Math.PI * 26;
-  const dashoffset = circumference * (1 - pct);
-
-  return (
-    <>
-    <div className="rest-timer" style={hidden ? { display: 'none' } : undefined}>
-      <svg width="64" height="64" viewBox="0 0 64 64">
-        <circle cx="32" cy="32" r="26" fill="none" stroke="var(--border)" strokeWidth="4" />
-        <circle
-          cx="32" cy="32" r="26"
-          fill="none"
-          stroke={remaining <= 10 ? 'var(--red)' : 'var(--accent)'}
-          strokeWidth="4"
-          strokeDasharray={circumference}
-          strokeDashoffset={dashoffset}
-          strokeLinecap="round"
-          style={{ transform: 'rotate(-90deg)', transformOrigin: '32px 32px', transition: 'stroke-dashoffset 0.25s linear' }}
-        />
-        <text x="32" y="37" textAnchor="middle" fill="var(--text)" fontSize="14" fontFamily="'JetBrains Mono', monospace" fontWeight="700">
-          {fmtTime(remaining)}
-        </text>
-      </svg>
-      <div className="timer-controls">
-        <button className="timer-adj-btn" onClick={() => handleAdjust(-30)}>−30s</button>
-        <button className="timer-adj-btn" onClick={() => handleAdjust(30)}>+30s</button>
-        <button className="timer-skip-btn" onClick={handleSkip}>Saltar</button>
-      </div>
-    </div>
-      {extra > 0 && !hidden && (
-        <div className="timer-extra">+{extra} s sumados a tu descanso: la serie ha ido al límite y aún te quedan más.</div>
-      )}
-    </>
-  );
-}
-
-// Texto de la notificación del descanso: qué serie toca y qué se hizo la
-// última vez en esa misma serie.
-function nextSetInfo(exercise, lastSession, goalAt, extra = 0, warmups = []) {
-  const sets = exercise.sets ?? [];
-  const i = sets.findIndex(st => st.kg === '' || st.reps === '');
-  if (i === -1) return { exercise: exercise.name, setText: '', lastText: '' };
-  const goal = goalAt(i);
-  const prev = lastSession?.sets?.[i];
-  const hasPrev = prev && prev.kg !== '' && prev.kg != null && prev.reps !== '' && prev.reps != null;
-  let lastText = '';
-  if (warmups.length && !exercise.warmupDone) lastText = warmupText(warmups);
-  else if (goal) lastText = goal.kg != null ? `Objetivo: ${fmtKg(goal.kg)} kg × ${goal.reps}` : `Objetivo: ${goal.down ? 'baja' : 'sube'} peso × ${goal.reps}`;
-  else if (hasPrev) lastText = `Última vez: ${String(prev.kg).replace('.', ',')} kg × ${prev.reps}`;
-  return {
-    exercise: exercise.name,
-    setText: `${extra > 0 ? `${extraLabel(extra)} · ` : ''}Serie ${i + 1} de ${sets.length}`,
-    lastText,
-  };
-}
-
-// Lo que se hizo la última vez, en una línea: "100 × 10 · 10 · 9 · 8".
-function lastSummary(lastSession, unit = '') {
-  const sets = (lastSession?.sets ?? []).filter(st => st.kg !== '' && st.kg != null && st.reps !== '' && st.reps != null);
-  if (!sets.length) return '';
-  const groups = [];
-  for (const st of sets) {
-    const kg = String(st.kg).replace('.', ',');
-    const g = groups[groups.length - 1];
-    if (g && g.kg === kg) g.reps.push(st.reps); else groups.push({ kg, reps: [st.reps] });
-  }
-  return groups.map(g => `${g.kg}${unit} × ${g.reps.join(' · ')}`).join(' + ');
-}
-
-// Series que quedan, si el objetivo ya no es el del principio: "47,5 kg × 8 · 8".
-function adjustedSummary(exercise, target, goalAt) {
-  const left = exercise.sets
-    .map((st, i) => ({ st, i }))
-    .filter(({ st }) => st.kg === '' || st.reps === '')
-    .map(({ i }) => ({ goal: goalAt(i), base: target?.sets?.[i] }));
-  if (left.length === exercise.sets.length || !left.length) return '';
-  if (left.some(x => !x.goal || x.goal.kg == null)) return '';
-  if (left.every(x => x.base && x.base.kg === x.goal.kg && Number(x.base.reps) === Number(x.goal.reps))) return '';
-  return lastSummary({ sets: left.map(x => x.goal) }, ' kg');
-}
-
-function GoalBox({ target, lastSession, adjusted }) {
-  if (!target) return null;
-  const last = lastSummary(lastSession);
-  return (
-    <div className={`exercise-goal${target.stale ? ' stale' : ''}${target.deload ? ' deload' : ''}`}>
-      <div className="exercise-goal-text">{target.text}</div>
-      <div className="exercise-goal-reason">{target.reason}</div>
-      {adjusted && <div className="exercise-goal-now">Ahora te quedan: {adjusted}</div>}
-      {last && <div className="exercise-goal-last">Última vez: {last}</div>}
-    </div>
-  );
-}
-
-function RestWarning({ warning }) {
-  const { muscle, exercise, days, usual } = warning;
-  return (
-    <div className="rest-warning">
-      <div className="rest-warning-title">Poco descanso de {muscle}</div>
-      <div className="rest-warning-text">
-        Lo entrenaste {days === 1 ? 'ayer' : `hace ${days} días`} y lo normal en ti son {usual}. No te saltes la
-        aproximación en {exercise} ni busques récord en la primera. Si te sale como siempre, sigue tu objetivo.
-      </div>
-    </div>
-  );
-}
-
-// Informativo: no se apunta. Un solo check para todas: el recuadro se pone en
-// verde y se recoge. `done` se guarda con el entreno en marcha, para que no
-// vuelva al cerrar el ejercicio o la app.
-const WARMUP_OUT_MS = 1000; // igual que .warmup-wrap.out en styles.css
-function WarmupBox({ sets, done, onDone }) {
-  const [leaving, setLeaving] = useState(false);
-  useEffect(() => {
-    if (!leaving) return;
-    const t = setTimeout(() => setLeaving(false), WARMUP_OUT_MS);
-    return () => clearTimeout(t);
-  }, [leaving]);
-  if (!sets.length || (done && !leaving)) return null;
-  const finish = () => {
-    if (leaving) return;
-    try { navigator.vibrate?.(15); } catch {}
-    setLeaving(true);
-    onDone();
-  };
-  return (
-    <div className={`warmup-wrap ${leaving ? 'out' : ''}`}>
-      <div className="warmup-clip">
-        <div className="warmup">
-          <div className="warmup-main">
-            <div className="warmup-title">{leaving ? 'Aproximación hecha' : 'Aproximación'}</div>
-            <div className="warmup-sets">
-              {sets.map((s, i) => (
-                <span key={i} className="warmup-set">{s.kg > 0 ? `${fmtKg(s.kg)} kg` : 'Sin lastre'} × {s.reps}</span>
-              ))}
-            </div>
-          </div>
-          <button className="warmup-check" onClick={finish} aria-label="Aproximación hecha"><span>✓</span></button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function nextSetBody(next) {
-  if (!next) return '';
-  return ['Siguiente: ' + next.exercise, next.setText.toLowerCase(), next.lastText.replace('Última vez:', 'la última vez')]
-    .filter(Boolean).join(' · ');
-}
-
-// ─── NOTAS POR EJERCICIO ─────────────────────────────────────────────────
-// Se guardan con la sesión (campo "note" del ejercicio), salen la próxima vez
-// y le llegan al entrenador.
-
-function fmtShortDate(iso) {
-  const [, m, d] = (iso ?? '').split('-');
-  return d && m ? `${Number(d)}/${Number(m)}` : '';
-}
-
-// Ajustes fijos de la máquina (asiento, agarre…). Se guardan con la sesión en la
-// que se escriben (campo "setup") y salen siempre, a diferencia de la nota.
-function SetupLine({ value, onChange }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-  useEffect(() => { setDraft(value); }, [value]);
-  if (!editing) {
-    return (
-      <button className={value ? 'setup-line' : 'note-add-btn'} onClick={() => setEditing(true)}>
-        {value ? <><span className="setup-label">⚙ Ajustes:</span> {value}</> : '⚙ Añadir ajustes fijos (asiento, agarre…)'}
-      </button>
-    );
-  }
-  const commit = () => {
-    const t = draft.trim();
-    if (t !== value) onChange(t);
-    setEditing(false);
-  };
-  return (
-    <input
-      className="note-input setup-input"
-      type="text"
-      autoFocus
-      placeholder="Asiento 3, pecho 2, agarre neutro…"
-      value={draft}
-      maxLength={120}
-      onChange={e => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-    />
-  );
-}
-
-function PrevNote({ history, setup, onKeep }) {
-  const today = new Date().toISOString().slice(0, 10);
-  const prev = (history ?? []).find(h => h.note && h.date !== today);
-  if (!prev || prev.note.trim() === setup) return null;
-  return (
-    <div className="prev-note">
-      <span className="prev-note-label">📝 Nota del {fmtShortDate(prev.date)}:</span> {prev.note}
-      {!setup && prev.note.trim().length <= 120 && (
-        <button className="prev-note-keep" onClick={() => onKeep(prev.note.trim())}>Dejar como ajuste fijo</button>
-      )}
-    </div>
-  );
-}
-
-function NoteField({ value, onChange }) {
-  const [open, setOpen] = useState(!!value);
-  const [draft, setDraft] = useState(value);
-  useEffect(() => { setDraft(value); if (value) setOpen(true); }, [value]);
-  if (!open) {
-    return (
-      <button className="note-add-btn" onClick={() => setOpen(true)}>📝 Añadir nota</button>
-    );
-  }
-  const commit = () => {
-    const t = draft.trim();
-    if (t !== value) onChange(t);
-    if (!t) setOpen(false);
-  };
-  return (
-    <textarea
-      className="note-input"
-      rows={2}
-      autoFocus={!value}
-      placeholder="Ajustes de la máquina, molestias, cómo ha ido…"
-      value={draft}
-      maxLength={300}
-      onChange={e => setDraft(e.target.value)}
-      onBlur={commit}
-    />
-  );
-}
-
-// ─── EFFORT SELECTOR ─────────────────────────────────────────────────────
-
-function EffortSelector({ value, prevValue, onChange }) {
-  const showPrev = !value && prevValue;
-  return (
-    <div className="effort-selector">
-      {EFFORT_LEVELS.map(lvl => {
-        const isActive = value === lvl.value;
-        const isPrev = showPrev && prevValue === lvl.value;
-        return (
-          <button
-            key={lvl.value}
-            className={`effort-btn ${isActive ? 'active' : ''} ${isPrev ? 'prev' : ''}`}
-            onClick={() => onChange(value === lvl.value ? null : lvl.value)}
-            title={lvl.desc}
-          >
-            <span>{lvl.label}</span>
-            <span className="effort-rir">{lvl.rir}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-// ─── SUGGESTION BOX ──────────────────────────────────────────────────────
-
-function ExerciseTarget({ exDef, deloadSets }) {
-  const label = exDef.scheme === 'topback'
-    ? `Top ${exDef.topReps[0]}-${exDef.topReps[1]} · Back ${exDef.backReps[0]}-${exDef.backReps[1]} × ${exDef.backSets} · Descanso ${Math.round((exDef.restBetweenSets ?? 150) / 60)}min`
-    : `${deloadSets ?? exDef.sets ?? '?'} × ${exDef.reps[0]}-${exDef.reps[1]} reps · Descanso ${Math.round((exDef.restBetweenSets ?? 120) / 60)}min`;
-  return <div className="exercise-target">{label}</div>;
-}
-
-// Aviso en directo tras la última serie hecha (src/domain/live.js).
-function LiveTip({ tip }) {
-  const [why, setWhy] = useState(false);
-  if (!tip) return null;
-  return (
-    <div className={`live-tip ${tip.drop ? 'drop' : ''}`}>
-      <div className="live-tip-label">AVISO · SERIE {tip.at + 1}</div>
-      <div className="live-tip-text">{tip.text}</div>
-      <button className="live-tip-why" onClick={() => setWhy(w => !w)}>{why ? 'Ocultar' : '¿Por qué?'}</button>
-      {why && <div className="live-tip-reason">{tip.why}</div>}
-    </div>
-  );
-}
-
-// ─── EXERCISE CARD ────────────────────────────────────────────────────────
-
-function TapInput({ value, fallback, onChange, step, move, min, inputMode, editable }) {
-  const { onTouchStart, onTouchMove, onTouchEnd, onClick, onWheel, keyboardOpen, closeKeyboard } = useTapInput({
-    value, fallback, onChange, step, move, min,
-  });
-
-  const hasValue = value !== '';
-  const displayText = hasValue ? value : (fallback ?? '—');
-  const filled = hasValue;
-  const isPlaceholder = !hasValue;
-
-  if (!editable) {
-    return (
-      <div className={`set-input ${filled ? 'filled' : ''}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ color: filled ? 'var(--accent)' : 'var(--text-faint)', fontWeight: filled ? 600 : 400 }}>
-          {displayText}
-        </span>
-      </div>
-    );
-  }
-
-  if (keyboardOpen) {
-    return (
-      <input
-        type="number"
-        className={`set-input ${filled ? 'filled' : ''}`}
-        inputMode={inputMode}
-        value={value}
-        placeholder={fallback ?? '—'}
-        autoFocus
-        onChange={e => onChange(e.target.value)}
-        onBlur={closeKeyboard}
-        style={{ touchAction: 'none' }}
-      />
-    );
-  }
-
-  return (
-    <div
-      className={`set-input ${filled ? 'filled' : ''}`}
-      style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        cursor: 'pointer', touchAction: 'none',
-      }}
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
-      onClick={onClick}
-      onWheel={onWheel}
-    >
-      <span style={{
-        color: filled ? 'var(--accent)' : isPlaceholder ? 'var(--text-faint)' : 'var(--text)',
-        fontWeight: filled ? 600 : 400,
-      }}>
-        {displayText}
-      </span>
-    </div>
-  );
-}
-
-function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev, goal, moveKg, onUpdate, onDone }) {
-  const editable = started && isActive;
-
-  const canComplete = set.kg !== '' && set.reps !== '' && (!showEffort || set.effort);
-  const isCompleted = set.kg !== '' && set.reps !== '';
-
-  return (
-    <div className={`set-block ${set.isTopSet ? 'top-set-row' : ''} ${!started ? 'set-locked' : !isActive ? 'set-done' : 'set-active'} ${isCompleted ? 'set-completed' : ''}`}>
-      <div className="set-row">
-        <span className="set-num">{label}</span>
-        <TapInput
-          value={set.kg}
-          fallback={goal ? (goal.kg != null ? String(goal.kg) : undefined) : prev?.kg}
-          onChange={v => onUpdate(si, 'kg', v)}
-          move={moveKg}
-          min={0}
-          inputMode="decimal"
-          editable={editable}
-        />
-        <TapInput
-          value={set.reps}
-          fallback={goal ? String(goal.reps) : prev?.reps}
-          onChange={v => onUpdate(si, 'reps', v)}
-          step={1}
-          min={1}
-          inputMode="numeric"
-          editable={editable}
-        />
-        <button
-          className={`set-done-btn${editable && canComplete ? ' ready' : ''}`}
-          onClick={onDone}
-          disabled={!editable || !canComplete}
-          title="Completar serie → iniciar descanso"
-        >
-          ✓
-        </button>
-      </div>
-      {showEffort && isActive && started && (
-        <div className="set-effort-row">
-          <EffortSelector
-            value={set.effort}
-            prevValue={prev?.effort}
-            onChange={val => onUpdate(si, 'effort', val)}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
-  const [activeSet, setActiveSet] = useState(() => {
-    const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
-    return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
-  });
-
-  // Serie marcada desde el reloj: se pasa a la siguiente igual que con ✓.
-  useEffect(() => {
-    if (forceActive) setActiveSet(forceActive.set);
-  }, [forceActive?.n]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const target = useMemo(() => {
-    if (isDeloadSession) {
-      try { return deloadTarget(exDef, history, { dayIndex, nSets: exercise.sets.length, bodyWeight }); } catch { return null; }
-    }
-    if (!targetsEnabled) return null;
-    try { return computeTarget(exDef, history, { dayIndex, phase, trainingDates }); } catch { return null; }
-  }, [targetsEnabled, isDeloadSession, exercise.sets.length, bodyWeight, exDef, history, dayIndex, phase, trainingDates]);
-
-  const moveKg = useMemo(() => kgMover(exDef, history), [exDef, history]);
-  const lastKg = useMemo(() => workingSets(lastSession?.sets).w, [lastSession]);
-  const warmups = warmup ? warmupSets(exDef, history, target?.sets?.[0]?.kg ?? lastKg) : [];
-
-  const goalAt = (si) => liveGoal({
-    exDef, base: target?.sets?.[si], prevReps: lastSession?.sets?.[si]?.reps ?? '',
-    tip: exercise.liveTip, sets: exercise.sets, si, live: liveEnabled && !isDeloadSession,
-  });
-
-  const useEffort = true; // desde el 18/12/2026 también en aislamientos
-
-  const tagText  = exercise.type === 'basic' ? 'BÁSICO' : exercise.type === 'compound' ? 'COMPUESTO' : 'AISLAMIENTO';
-  const tagClass = exercise.type === 'basic' ? 'tag-basic' : exercise.type === 'compound' ? 'tag-comp' : 'tag-iso';
-
-  const handleUpdateSet = onUpdateSet;
-
-  const handleSetDone = (si) => {
-    const set = exercise.sets[si];
-    const isLast = si === exercise.sets.length - 1;
-    setActiveSet(si + 1);
-    const restSec = set.isTopSet
-      ? (exDef.restTopToBackoff ?? 240)
-      : (exDef.restBetweenSets ?? (exercise.type === 'iso' ? 120 : 150));
-    onSetDone(isLast, restSec, undefined, si);
-  };
-
-  const canAddSets = exercise.type !== 'basic';
-
-  const doneSets = exercise.sets.filter(s => s.kg !== '' && s.reps !== '').length;
-  const totalSets = exercise.sets.length;
-  const isCompleted = doneSets === totalSets && totalSets > 0;
-
-  return (
-    <div className={`exercise-card ${expanded ? 'expanded' : 'collapsed'} ${!expanded && isActive ? 'active-collapsed' : ''} ${!expanded && isCompleted && !isActive ? 'completed-collapsed' : ''}`}>
-      <div className="exercise-header" onClick={onToggle} style={{ cursor: 'pointer' }}>
-        <div>
-          <div className="exercise-name">{exercise.name}</div>
-          {supersetWith && <div className="superset-tag">⇄ Superserie con {supersetWith}</div>}
-          {!expanded && (
-            <div className="exercise-collapsed-info">
-              {isCompleted ? <span className="collapsed-done">✓ completado</span> : doneSets > 0 ? `${doneSets}/${totalSets} series` : `${totalSets} ${totalSets === 1 ? 'serie' : 'series'}`}
-              {isActive && timerSeconds !== null && <span className="collapsed-timer"> · descansando</span>}
-            </div>
-          )}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className={`exercise-tag ${tagClass}`}>{tagText}</span>
-          <span className="exercise-chevron">{expanded ? '▲' : '▼'}</span>
-        </div>
-      </div>
-
-      {timerSeconds !== null && (
-        <RestTimer
-          key={timerKey}
-          seconds={timerSeconds}
-          endAt={timerEndAt}
-          extra={timerExtra}
-          next={nextSetInfo(exercise, lastSession, goalAt, timerExtra, warmups)}
-          onDone={onTimerDone}
-          onEndAtChange={onTimerEndAtChange}
-          hidden={!expanded}
-        />
-      )}
-
-      {expanded && (
-        <div className="exercise-body">
-          <ExerciseTarget exDef={exDef} deloadSets={isDeloadSession ? exercise.sets.length : undefined} />
-          <WarmupBox sets={warmups} done={!!exercise.warmupDone} onDone={onWarmupDone} />
-          <GoalBox target={target} lastSession={lastSession} adjusted={started ? adjustedSummary(exercise, target, goalAt) : ''} />
-          {setup && <SetupLine value={setup} onChange={onUpdateSetup} />}
-          <PrevNote history={history} setup={setup} onKeep={onUpdateSetup} />
-
-          <div className="set-row header">
-            <span></span>
-            <span className="set-label">Kg</span>
-            <span className="set-label">Reps</span>
-            <span></span>
-          </div>
-
-          {exercise.sets.map((set, si) => {
-            const isTopSet = set.isTopSet;
-            const isBackOff = set.isBackOff;
-            const backoffIdx = exercise.sets.filter((s, idx) => s.isBackOff && idx <= si).length;
-            const label = isTopSet ? 'TOP' : isBackOff ? `B${backoffIdx}` : si + 1;
-            const prev = lastSession?.sets?.[si];
-            // Esfuerzo en todas las series (salvo las back-off de un top set)
-            const showEffort = useEffort && !isBackOff;
-            // El objetivo se ajusta a cómo van las series de hoy (src/domain/live.js).
-            const goal = goalAt(si);
-
-            return (
-              <SetRow
-                key={si}
-                set={set}
-                si={si}
-                label={label}
-                useEffort={useEffort}
-                showEffort={showEffort}
-                started={started}
-                isActive={si === activeSet}
-                prev={prev}
-                goal={goal}
-                moveKg={moveKg}
-                onUpdate={handleUpdateSet}
-                onDone={() => handleSetDone(si)}
-              />
-            );
-          })}
-
-          <LiveTip tip={exercise.liveTip} />
-
-          <NoteField value={exercise.note ?? ''} onChange={onUpdateNote} />
-          {!setup && <SetupLine value="" onChange={onUpdateSetup} />}
-
-          {canAddSets && started && (
-            <div className="set-actions">
-              <button className="add-set-btn" onClick={onAddSet}>+ Serie</button>
-              {exercise.sets.length > 1 && (
-                <button className="remove-set-btn" onClick={onRemoveSet}>− Última</button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── SESSION VIEW ─────────────────────────────────────────────────────────
+import { lastSetup } from '../domain/machine';
+import { nextAfterSet, supersetGroup } from '../domain/watchSteps';
+import { buildEmptySession, dayContext, snapshotOf, applyTip, watchSid as sidOf, isDiscard } from '../domain/watchBrain';
+import { addSet, isDone, markWarmup, markWatchSet, removeSet, sessionSummary, setField, setNote, setSetup, watchRest, withDeload } from '../domain/session';
+import { SessionDone } from '../components/SessionDone';
+import { mainExerciseName } from '../components/CheckInForm';
+import { ExerciseCard } from '../components/session/ExerciseCard';
+import { RestWarning } from '../components/session/Notices';
+import { fmtTime } from '../components/session/time';
 
 export function SessionView({ day, dayIndex, sessions, settings, existingSession, deload, onSave, onBack }) {
   const [session, setSession] = useState(() =>
@@ -714,8 +103,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     setWatchSession(false);
   };
 
-  // Refs siempre con el último valor, para guardar de forma síncrona desde
-  // los updaters de setState y desde los handlers de visibilidad.
+  // Refs siempre con el último valor, para guardar al momento sin esperar a
+  // que React pinte, y desde los handlers de visibilidad.
   const startedRef = useRef(false);
   const sessionRef = useRef(session);
   const elapsedRef = useRef(0);
@@ -770,15 +159,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   // Semana de descarga (src/domain/deload.js): el entreno sale ya recortado y,
   // antes de empezar, puede elegir hacerlo normal.
   const deloadChosenRef = useRef(false);
-  const setDeloadMode = (on) => setSession(prev => {
-    const next = buildEmptySession(day, dayIndex, on);
-    next.exercises.forEach((ex, i) => {
-      const { note, setup } = prev.exercises[i] ?? {};
-      if (note) ex.note = note;
-      if (setup !== undefined) ex.setup = setup;
-    });
-    return next;
-  });
+  const setDeloadMode = (on) => edit(withDeload, day, dayIndex, on);
   // La respuesta puede llegar de la nube con la vista ya abierta.
   useEffect(() => {
     if (existingSession || startedRef.current || deloadChosenRef.current || !!session.isDeload === !!deload) return;
@@ -797,80 +178,12 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     keepScreenOn(true);
   };
 
-  const updateSet = useCallback((exIdx, setIdx, field, value) => {
-    setSession(prev => {
-      const copy = JSON.parse(JSON.stringify(prev));
-      copy.exercises[exIdx].sets[setIdx][field] = value;
-      sessionRef.current = copy;
-      persistNow({ session: copy });
-      return copy;
-    });
-  }, [persistNow]);
-
-  const makeUpdateSet = (exIdx) => (setIdx, field, value) => {
-    setSession(prev => {
-      const copy = JSON.parse(JSON.stringify(prev));
-      copy.exercises[exIdx].sets[setIdx][field] = value;
-
-
-      sessionRef.current = copy;
-      persistNow({ session: copy });
-      return copy;
-    });
-  };
-
-  const makeUpdateNote = (exIdx) => (text) => {
-    setSession(prev => {
-      const copy = JSON.parse(JSON.stringify(prev));
-      if (text) copy.exercises[exIdx].note = text; else delete copy.exercises[exIdx].note;
-      sessionRef.current = copy;
-      persistNow({ session: copy });
-      return copy;
-    });
-  };
-
-  // Se guarda aunque quede vacío: así se borran los de sesiones anteriores.
-  const makeUpdateSetup = (exIdx) => (text) => {
-    setSession(prev => {
-      const copy = JSON.parse(JSON.stringify(prev));
-      copy.exercises[exIdx].setup = text;
-      sessionRef.current = copy;
-      persistNow({ session: copy });
-      return copy;
-    });
-  };
-
-  const markWarmupDone = (exIdx) => {
-    setSession(prev => {
-      const copy = JSON.parse(JSON.stringify(prev));
-      copy.exercises[exIdx].warmupDone = true;
-      sessionRef.current = copy;
-      persistNow({ session: copy });
-      return copy;
-    });
-  };
-
-  const addSet = (exIdx) => {
-    setSession(prev => {
-      const copy = JSON.parse(JSON.stringify(prev));
-      const type = copy.exercises[exIdx].type;
-      copy.exercises[exIdx].sets.push({ kg: '', reps: '', effort: null });
-      sessionRef.current = copy;
-      persistNow({ session: copy });
-      return copy;
-    });
-  };
-
-  const removeSet = (exIdx) => {
-    setSession(prev => {
-      const copy = JSON.parse(JSON.stringify(prev));
-      if (copy.exercises[exIdx].sets.length > 1) {
-        copy.exercises[exIdx].sets.pop();
-      }
-      sessionRef.current = copy;
-      persistNow({ session: copy });
-      return copy;
-    });
+  // Un cambio en el entreno (src/domain/session.js): se pinta y se guarda en el móvil.
+  const edit = (change, ...args) => {
+    const next = change(sessionRef.current, ...args);
+    sessionRef.current = next;
+    setSession(next);
+    persistNow({ session: next });
   };
 
   // Superseries: ejercicios seguidos unidos con "supersetNext" en la rutina.
@@ -879,13 +192,6 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const exDefAt = (i) => {
     const ex = sessionRef.current.exercises[i];
     return (day.exercises ?? []).find(d => d.name === ex?.name) ?? (day.exercises ?? [])[i] ?? {};
-  };
-  const supersetGroup = (i) => {
-    const n = sessionRef.current.exercises.length;
-    let start = i, end = i;
-    while (start > 0 && exDefAt(start - 1).supersetNext) start--;
-    while (end < n - 1 && exDefAt(end).supersetNext) end++;
-    return [start, end];
   };
 
   // Datos de hoy para las cuentas (src/domain/watchBrain.js): las mismas aquí, en
@@ -901,11 +207,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   // Devuelve los segundos extra de descanso.
   const applyLiveTip = (exIdx, si) => {
     const { session: next, extra } = applyTip(brain, sessionRef.current, exIdx, si);
-    if (next) {
-      sessionRef.current = next;
-      setSession(next);
-      persistNow({ session: next });
-    }
+    if (next) edit(() => next);
     return extra;
   };
 
@@ -933,7 +235,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   };
 
   const supersetPartners = (i) => {
-    const [start, end] = supersetGroup(i);
+    const [start, end] = supersetGroup(sessionRef.current.exercises, exDefAt, i);
     if (start === end) return null;
     const names = [];
     for (let j = start; j <= end; j++) if (j !== i) names.push(sessionRef.current.exercises[j]?.name);
@@ -976,40 +278,16 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     }
     // Aproximación marcada en el reloj: desaparece también aquí.
     if (a?.type === 'warmup' && a.sid === watchSidRef.current && sessionRef.current.exercises[a.ex]) {
-      const copy = JSON.parse(JSON.stringify(sessionRef.current));
-      copy.exercises[a.ex].warmupDone = true;
-      sessionRef.current = copy;
-      setSession(copy);
-      persistNow({ session: copy });
+      edit(markWarmup, a.ex);
       return;
     }
     if (!a || a.type !== 'set' || a.sid !== watchSidRef.current) return;
-    const cur = sessionRef.current;
-    const ex = cur.exercises[a.ex];
-    if (!ex || !ex.sets[a.set]) return;
-    const copy = JSON.parse(JSON.stringify(cur));
-    const st = copy.exercises[a.ex].sets[a.set];
-    st.kg = String(a.kg ?? '');
-    st.reps = String(a.reps ?? '');
-    if (a.effort) st.effort = a.effort;
-    sessionRef.current = copy;
-    setSession(copy);
-    persistNow({ session: copy });
-    const tipExtra = applyLiveTip(a.ex, a.set);
-    let extra = a.extra || 0; // los que ya ha sumado el reloj (van en a.rest y a.endAt)
-    const isLast = a.set === copy.exercises[a.ex].sets.length - 1;
-    let endAt = a.rest > 0 && a.endAt ? a.endAt : undefined;
-    let restSec = a.rest || 0;
-    // +30 s por ir Al límite si el reloj no los ha sumado (app del reloj antigua o peso
-    // cambiado a mano): solo si al descanso del reloj le quedan más de 5 s
-    // (si el móvil recibe la serie tarde, no se reabre un descanso ya acabado).
-    // El descanso nuevo del móvil llega al reloj por la ruta /ironlog/rest.
-    if (!extra && tipExtra > 0 && restSec > 0 && (!endAt || endAt - Date.now() > 5000)) {
-      extra = tipExtra;
-      restSec += extra;
-      if (endAt) endAt += extra * 1000;
-    }
-    makeSetDoneHandler(a.ex)(isLast, Math.max(1, restSec), endAt, extra);
+    const next = markWatchSet(sessionRef.current, a);
+    if (!next) return;
+    edit(() => next);
+    const { rest, endAt, extra } = watchRest(a, applyLiveTip(a.ex, a.set));
+    // Si suma segundos, el descanso nuevo llega al reloj por la ruta /ironlog/rest.
+    makeSetDoneHandler(a.ex)(a.set === next.exercises[a.ex].sets.length - 1, rest, endAt, extra);
     setForcedActive(prev => ({ ...prev, [a.ex]: { set: a.set + 1, n: (prev[a.ex]?.n ?? 0) + 1 } }));
   };
   const applyWatchRef = useRef(applyWatchAction);
@@ -1066,61 +344,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     persistNow();
   };
 
-  // Resumen de lo que se guarda (solo las series con peso y reps), o null si no hay ninguna.
-  const buildSummary = (src, durationSeconds) => {
-    const filtered = savedSession(src, durationSeconds);
-    if (!filtered) return null;
-
-    // Calcular resumen
-    let totalVolume = 0;
-    let totalSets = 0;
-    let totalReps = 0;
-    const prs = [];
-    for (const ex of filtered.exercises) {
-      const history = getExerciseHistory(sessions, ex.name);
-      let bestPrevWeight = 0;
-      let bestPrevReps = 0;
-      for (const past of history) {
-        for (const s of past.sets ?? []) {
-          const kg = parseFloat(s.kg);
-          const reps = parseInt(s.reps);
-          if (!isNaN(kg) && kg > bestPrevWeight) bestPrevWeight = kg;
-          if (!isNaN(reps) && reps > bestPrevReps) bestPrevReps = reps;
-        }
-      }
-      let bestNowWeight = 0;
-      let bestNowReps = 0;
-      for (const s of ex.sets) {
-        const kg = parseFloat(s.kg);
-        const reps = parseInt(s.reps);
-        if (!isNaN(kg) && !isNaN(reps)) {
-          totalVolume += kg * reps;
-          totalSets += 1;
-          totalReps += reps;
-          if (kg > bestNowWeight) bestNowWeight = kg;
-          if (reps > bestNowReps) bestNowReps = reps;
-        }
-      }
-      if (history.length > 0) {
-        if (bestNowWeight > bestPrevWeight) prs.push({ name: ex.name, type: 'weight', value: bestNowWeight });
-        else if (bestNowReps > bestPrevReps && bestNowWeight >= bestPrevWeight) {
-          prs.push({ name: ex.name, type: 'reps', value: bestNowReps });
-        }
-      }
-    }
-
-    return {
-      filtered,
-      durationSeconds: filtered.durationSeconds,
-      totalVolume: Math.round(totalVolume),
-      totalSets,
-      totalReps,
-      prs,
-    };
-  };
-
   const handleSave = () => {
-    const data = buildSummary(session, started ? elapsed : null);
+    const data = sessionSummary(session, started ? elapsed : null, sessions);
     if (!data) {
       onSave(null, 'Añade al menos una serie con datos');
       return;
@@ -1145,7 +370,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     const duration = startTimeRef.current
       ? Math.max(0, Math.floor((Math.min(at, Date.now()) - startTimeRef.current) / 1000))
       : elapsedRef.current;
-    const data = buildSummary(sessionRef.current, duration);
+    const data = sessionSummary(sessionRef.current, duration, sessions);
     if (!data) {
       // Nada que guardar: el reloj vuelve al menú. Si se empezó allí, se descarta;
       // si no, la sesión sigue aquí.
@@ -1213,7 +438,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
       {!session.isDeload && restNotices
         .filter(w => {
           const ex = session.exercises.find(e => e.name === w.exercise);
-          return ex && ex.sets.some(st => st.kg === '' || st.reps === '');
+          return ex && ex.sets.some(st => !isDone(st));
         })
         .map(w => <RestWarning key={w.muscle} warning={w} />)}
 
@@ -1273,18 +498,18 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             onTimerEndAtChange={handleTimerEndAtChange}
             supersetWith={supersetPartners(i)}
             forceActive={forcedActive[i]}
-            onSetDone={(isLast, restSec, endAt, si) => {
-              const extra = si != null ? applyLiveTip(i, si) : 0;
-              makeSetDoneHandler(i)(isLast, restSec + extra, endAt, extra);
+            onSetDone={(si, restSec) => {
+              const extra = applyLiveTip(i, si);
+              makeSetDoneHandler(i)(si === ex.sets.length - 1, restSec + extra, undefined, extra);
             }}
             onTimerDone={handleTimerDone}
-            onUpdateSet={makeUpdateSet(i)}
-            onUpdateNote={makeUpdateNote(i)}
+            onUpdateSet={(si, field, value) => edit(setField, i, si, field, value)}
+            onUpdateNote={text => edit(setNote, i, text)}
             setup={ex.setup ?? lastSetup(sessions, ex.name)}
-            onUpdateSetup={makeUpdateSetup(i)}
-            onWarmupDone={() => markWarmupDone(i)}
-            onAddSet={() => addSet(i)}
-            onRemoveSet={() => removeSet(i)}
+            onUpdateSetup={text => edit(setSetup, i, text)}
+            onWarmupDone={() => edit(markWarmup, i)}
+            onAddSet={() => edit(addSet, i)}
+            onRemoveSet={() => edit(removeSet, i)}
           />
         );
       })}
