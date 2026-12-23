@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckInForm, cleanCheckin } from './CheckInForm';
+import { CheckInForm } from './CheckInForm';
+import { cleanCheckin } from '../domain/checkin';
 import { isSessionPending, saveDiary } from '../adapters/storage';
 import { funComparison, fmtTons, sessionsVolume } from '../domain/fun';
 

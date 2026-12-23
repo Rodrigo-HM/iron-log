@@ -35,6 +35,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RestTimerPlugin.class);
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(WearBridgePlugin.class);
+        registerPlugin(FileSaverPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 

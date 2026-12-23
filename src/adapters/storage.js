@@ -5,7 +5,8 @@ import { fillExercise } from '../domain/routine';
 //   SESSIONS
 // ───────────────────────────────────────────────────────────────────────────
 
-export async function getAllSessions() {
+/** Los entrenos guardados en la cuenta, sin los que esperan en el móvil. */
+export async function readSessions() {
   const { data: { user } } = await supabase.auth.getUser();
   const { data, error } = await supabase
     .from('sessions')
@@ -13,7 +14,7 @@ export async function getAllSessions() {
     .eq('user_id', user.id)
     .order('date', { ascending: false });
   if (error) throw error;
-  const rows = data.map(row => ({
+  return data.map(row => ({
     id: row.id,
     date: row.date,
     workoutId: row.workout_id,
@@ -22,7 +23,10 @@ export async function getAllSessions() {
     isDeload: row.is_deload ?? false,
     checkin: row.checkin ?? null
   }));
-  return withPendingSessions(rows);
+}
+
+export async function getAllSessions() {
+  return withPendingSessions(await readSessions());
 }
 
 // ─── Sesiones pendientes de subir (sin cobertura en el gym) ─────────────
@@ -241,61 +245,47 @@ async function getSession(date, workoutId) {
   };
 }
 
-
-export async function bulkAddSessions(sessions) {
-  const { data: { user } } = await supabase.auth.getUser();
-  let added = 0;
-  for (const sess of sessions) {
-    // Evitar duplicados: misma fecha + mismo workoutId (puede ser null)
-    let query = supabase
-      .from('sessions')
-      .select('id')
-      .eq('user_id', user.id)
-      .eq('date', sess.date);
-    query = sess.workoutId === null || sess.workoutId === undefined
-      ? query.is('workout_id', null)
-      : query.eq('workout_id', sess.workoutId);
-    const { data: existing } = await query.maybeSingle();
-    if (!existing) {
-      const { error } = await supabase.from('sessions').insert({
-        user_id: user.id,
-        workout_id: sess.workoutId ?? null,
-        date: sess.date,
-        exercises: sess.exercises
-      });
-      if (!error) added++;
-    }
-  }
-  return added;
-}
-
 export async function clearAllSessions() {
   const { data: { user } } = await supabase.auth.getUser();
   const { error } = await supabase.from('sessions').delete().eq('user_id', user.id);
   if (error) throw error;
+  dropLocalSessions();
+}
+
+/** Olvida los entrenos y diarios que esperan en el móvil: si no, volverían a subirse. */
+export function dropLocalSessions() {
+  savePendingSessions([]);
+  savePendingCheckins([]);
+  saveDiaryTodos([]);
 }
 
 // ───────────────────────────────────────────────────────────────────────────
 //   SETTINGS
 // ───────────────────────────────────────────────────────────────────────────
 
-export async function getSetting(key, defaultValue = null) {
+export const DEFAULT_SETTINGS = {
+  bodyWeight: 87,
+  height: 0,
+  phase: 'bulk',
+  cutStart: '2026-05-15',
+  weeklyGoal: 4
+};
+const SETTING_COLUMNS = { bodyWeight: 'body_weight', height: 'height', phase: 'phase', cutStart: 'cut_start', weeklyGoal: 'weekly_goal' };
+
+export async function getSettings() {
   const { data: { user } } = await supabase.auth.getUser();
-  const { data, error } = await supabase
-    .from('settings')
-    .select(key)
-    .eq('user_id', user.id)
-    .maybeSingle();
+  const { data, error } = await supabase.from('settings').select('*').eq('user_id', user.id).maybeSingle();
   if (error) throw error;
-  if (!data || data[key] === null || data[key] === undefined) return defaultValue;
-  return data[key];
+  return Object.fromEntries(Object.entries(SETTING_COLUMNS).map(([key, column]) => [key, data?.[column] ?? DEFAULT_SETTINGS[key]]));
 }
 
-export async function setSetting(key, value) {
+/** Guarda solo los ajustes que se le pasen. */
+export async function saveSettings(settings) {
+  const row = Object.fromEntries(Object.entries(SETTING_COLUMNS)
+    .filter(([key]) => settings[key] !== undefined).map(([key, column]) => [column, settings[key]]));
+  if (!Object.keys(row).length) return;
   const { data: { user } } = await supabase.auth.getUser();
-  const { error } = await supabase
-    .from('settings')
-    .upsert({ user_id: user.id, [key]: value }, { onConflict: 'user_id' });
+  const { error } = await supabase.from('settings').upsert({ user_id: user.id, ...row }, { onConflict: 'user_id' });
   if (error) throw error;
 }
 
@@ -351,104 +341,6 @@ export async function setActiveRoutine(id) {
   if (on.error) throw on.error;
   const off = await supabase.from('routines').update({ is_active: false }).eq('user_id', user.id).neq('id', id);
   if (off.error) throw off.error;
-}
-
-// ───────────────────────────────────────────────────────────────────────────
-//   EXPORT / IMPORT
-// ───────────────────────────────────────────────────────────────────────────
-
-export async function exportAllData() {
-  const sessions = await getAllSessions();
-  const routines = await getAllRoutines();
-  const bodyWeight = await getSetting('body_weight', 87);
-  const height = await getSetting('height', 0);
-  const phase = await getSetting('phase', 'bulk');
-  const cutStart = await getSetting('cut_start', '2026-05-15');
-  const weeklyGoal = await getSetting('weekly_goal', 4);
-  return {
-    version: 2,
-    exportedAt: new Date().toISOString(),
-    sessions,
-    routines,
-    settings: { bodyWeight, height, phase, cutStart, weeklyGoal }
-  };
-}
-
-/**
- * Importación que AÑADE en vez de sobrescribir (archivo con "mode": "merge"):
- * - Rutinas: si ya hay una con el mismo nombre se actualiza; si no, se crea.
- *   La marcada isActive pasa a ser la activa.
- * - Sesiones: las de las fechas del archivo sustituyen a las que hubiera esas
- *   mismas fechas; el resto de sesiones no se tocan.
- */
-export async function mergeImportData(data) {
-  const { data: { user } } = await supabase.auth.getUser();
-  const result = { routines: 0, sessions: 0 };
-
-  if (Array.isArray(data.routines)) {
-    const existing = await getAllRoutines();
-    for (const r of data.routines) {
-      const same = existing.find(e => e.name === r.name);
-      const id = await saveRoutine({ id: same?.id, name: r.name, days: r.days });
-      if (r.isActive) await setActiveRoutine(id);
-      result.routines++;
-    }
-  }
-
-  if (Array.isArray(data.sessions) && data.sessions.length > 0) {
-    const dates = [...new Set(data.sessions.map(s => s.date))];
-    for (let i = 0; i < dates.length; i += 100) {
-      const { error } = await supabase
-        .from('sessions')
-        .delete()
-        .eq('user_id', user.id)
-        .in('date', dates.slice(i, i + 100));
-      if (error) throw error;
-    }
-    const rows = data.sessions.map(s => ({
-      user_id: user.id,
-      workout_id: s.workoutId ?? null,
-      date: s.date,
-      exercises: s.exercises,
-      duration_seconds: s.durationSeconds ?? null,
-      is_deload: s.isDeload ?? false
-    }));
-    for (let i = 0; i < rows.length; i += 100) {
-      const { error } = await supabase.from('sessions').insert(rows.slice(i, i + 100));
-      if (error) throw error;
-    }
-    result.sessions = rows.length;
-  }
-  return result;
-}
-
-export async function importAllData(data) {
-  if (data.mode === 'merge') return mergeImportData(data);
-  if (!data.sessions) throw new Error('Formato inválido: falta "sessions"');
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (Array.isArray(data.routines) && data.routines.length > 0) {
-    await supabase.from('routines').delete().eq('user_id', user.id);
-    const rows = data.routines.map(r => ({
-      user_id: user.id,
-      name: r.name,
-      days: r.days,
-      is_active: !!r.isActive
-    }));
-    const { error } = await supabase.from('routines').insert(rows);
-    if (error) throw error;
-  }
-
-  await clearAllSessions();
-  await bulkAddSessions(data.sessions);
-  if (data.settings) {
-    const s = data.settings;
-    if (s.bodyWeight !== undefined) await setSetting('body_weight', s.bodyWeight);
-    if (s.height !== undefined) await setSetting('height', s.height);
-    if (s.phase !== undefined) await setSetting('phase', s.phase);
-    if (s.cutStart !== undefined) await setSetting('cut_start', s.cutStart);
-    if (s.weeklyGoal !== undefined) await setSetting('weekly_goal', s.weeklyGoal);
-  }
 }
 
 // ───────────────────────────────────────────────────────────────────────────
