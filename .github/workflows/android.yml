@@ -36,6 +36,7 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # `npm run build` pasa antes las pruebas (prebuild): si una falla, no hay versión.
       - name: Web
         run: |
           npm ci
@@ -63,6 +64,7 @@ jobs:
           # para que siempre se puedan instalar encima.
           export IRONLOG_VERSION_CODE=$((100 + ${{ github.run_number }}))
           cd android
+          ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest --no-daemon
           ./gradlew assembleRelease --no-daemon
           mkdir -p ../salida
           cp app/build/outputs/apk/release/app-release.apk "../salida/iron-log-${{ github.run_number }}.apk"

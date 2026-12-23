@@ -1,25 +1,18 @@
-import { watchMusicAllowed, openWatchMusicAccess } from '../lib/watch';
+import { watchMusicAllowed, openWatchMusicAccess } from '../adapters/watch';
 import { useRef, useCallback, useState, useEffect } from 'react';
-import { parseJefitCSV } from '../lib/jefit-import';
-import { exportAllData, importAllData, clearAllSessions, bulkAddSessions } from '../lib/storage';
-import { supabase } from '../lib/supabase';
-import { useDragInput } from '../lib/useDragInput';
-import { isLoggedIn as isSpotifyLoggedIn, logout as spotifyLogout } from '../lib/spotify';
-import { testRestSound } from '../lib/restTimer';
-import { canSelfUpdate, checkForUpdate, installUpdate } from '../lib/updater';
-import { pushStatus, enablePush, disablePush, scheduleRestPush } from '../lib/webPush';
-
-const SPOTIFY_ENABLED_KEY = 'spotify_enabled';
-const LIVE_KEY = 'live_tips_enabled';
-const TARGETS_KEY = 'program_targets_enabled';
-const WARMUP_KEY = 'warmup_sets_enabled';
-
-function getSpotifyEnabled() {
-  return localStorage.getItem(SPOTIFY_ENABLED_KEY) !== 'false';
-}
+import { parseJefitCSV } from '../domain/jefit-import';
+import { exportAllData, importAllData, clearAllSessions, bulkAddSessions } from '../adapters/storage';
+import { signOut } from '../adapters/auth';
+import { isOn, setOn } from '../adapters/preferences';
+import { ThemePicker } from '../components/ThemePicker';
+import { useDragInput } from '../hooks/useDragInput';
+import { isLoggedIn as isSpotifyLoggedIn, logout as spotifyLogout } from '../adapters/spotify';
+import { testRestSound } from '../adapters/restTimer';
+import { canSelfUpdate, checkForUpdate, installUpdate } from '../adapters/updater';
+import { pushStatus, enablePush, disablePush, scheduleRestPush } from '../adapters/webPush';
 
 function setSpotifyEnabled(enabled) {
-  localStorage.setItem(SPOTIFY_ENABLED_KEY, enabled ? 'true' : 'false');
+  setOn('spotify', enabled);
   window.dispatchEvent(new Event('spotify-settings-change'));
 }
 
@@ -59,9 +52,9 @@ function formatDate(dateStr) {
   return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export function SettingsView({ sessions, settings, activeRoutine, onSettingsChange, onDataChange, showToast }) {
+export function SettingsView({ sessions, settings, activeRoutine, theme, onThemeChange, onSettingsChange, onDataChange, showToast }) {
   const importRef = useRef(null);
-  const [spotifyEnabled, setSpotifyEnabledState] = useState(getSpotifyEnabled());
+  const [spotifyEnabled, setSpotifyEnabledState] = useState(isOn('spotify'));
   const [spotifyLogged, setSpotifyLogged] = useState(isSpotifyLoggedIn());
   const [appInfo, setAppInfo] = useState(null);
   const [updateState, setUpdateState] = useState(null); // null | 'checking' | {latest, available} | number (descargando %)
@@ -91,10 +84,10 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
     }
     setUpdateState({ latest, available: true });
   };
-  const [targetsEnabled, setTargetsEnabled] = useState(() => localStorage.getItem(TARGETS_KEY) !== 'false');
+  const [targetsEnabled, setTargetsEnabled] = useState(() => isOn('targets'));
   const toggleTargets = () => {
     const next = !targetsEnabled;
-    localStorage.setItem(TARGETS_KEY, next ? 'true' : 'false');
+    setOn('targets', next);
     setTargetsEnabled(next);
   };
   const [showResetModal, setShowResetModal] = useState(false);
@@ -103,7 +96,7 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
 
   useEffect(() => {
     const sync = () => {
-      setSpotifyEnabledState(getSpotifyEnabled());
+      setSpotifyEnabledState(isOn('spotify'));
       setSpotifyLogged(isSpotifyLoggedIn());
     };
     window.addEventListener('spotify-settings-change', sync);
@@ -125,16 +118,16 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
     return () => document.removeEventListener('visibilitychange', check);
   }, []);
 
-  const [warmupEnabled, setWarmupEnabled] = useState(() => localStorage.getItem(WARMUP_KEY) !== 'false');
+  const [warmupEnabled, setWarmupEnabled] = useState(() => isOn('warmup'));
   const toggleWarmup = () => {
     const next = !warmupEnabled;
-    localStorage.setItem(WARMUP_KEY, next ? 'true' : 'false');
+    setOn('warmup', next);
     setWarmupEnabled(next);
   };
-  const [liveEnabled, setLiveEnabled] = useState(() => localStorage.getItem(LIVE_KEY) !== 'false');
+  const [liveEnabled, setLiveEnabled] = useState(() => isOn('live'));
   const toggleLive = () => {
     const next = !liveEnabled;
-    localStorage.setItem(LIVE_KEY, next ? 'true' : 'false');
+    setOn('live', next);
     setLiveEnabled(next);
   };
 
@@ -318,6 +311,9 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
       <button className="primary-btn" style={{ width: '100%', marginTop: 10 }} onClick={() => showToast('Ajustes guardados ✓')}>
         Guardar
       </button>
+
+      <div className="section-label" style={{ marginTop: 28 }}>Personalización</div>
+      <ThemePicker value={theme} onChange={onThemeChange} />
 
       <div className="section-label" style={{ marginTop: 28 }}>Datos</div>
       <button className="secondary-btn" onClick={handleImport} disabled={importing}>
@@ -535,7 +531,7 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
       </div>
 
       <div className="section-label" style={{ marginTop: 28 }}>Cuenta</div>
-      <button className="secondary-btn danger-btn" onClick={() => supabase.auth.signOut()}>
+      <button className="secondary-btn danger-btn" onClick={() => signOut()}>
         Cerrar sesión
       </button>
 

@@ -1,0 +1,59 @@
+// Android de mentira: los plugins nativos con lo justo para probar la app entera.
+// Uso: vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
+
+const fresh = () => ({
+  native: true,
+  versionCode: 164,
+  queue: [],        // lo que el reloj ha mandado y la app no ha recogido
+  lastId: 0,
+  listeners: [],
+  snapshot: null,   // última serie que se ha mandado al reloj
+  menu: null,
+  cleared: 0,       // veces que se le ha dicho "sin entreno"
+  notificationColor: null,
+});
+export const phone = fresh();
+export const resetPhone = (over = {}) => Object.assign(phone, fresh(), over);
+
+/** El reloj manda algo (con la app abierta, avisa). */
+export function watchSends(...actions) {
+  for (const a of actions) { phone.queue.push(a); phone.lastId = a.id; }
+  phone.listeners.forEach(fn => fn());
+}
+
+const plugins = {
+  WearBridge: {
+    status: async () => ({ nodes: 1 }),
+    musicStatus: async () => ({ allowed: true, playing: '' }),
+    openMusicAccess: async () => {},
+    sync: async ({ json }) => { phone.snapshot = JSON.parse(json); },
+    clear: async () => { phone.cleared++; phone.snapshot = null; },
+    menu: async ({ json }) => { phone.menu = json ? JSON.parse(json) : null; },
+    // Igual que WearBridgePlugin.java: desde el primer "empezar", o todo.
+    takeStart: async ({ all }) => {
+      const i = phone.queue.findIndex(a => a.type === 'start');
+      if (!all && i === -1) return { actions: [] };
+      return { actions: phone.queue.splice(all ? 0 : i) };
+    },
+    takeActions: async () => {
+      const i = phone.queue.findIndex(a => a.type === 'start');
+      return { actions: phone.queue.splice(0, i === -1 ? phone.queue.length : i), lastId: phone.lastId };
+    },
+    addListener: async (_name, fn) => {
+      phone.listeners.push(fn);
+      return { remove: () => { phone.listeners = phone.listeners.filter(f => f !== fn); } };
+    },
+  },
+  RestTimer: { setColor: async ({ color }) => { phone.notificationColor = color; } },
+  AppUpdater: { info: async () => ({ versionName: `1.0.${phone.versionCode}`, versionCode: phone.versionCode }) },
+};
+
+const anything = (known = {}) => new Proxy(known, {
+  get: (o, k) => (k === 'then' ? undefined : o[k] ?? (k === 'addListener' ? async () => ({ remove() {} }) : async () => ({}))),
+});
+
+export const Capacitor = {
+  isNativePlatform: () => phone.native,
+  getPlatform: () => (phone.native ? 'android' : 'web'),
+};
+export const registerPlugin = (name) => anything(plugins[name]);

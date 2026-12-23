@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { canSelfUpdate, checkForUpdate, dismissUpdate, installUpdate, isDismissed } from '../lib/updater';
+import { canSelfUpdate, checkForUpdate, dismissUpdate, installUpdate, isDismissed } from '../adapters/updater';
 
 // Aviso de versión nueva en la pantalla de inicio (solo en la app Android).
 export function UpdateBanner({ showToast }) {

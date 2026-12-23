@@ -14,7 +14,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 // Lo que se calcula (sin nada de Android) está en watchSteps.js y watchBrain.js.
-export { nextAfterSet, buildWatchSnapshot } from './watchSteps';
+export { nextAfterSet, buildWatchSnapshot } from '../domain/watchSteps';
 
 const Native = registerPlugin('WearBridge');
 

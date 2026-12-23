@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { exercisePoints, exerciseTrend, routineTrends, sessionPoint } from '../../src/domain/progress';
+import { groupOf, weekReport } from '../../src/domain/week';
+import { DEFAULT_INCREMENT, getExerciseHistory, getLastWorkoutDate, getNextWorkoutDayIndex, WORKOUTS } from '../../src/domain/workouts';
+import { EXERCISE_LIBRARY, searchExercises } from '../../src/domain/exercise-library';
+import { fmtTons, funComparison, sessionsVolume } from '../../src/domain/fun';
+import { parseJefitCSV } from '../../src/domain/jefit-import';
+import { ROUTINE, same, session, sets } from '../fakes/training';
+
+describe('rutina', () => {
+  it('toca el día siguiente al último, y al acabar vuelve al primero', () => {
+    expect(getNextWorkoutDayIndex([], 3)).toBe(0);
+    expect(getNextWorkoutDayIndex([{ date: '2026-06-01', workoutId: 2 }, { date: '2026-06-02', workoutId: 0 }], 3)).toBe(1);
+    expect(getNextWorkoutDayIndex([{ date: '2026-06-02', workoutId: 2 }], 3)).toBe(0);
+    expect(getNextWorkoutDayIndex([{ date: '2026-06-02', workoutId: null }], 3)).toBe(0);
+  });
+  it('última vez de un día', () => {
+    expect(getLastWorkoutDate([{ date: '2026-06-01', workoutId: 1 }, { date: '2026-06-08', workoutId: 1 }], 1)).toBe('2026-06-08');
+    expect(getLastWorkoutDate([], 1)).toBeNull();
+  });
+  it('historial del ejercicio: más reciente primero y sin descargas', () => {
+    const list = [session('2026-06-01', 0, { A: [[50, 8]] }), session('2026-06-15', 0, { A: [[45, 8]] }, { isDeload: true }), session('2026-06-08', 0, { A: [[55, 8]], B: [[1, 1]] })];
+    expect(getExerciseHistory(list, 'A').map(h => h.date)).toEqual(['2026-06-08', '2026-06-01']);
+    expect(getExerciseHistory(list, 'A', { includeDeloads: true })).toHaveLength(3);
+  });
+  it('plantillas y biblioteca bien formadas', () => {
+    for (const w of Object.values(WORKOUTS)) for (const e of w.exercises) expect(DEFAULT_INCREMENT[e.loadType], e.name).toBeGreaterThan(0);
+    for (const e of EXERCISE_LIBRARY) expect(['basic', 'compound', 'iso']).toContain(e.type);
+    expect(searchExercises('  PRESS banca ').some(e => e.name === 'Press banca')).toBe(true);
+    expect(searchExercises('zzz')).toEqual([]);
+    expect(searchExercises('')).toHaveLength(EXERCISE_LIBRARY.length);
+  });
+});
+
+describe('progreso', () => {
+  const run = (kgs, reps = 8) => kgs.map((kg, i) => session(`2026-05-${String(1 + i * 3).padStart(2, '0')}`, 0, { Remo: same(3, kg, reps) }));
+  const trend = (list) => exerciseTrend(exercisePoints(list, 'Remo'), '2026-05-20');
+  it('compara las 3 últimas con las 3 anteriores', () => {
+    expect(trend(run([60, 60, 60, 65, 65, 65])).status).toBe('up');
+    expect(trend(run([60, 60, 60, 60, 60, 60])).status).toBe('same');
+    expect(trend(run([65, 65, 65, 60, 60, 60])).status).toBe('down');
+  });
+  it('un mal día suelto no cuenta', () => {
+    expect(trend(run([60, 60, 60, 60, 50, 60])).status).toBe('same');
+  });
+  it('con menos de 5 sesiones, hace mucho u otra máquina: sin datos', () => {
+    expect(trend(run([60, 60, 60])).status).toBe('new');
+    expect(exerciseTrend(exercisePoints(run([60, 60, 60, 60, 60, 60]), 'Remo'), '2026-08-01').status).toBe('new');
+    expect(trend(run([30, 30, 30, 60, 60, 60])).status).toBe('new');
+  });
+  it('en lastrados cuenta el peso corporal, y las descargas no salen', () => {
+    expect(sessionPoint({ name: 'Dominadas lastradas', sets: sets([[10, 8]]) }, 80).load).toBe(90);
+    expect(exercisePoints([session('2026-05-01', 0, { Remo: [[40, 8]] }, { isDeload: true })], 'Remo')).toEqual([]);
+  });
+  it('una fila por ejercicio y día de la rutina', () => {
+    expect(routineTrends([], ROUTINE).map(r => r.name)).toEqual(['Press inclinado', 'Curl polea', 'Sentadilla', 'Remo con barra']);
+  });
+});
+
+describe('informe de la semana', () => {
+  const list = [
+    session('2026-06-01', 0, { 'Press inclinado': same(3, 60, 8) }),
+    session('2026-06-08', 0, { 'Press inclinado': same(3, 62.5, 8, 'hard') }),
+    session('2026-06-15', 0, { 'Press inclinado': same(3, 65, 8) }),
+  ];
+  it('resume de lunes a domingo anterior', () => {
+    const r = weekReport(list, ROUTINE, '2026-06-15');
+    expect(r).toMatchObject({ from: '2026-06-08', to: '2026-06-14', trainings: 1, planned: 3, sets: 3, marked: 3 });
+    expect(r.up).toMatchObject([{ name: 'Press inclinado', day: 'Empuje', text: '60 → 62,5 kg' }]);
+    expect(r.effort.hard).toBe(3);
+    expect(r.muscles.find(m => m.name === 'Pecho').sets).toBe(3);
+  });
+  it('sin entrenos esa semana, nada', () => {
+    expect(weekReport(list, ROUTINE, '2026-07-06')).toBeNull();
+    expect(weekReport(list, ROUTINE, null)).toBeNull();
+  });
+  it('agrupa por músculo', () => {
+    expect(['Elevaciones laterales', 'Peso muerto rumano', 'Aductor máquina', 'Abductores'].map(groupOf)).toEqual(['Hombro lateral', 'Femoral', 'Aductores', 'Glúteo']);
+  });
+});
+
+describe('peso total del entreno', () => {
+  it('suma kg × reps y lo compara con algo', () => {
+    const kg = sessionsVolume([session('2026-06-08', 0, { A: [[60, 10], ['', '']] })]);
+    expect(kg).toBe(600);
+    expect(fmtTons(2400)).toBe('2,4 t');
+    expect(funComparison(2600, new Date(2026, 11, 24)).text).toBe('Has levantado 2,6 t: como 20 renos');
+    expect(funComparison(0)).toBeNull();
+  });
+});
+
+describe('importar de JEFIT', () => {
+  const csv = ['### EXERCISE LOGS ###', '_id,mydate,ename', '1,2026-06-01,Barbell Squat', '2,2026-06-01,"Cosa, rara"',
+    '### EXERCISE SET LOGS ###', 'exercise_log_id,weight_lbs,reps', '1,220.46,8', '1,220.46,0', '2,22.05,12'].join('\n');
+  it('pasa a kilos, traduce nombres y descarta series vacías', () => {
+    const [s] = parseJefitCSV(csv, { days: [{ exercises: [] }, { exercises: [{ name: 'Sentadilla', type: 'compound' }] }] });
+    expect(s).toMatchObject({ date: '2026-06-01', workoutId: 1 });
+    expect(s.exercises.map(e => e.name)).toEqual(['Sentadilla', 'Cosa, rara']);
+    expect(s.exercises[0].sets).toMatchObject([{ kg: 100, reps: 8 }]);
+  });
+  it('dice claro si el archivo no es de JEFIT', () => {
+    expect(() => parseJefitCSV('hola', null)).toThrow(/Jefit/);
+  });
+});

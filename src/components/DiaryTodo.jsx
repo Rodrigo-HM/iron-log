@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckInForm, cleanCheckin } from './CheckInForm';
-import { loadDiaryTodos, removeDiaryTodo, saveDiary } from '../lib/storage';
+import { loadDiaryTodos, removeDiaryTodo, saveDiary } from '../adapters/storage';
 
 const MAX_DAYS = 14;
 

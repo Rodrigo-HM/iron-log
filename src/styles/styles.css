@@ -7,6 +7,7 @@
   --text-dim: #888;
   --text-faint: #555;
   --accent: #ff4500;
+  --accent-rgb: 255, 69, 0;
   --accent-dim: #cc3700;
   --green: #4ade80;
   --yellow: #fbbf24;
@@ -221,7 +222,7 @@ button { font-family: inherit; }
 .workout-card:active { transform: scale(0.98); }
 .workout-card.next {
   border-color: var(--accent);
-  background: linear-gradient(135deg, var(--surface) 0%, rgba(255, 69, 0, 0.05) 100%);
+  background: linear-gradient(135deg, var(--surface) 0%, rgba(var(--accent-rgb), 0.05) 100%);
 }
 
 .workout-num {
@@ -237,7 +238,7 @@ button { font-family: inherit; }
 
 .workout-card.in-progress {
   border-color: var(--accent);
-  background: linear-gradient(135deg, var(--surface) 0%, rgba(255, 69, 0, 0.12) 100%);
+  background: linear-gradient(135deg, var(--surface) 0%, rgba(var(--accent-rgb), 0.12) 100%);
   box-shadow: 0 0 0 1px var(--accent);
 }
 .workout-card.in-progress .workout-num { color: var(--accent); }
@@ -441,7 +442,7 @@ button { font-family: inherit; }
   text-transform: uppercase;
 }
 
-.tag-basic { background: rgba(255, 69, 0, 0.15); color: var(--accent); }
+.tag-basic { background: rgba(var(--accent-rgb), 0.15); color: var(--accent); }
 .tag-comp { background: rgba(96, 165, 250, 0.15); color: var(--blue); }
 .tag-iso { background: rgba(74, 222, 128, 0.15); color: var(--green); }
 
@@ -569,7 +570,7 @@ button { font-family: inherit; }
 
 .set-input.filled {
   color: var(--accent);
-  border-color: rgba(255, 69, 0, 0.4);
+  border-color: rgba(var(--accent-rgb), 0.4);
 }
 
 .set-input::-webkit-outer-spin-button,
@@ -1284,7 +1285,7 @@ input[type="checkbox"]:checked::after {
 
 .routine-card.active {
   border-color: var(--accent);
-  background: linear-gradient(135deg, var(--surface) 0%, rgba(255,69,0,0.05) 100%);
+  background: linear-gradient(135deg, var(--surface) 0%, rgba(var(--accent-rgb), 0.05) 100%);
 }
 
 .routine-card-top {
@@ -1522,7 +1523,7 @@ input[type="checkbox"]:checked::after {
 .effort-btn.active {
   border-color: var(--accent);
   color: var(--text);
-  background: rgba(255, 69, 0, 0.12);
+  background: rgba(var(--accent-rgb), 0.12);
 }
 
 .effort-btn.prev {
@@ -1551,7 +1552,7 @@ input[type="checkbox"]:checked::after {
 .effort-select.effort-hard   { border-color: #fbbf24; color: #fbbf24; }
 .effort-select.effort-limit  { border-color: #ef4444; color: #ef4444; }
 
-.effort-select.filled { border-color: rgba(255, 69, 0, 0.4); }
+.effort-select.filled { border-color: rgba(var(--accent-rgb), 0.4); }
 .effort-select.prev-effort { color: var(--text-faint); }
 
 .set-effort-row {
@@ -2227,8 +2228,8 @@ input[type="checkbox"]:checked::after {
   margin: 8px 0 10px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(255, 69, 0, 0.08);
-  border: 1px solid rgba(255, 69, 0, 0.35);
+  background: rgba(var(--accent-rgb), 0.08);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
 }
 .exercise-goal.stale { background: var(--surface-2); border-color: var(--border); }
 .exercise-goal-text { font-weight: 700; font-size: 15px; color: var(--text); }
@@ -2274,7 +2275,7 @@ input[type="checkbox"]:checked::after {
 .update-banner {
   display: flex; align-items: center; gap: 12px;
   margin: 0 0 14px; padding: 12px 14px; border-radius: 12px;
-  background: rgba(255, 69, 0, 0.1); border: 1px solid rgba(255, 69, 0, 0.4);
+  background: rgba(var(--accent-rgb), 0.1); border: 1px solid rgba(var(--accent-rgb), 0.4);
 }
 .update-banner-text { flex: 1; min-width: 0; }
 .update-banner-title { font-weight: 700; font-size: 14px; }
@@ -2325,7 +2326,7 @@ input[type="checkbox"]:checked::after {
 .coach-card .coach-msg { padding: 0; border: 0; background: none; margin: 0; }
 .coach-card-pending { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--yellow); }
 .coach-msg { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
-.coach-msg.unread { border-color: rgba(255, 69, 0, 0.5); }
+.coach-msg.unread { border-color: rgba(var(--accent-rgb), 0.5); }
 .coach-msg.is-proposal { border-color: rgba(251, 191, 36, 0.45); }
 .coach-msg-meta { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-dim); text-transform: capitalize; }
 .coach-kind { font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .06em; }
@@ -2509,3 +2510,17 @@ input[type="checkbox"]:checked::after {
 .wk-lights .green.on { background: var(--green); }
 .wk-lights .amber.on { background: var(--yellow); }
 .wk-lights .red.on { background: var(--red); }
+
+/* ─── Ajustes → Personalización ─── */
+.theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.theme-option {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px;
+  background: var(--s); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--text-dim); font-family: inherit; font-size: 12px; cursor: pointer;
+}
+.theme-option.on { border-color: var(--c); color: var(--text); }
+.theme-dot {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--c); color: #fff; font-size: 15px; font-weight: 700;
+}
+.theme-note { margin-top: 10px; font-size: 11px; color: var(--text-dim); }

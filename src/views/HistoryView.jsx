@@ -1,9 +1,10 @@
 import { useState, useMemo, useRef, useLayoutEffect } from 'react';
 import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Tooltip } from 'chart.js';
-import { getExerciseHistory } from '../lib/workouts';
-import { exercisePoints, routineTrends } from '../lib/progress';
-import { fmtKg } from '../lib/target';
+import { getExerciseHistory } from '../domain/workouts';
+import { currentTheme } from '../adapters/theme';
+import { exercisePoints, routineTrends } from '../domain/progress';
+import { fmtKg } from '../domain/target';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
 
@@ -308,7 +309,7 @@ function ExerciseDetail({ exerciseName, initialDay = null, routine, sessions, on
 
       {shown.length > 0 && (
         <div className="progress-charts">
-          <MiniChart title="Peso" unit="kg" points={shown} value={p => p.kg} color="#ff4500" stepped />
+          <MiniChart title="Peso" unit="kg" points={shown} value={p => p.kg} color={currentTheme().accent} stepped />
           <MiniChart title="Reps por serie" unit="reps" points={shown} value={p => p.reps} color="#60a5fa" showDates />
           {points.length > 12 && (
             <button className="chart-range" onClick={() => setAll(a => !a)}>

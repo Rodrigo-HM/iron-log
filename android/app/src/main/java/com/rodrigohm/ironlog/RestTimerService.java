@@ -79,7 +79,16 @@ public class RestTimerService extends Service {
     private static final int NOTIF_RUNNING = 4101;
     private static final int NOTIF_DONE_OLD = 4102;
     private static final long DONE_VISIBLE_MS = 60_000;
-    private static final int ACCENT = 0xFFFF4500;
+    private static final int ORANGE = 0xFFFF4500;
+
+    /** Color elegido en Ajustes (src/domain/themes.js); naranja si no se ha elegido. */
+    static int accent(Context ctx) { return ctx.getSharedPreferences("rest_timer", MODE_PRIVATE).getInt("accent", ORANGE); }
+
+    static void setAccent(Context ctx, String color) {
+        int c = ORANGE;
+        try { c = 0xFF000000 | android.graphics.Color.parseColor(color); } catch (RuntimeException ignored) {}
+        ctx.getSharedPreferences("rest_timer", MODE_PRIVATE).edit().putInt("accent", c).apply();
+    }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wakeLock;
@@ -297,7 +306,7 @@ public class RestTimerService extends Service {
             ? buildDoneNotification(true)
             : new NotificationCompat.Builder(this, CHANNEL_RUNNING)
                 .setSmallIcon(R.drawable.ic_stat_ironlog)
-                .setColor(ACCENT)
+                .setColor(accent(this))
                 .setContentTitle("Entreno en curso")
                 .setContentText("Reloj conectado: marca las series desde la muñeca")
                 .setShowWhen(false)
@@ -453,16 +462,17 @@ public class RestTimerService extends Service {
         return PendingIntent.getService(this, requestCode, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    private RemoteViews restView(int layout, boolean expanded) {
+    RemoteViews restView(int layout, boolean expanded) {
         RemoteViews v = new RemoteViews(getPackageName(), layout);
         long remaining = Math.max(0, endAt - System.currentTimeMillis());
         v.setChronometer(R.id.notif_chrono, SystemClock.elapsedRealtime() + remaining, null, true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             v.setChronometerCountDown(R.id.notif_chrono, true);
         }
-        if (remaining <= WARN_MS) v.setTextColor(R.id.notif_chrono, ACCENT);
+        if (remaining <= WARN_MS) v.setTextColor(R.id.notif_chrono, accent(this));
         v.setTextViewText(R.id.notif_exercise, exercise.isEmpty() ? title : exercise);
         v.setTextViewText(R.id.notif_set, setText);
+        v.setTextColor(R.id.notif_set, accent(this));
         v.setViewVisibility(R.id.notif_set, setText.isEmpty() ? View.GONE : View.VISIBLE);
         if (expanded) {
             v.setTextViewText(R.id.notif_last, lastText);
@@ -470,6 +480,10 @@ public class RestTimerService extends Service {
             int max = (int) Math.max(1, totalMs / 1000);
             int left = (int) Math.min(max, Math.round(remaining / 1000.0));
             v.setProgressBar(R.id.notif_progress, max, left, false);
+            // Antes de Android 12 la barra se queda naranja: no se puede cambiar desde aquí.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                v.setColorStateList(R.id.notif_progress, "setProgressTintList", android.content.res.ColorStateList.valueOf(accent(this)));
+            }
         }
         return v;
     }
@@ -477,7 +491,7 @@ public class RestTimerService extends Service {
     private Notification buildRunningNotification() {
         return new NotificationCompat.Builder(this, CHANNEL_RUNNING)
             .setSmallIcon(R.drawable.ic_stat_ironlog)
-            .setColor(ACCENT)
+            .setColor(accent(this))
             .setContentTitle(title)
             .setContentText(body)
             .setSubText(title)
@@ -522,7 +536,7 @@ public class RestTimerService extends Service {
         String text = body.isEmpty() ? "¡A por la siguiente serie!" : body;
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_RUNNING)
             .setSmallIcon(R.drawable.ic_stat_ironlog)
-            .setColor(ACCENT)
+            .setColor(accent(this))
             .setContentTitle("Descanso terminado")
             .setContentText(text)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(text))

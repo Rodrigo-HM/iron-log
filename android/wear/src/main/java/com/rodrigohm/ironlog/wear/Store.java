@@ -70,6 +70,17 @@ final class Store {
     void addListener(Listener l) { synchronized (listeners) { listeners.add(l); } }
     void removeListener(Listener l) { synchronized (listeners) { listeners.remove(l); } }
 
+    static final int ORANGE = 0xFFFF4500;
+
+    /** Color elegido en el móvil (src/domain/themes.js); naranja si no se sabe. */
+    synchronized int accent() { return prefs.getInt("accent", ORANGE); }
+
+    private void readAccent(JSONObject m) {
+        int color = ORANGE;
+        try { color = 0xFF000000 | android.graphics.Color.parseColor(m.optString("accent")); } catch (RuntimeException ignored) {}
+        prefs.edit().putInt("accent", color).apply();
+    }
+
     private void changed() {
         SharedPreferences.Editor e = prefs.edit();
         e.putString("snapshot", snapshot != null ? snapshot.toString() : null);
@@ -232,7 +243,7 @@ final class Store {
         int restSec = step.optInt("rest", 0);
         int extra = restSec > 0 ? extraRest(step, reps, effort) : 0;
         restSec += extra;
-        // Mismo texto que extraLabel() en src/lib/live.js.
+        // Mismo texto que extraLabel() en src/domain/live.js.
         String why = extra > 0 ? "+" + extra + " s: al límite · " : "";
         long endAt = restSec > 0 ? now + restSec * 1000L : 0;
 
@@ -404,6 +415,7 @@ final class Store {
         if (m == null && menu == null) return;
         if (m != null && menu != null && m.optLong("ts") == menu.optLong("ts")) return;
         menu = m;
+        if (m != null) readAccent(m); // sin menú, se queda el último color
         // El móvil ya lo ha guardado (o lo tiene resuelto): desde aquí manda él. Si
         // luego se borra allí, tampoco cuenta aquí.
         if (m != null && lastDone != null && (!waitingPhone() || m.optLong("ack") >= lastDone.optLong("id"))) lastDone = null;

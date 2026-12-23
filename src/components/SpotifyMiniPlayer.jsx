@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import {
   isLoggedIn, startLogin, logout,
   getPlaybackState, play, pause, next, prev
-} from '../lib/spotify';
+} from '../adapters/spotify';
 
 const POLL_MS = 5000;
 // Tras tocar un botón, Spotify tarda en reflejar el cambio: se pregunta varias

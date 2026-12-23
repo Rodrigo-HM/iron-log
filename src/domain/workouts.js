@@ -10,7 +10,6 @@ export const WORKOUTS = {
     id: 1,
     name: 'Push',
     focus: 'Pecho · Hombro · Tríceps',
-    color: '#ff4500',
     exercises: [
       {
         name: 'Press banca',
@@ -77,7 +76,6 @@ export const WORKOUTS = {
     id: 2,
     name: 'Pull',
     focus: 'Espalda · Bíceps · Hombro',
-    color: '#60a5fa',
     exercises: [
       {
         name: 'Dominadas',
@@ -136,7 +134,6 @@ export const WORKOUTS = {
     id: 3,
     name: 'Piernas',
     focus: 'Cuádriceps · Glúteo · Femoral · Gemelo',
-    color: '#4ade80',
     exercises: [
       {
         name: 'Sentadilla',
@@ -187,7 +184,6 @@ export const WORKOUTS = {
     id: 4,
     name: 'Hombro · Brazos',
     focus: 'Hombro · Bíceps · Tríceps · Pecho',
-    color: '#fbbf24',
     exercises: [
       {
         name: 'Press militar',
@@ -246,7 +242,6 @@ export const WORKOUTS = {
     id: 5,
     name: 'Máquinas',
     focus: 'Pecho · Espalda · Hombro · Tríceps · Bíceps',
-    color: '#a78bfa',
     exercises: [
       {
         name: 'Press inclinado mancuernas',

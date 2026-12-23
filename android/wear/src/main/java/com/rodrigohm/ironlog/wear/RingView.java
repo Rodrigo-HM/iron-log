@@ -11,7 +11,7 @@ import android.view.View;
 /** Cuenta atrás del descanso: anillo que se vacía y el tiempo en grande. */
 public class RingView extends View {
 
-    private static final int ACCENT = 0xFFFF4500;
+    private final int accent;
     private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint time = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -22,6 +22,7 @@ public class RingView extends View {
 
     public RingView(Context ctx) {
         super(ctx);
+        accent = Store.get(ctx).accent();
         float d = ctx.getResources().getDisplayMetrics().density;
         track.setStyle(Paint.Style.STROKE);
         track.setStrokeWidth(7 * d);
@@ -29,7 +30,7 @@ public class RingView extends View {
         arc.setStyle(Paint.Style.STROKE);
         arc.setStrokeWidth(7 * d);
         arc.setStrokeCap(Paint.Cap.ROUND);
-        arc.setColor(ACCENT);
+        arc.setColor(accent);
         time.setColor(Color.WHITE);
         time.setTextAlign(Paint.Align.CENTER);
         time.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
@@ -52,13 +53,13 @@ public class RingView extends View {
         c.drawOval(box, track);
         float frac = Math.min(1f, leftMs / (float) totalMs);
         boolean warn = leftMs <= 10_000;
-        arc.setColor(warn ? Color.WHITE : ACCENT);
+        arc.setColor(warn ? Color.WHITE : accent);
         c.drawArc(box, -90, 360 * frac, false, arc);
 
         long sec = (leftMs + 999) / 1000;
         String t = (sec / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", sec % 60);
         time.setTextSize(s * 0.30f);
-        time.setColor(warn ? ACCENT : Color.WHITE);
+        time.setColor(warn ? accent : Color.WHITE);
         Paint.FontMetrics fm = time.getFontMetrics();
         float cy = h / 2 - (fm.ascent + fm.descent) / 2;
         c.drawText(t, w / 2, cy, time);

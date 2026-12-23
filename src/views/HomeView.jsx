@@ -1,4 +1,4 @@
-import { getNextWorkoutDayIndex, getLastWorkoutDate } from '../lib/workouts';
+import { getNextWorkoutDayIndex, getLastWorkoutDate } from '../domain/workouts';
 
 function formatDate(dateStr) {
   if (!dateStr) return '—';

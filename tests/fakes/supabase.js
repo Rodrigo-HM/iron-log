@@ -1,0 +1,65 @@
+// Supabase de mentira: tablas en memoria con las consultas que usa la app.
+// Uso: vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
+
+export const USER = { id: 'u1', email: 'prueba@example.com' };
+export const db = { tables: {}, offline: false, user: USER };
+let ids = 0;
+
+export function resetDb(tables = {}) {
+  ids = 0;
+  db.offline = false;
+  db.user = USER;
+  db.tables = { sessions: [], settings: [], routines: [], coach_messages: [] };
+  for (const [name, rows] of Object.entries(tables)) db.tables[name] = rows.map(r => ({ id: `${name}-${++ids}`, user_id: USER.id, ...r }));
+}
+resetDb();
+
+function query(name) {
+  const filters = [];
+  let action = 'select', payload = null, one = null, order = null, limit = Infinity;
+  const run = () => {
+    if (db.offline) return { data: null, error: new Error('sin red') };
+    const table = (db.tables[name] ??= []);
+    const hit = table.filter(r => filters.every(f => f(r)));
+    let data = hit;
+    if (action === 'insert') {
+      data = [payload].flat().map(r => ({ id: `${name}-${++ids}`, ...structuredClone(r) }));
+      table.push(...data);
+    } else if (action === 'update') hit.forEach(r => Object.assign(r, structuredClone(payload)));
+    else if (action === 'delete') db.tables[name] = table.filter(r => !hit.includes(r));
+    else if (action === 'upsert') {
+      const old = table.find(r => r.user_id === payload.user_id);
+      if (old) Object.assign(old, payload); else table.push({ id: `${name}-${++ids}`, ...payload });
+    }
+    data = structuredClone(data).slice(0, limit);
+    if (order) data.sort((a, b) => String(a[order.by]).localeCompare(String(b[order.by])) * (order.ascending ? 1 : -1));
+    if (one && data.length > 1) return { data: null, error: new Error('más de una fila') };
+    return { data: one ? data[0] ?? null : data, error: null };
+  };
+  const q = {
+    select: () => q,
+    insert: (rows) => { action = 'insert'; payload = rows; return q; },
+    update: (row) => { action = 'update'; payload = row; return q; },
+    upsert: (row) => { action = 'upsert'; payload = row; return q; },
+    delete: () => { action = 'delete'; return q; },
+    eq: (k, v) => { filters.push(r => r[k] === v); return q; },
+    is: (k, v) => { filters.push(r => (r[k] ?? null) === v); return q; },
+    in: (k, list) => { filters.push(r => list.includes(r[k])); return q; },
+    order: (by, { ascending = true } = {}) => { order = { by, ascending }; return q; },
+    limit: (n) => { limit = n; return q; },
+    single: () => { one = true; return q; },
+    maybeSingle: () => { one = true; return q; },
+    then: (ok, ko) => Promise.resolve().then(run).then(ok, ko),
+  };
+  return q;
+}
+
+export const supabase = {
+  from: query,
+  auth: {
+    getUser: async () => ({ data: { user: db.user } }),
+    getSession: async () => ({ data: { session: db.user ? { user: db.user } : null } }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+    signOut: async () => {},
+  },
+};

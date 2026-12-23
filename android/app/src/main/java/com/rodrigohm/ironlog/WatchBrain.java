@@ -18,7 +18,7 @@ import org.json.JSONObject;
 
 /**
  * Entreno desde el reloj con la app del móvil cerrada. Las cuentas (qué peso
- * toca tras cada serie) son las de siempre, en JavaScript: src/lib/watchBrain.js,
+ * toca tras cada serie) son las de siempre, en JavaScript: src/domain/watchBrain.js,
  * empaquetado en assets/public/watch-brain.js. Aquí se ejecutan sin abrir la app,
  * con el motor de JavaScript de Android (androidx.javascriptengine).
  *

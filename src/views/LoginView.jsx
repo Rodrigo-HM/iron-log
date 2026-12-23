@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { supabase } from '../lib/supabase';
-import { signInWithGoogle } from '../lib/nativeAuth';
+import { signIn, signInWithGoogle, signUp } from '../adapters/auth';
 
 export function LoginView() {
   const [email, setEmail] = useState('');
@@ -23,9 +22,9 @@ export function LoginView() {
 
     let error;
     if (mode === 'login') {
-      ({ error } = await supabase.auth.signInWithPassword({ email, password }));
+      ({ error } = await signIn(email, password));
     } else {
-      ({ error } = await supabase.auth.signUp({ email, password }));
+      ({ error } = await signUp(email, password));
       if (!error) {
         setMessage('Revisa tu email para confirmar la cuenta.');
         setLoading(false);

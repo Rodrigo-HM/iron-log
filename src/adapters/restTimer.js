@@ -204,6 +204,12 @@ export async function cancelRest() {
   }
 }
 
+/** Color de la notificación del descanso (#rrggbb). */
+export async function setNotificationColor(color) {
+  if (!isNativeTimer()) return;
+  try { await NativeRestTimer.setColor({ color }); } catch {}
+}
+
 /**
  * Entreno con reloj: el cronómetro nativo se queda en primer plano entre
  * descansos para poder arrancar el siguiente aunque el móvil esté bloqueado

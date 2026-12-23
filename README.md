@@ -29,41 +29,13 @@ npm run preview
 
 El servidor de desarrollo se levanta en `http://localhost:5173`. Si lo ejecutas en una red local, también podrás acceder desde el móvil con la IP del PC (Vite muestra ambas URLs al arrancar).
 
-## Estructura del proyecto
+## Estructura, reglas y pruebas
 
+Está todo en [CLAUDE.md](CLAUDE.md): las reglas de los pesos van en `src/domain/`, lo de fuera (Supabase, Android, Spotify) en `src/adapters/` y las pruebas en `tests/`.
+
+```bash
+npm test
 ```
-iron-log/
-├── public/
-│   └── icons/              Iconos de la PWA
-├── src/
-│   ├── components/         Componentes reutilizables (Header, TabBar, Toast)
-│   ├── views/              Vistas principales (Home, Session, History, Settings)
-│   ├── lib/
-│   │   ├── workouts.js     Definición de los 5 entrenos
-│   │   ├── progression.js  ⚡ REGLAS DE PROGRESIÓN (¡EDITAR AQUÍ!)
-│   │   ├── storage.js      Persistencia IndexedDB
-│   │   ├── jefit-import.js Parser CSV de Jefit
-│   │   └── claude-export.js Generador del resumen para Claude
-│   ├── styles/styles.css   Estilos globales
-│   ├── App.jsx             Componente principal
-│   └── main.jsx            Punto de entrada
-├── index.html
-├── package.json
-└── vite.config.js          Config Vite + PWA
-```
-
-## Modificar las reglas de progresión
-
-El archivo `src/lib/progression.js` contiene **toda** la lógica del "agente" que decide cuándo subir/mantener/bajar peso. Está exhaustivamente documentado y diseñado para que puedas modificarlo sin tocar el resto.
-
-Puntos clave:
-- `INCREMENTS` al inicio: cuánto sube/baja según el tipo de ejercicio.
-- `suggestTopSet()`, `suggestBackOffs()`, `suggestCompound()`, `suggestIsolation()`: una función por cada tipo de ejercicio.
-- `generateSuggestion()`: dispatcher que llama a la función correcta.
-
-## Modificar la rutina
-
-`src/lib/workouts.js` contiene la definición de los 5 entrenos. Para cambiar ejercicios, rangos de reps o series, edita ahí.
 
 ## Despliegue en Vercel
 

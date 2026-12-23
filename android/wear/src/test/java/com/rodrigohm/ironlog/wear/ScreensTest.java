@@ -216,6 +216,57 @@ public class ScreensTest {
         return new JSONObject().put("v", 1).put("sid", sid).put("ack", ack).put("done", done).put("total", 2).put("steps", steps);
     }
 
+    /** Cuántos puntos de la pantalla son justo de ese color. */
+    private static int count(ActivityController<MainActivity> c, int color) {
+        ShadowLooper.idleMainLooper();
+        View root = c.get().getWindow().getDecorView();
+        int w = root.getWidth(), h = root.getHeight(), n = 0;
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(bmp));
+        int[] px = new int[w * h];
+        bmp.getPixels(px, 0, w, 0, 0, w, h);
+        for (int x : px) if (x == color) n++;
+        return n;
+    }
+
+    private void only(ActivityController<MainActivity> c, String name, int yes, int no) throws Exception {
+        shot(c, name);
+        check(count(c, yes) > 40, name + ": no se ve el color elegido");
+        check(count(c, no) == 0, name + ": queda el otro color");
+    }
+
+    /** El color elegido en el móvil, en todas las pantallas; sin él, el naranja. */
+    @Test
+    public void colores() throws Exception {
+        prefix = "";
+        org.robolectric.util.ReflectionHelpers.setStaticField(Store.class, "instance", null);
+        final int orange = 0xFFFF4500, blue = 0xFF2F6BFF;
+        String[] names = { "Pierna A", "Push", "Pull" };
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        View root = c.get().getWindow().getDecorView();
+        Store store = Store.get(c.get());
+        store.onSnapshot(null);
+        PhoneLink.connected = true;
+        store.onMenu(menu(1, 0, new JSONArray(), names));
+        only(c, "10a-naranja", orange, blue);
+        store.onMenu(menu(2, 0, new JSONArray(), names).put("accent", "#2f6bff"));
+        only(c, "10b-menu", blue, orange);
+        PhoneLink.connected = false;
+        store.onMenu(menu(3, 0, new JSONArray(), names).put("accent", "#2f6bff"));
+        only(c, "10c-sin-movil", blue, orange);
+        see(root, "Empezar sin móvil").performClick();
+        see(root, "Empezar").performClick();
+        only(c, "10d-serie", blue, orange);
+        store.completeSet(store.steps().get(0), "50", "10", "good");
+        only(c, "10e-descanso", blue, orange);
+        store.restAction("skip");
+        store.onMenu(null); // cierra sesión en el móvil: el color se queda
+        only(c, "10f-serie-2", blue, orange);
+        store.onMenu(menu(4, 0, new JSONArray(), names).put("accent", "azulado"));
+        only(c, "10g-raro", orange, blue);
+        store.finishSession(true);
+    }
+
     @Test
     public void menuScreens() throws Exception { menuAll(""); }
 

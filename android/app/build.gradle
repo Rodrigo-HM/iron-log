@@ -8,6 +8,7 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
+    testOptions { unitTests { includeAndroidResources = true } }
     namespace = "com.rodrigohm.ironlog"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {

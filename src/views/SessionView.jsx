@@ -1,19 +1,20 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { getExerciseHistory } from '../lib/workouts';
-import { EFFORT_LEVELS } from '../lib/effort';
-import { liveGoal, extraLabel } from '../lib/live';
-import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../lib/storage';
+import { isOn } from '../adapters/preferences';
+import { getExerciseHistory } from '../domain/workouts';
+import { EFFORT_LEVELS } from '../domain/effort';
+import { liveGoal, extraLabel } from '../domain/live';
+import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../adapters/storage';
 import { SessionDone } from '../components/SessionDone';
-import { useTapInput } from '../lib/useTapInput';
+import { useTapInput } from '../hooks/useTapInput';
 import { mainExerciseName } from '../components/CheckInForm';
-import { computeTarget, fmtKg, workingSets } from '../lib/target';
-import { needsWarmup, pendingWarmup, warmupSets, warmupText } from '../lib/warmup';
-import { restWarnings } from '../lib/recovery';
-import { deloadTarget } from '../lib/deload';
-import { kgMover, lastSetup } from '../lib/machine';
-import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../lib/restTimer';
-import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet } from '../lib/watch';
-import { buildEmptySession, dayContext, snapshotOf, applyTip, savedSession, watchSid as sidOf, isDiscard } from '../lib/watchBrain';
+import { computeTarget, fmtKg, workingSets } from '../domain/target';
+import { needsWarmup, pendingWarmup, warmupSets, warmupText } from '../domain/warmup';
+import { restWarnings } from '../domain/recovery';
+import { deloadTarget } from '../domain/deload';
+import { kgMover, lastSetup } from '../domain/machine';
+import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../adapters/restTimer';
+import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet } from '../adapters/watch';
+import { buildEmptySession, dayContext, snapshotOf, applyTip, savedSession, watchSid as sidOf, isDiscard } from '../domain/watchBrain';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────
 
@@ -352,7 +353,7 @@ function ExerciseTarget({ exDef, deloadSets }) {
   return <div className="exercise-target">{label}</div>;
 }
 
-// Aviso en directo tras la última serie hecha (src/lib/live.js).
+// Aviso en directo tras la última serie hecha (src/domain/live.js).
 function LiveTip({ tip }) {
   const [why, setWhy] = useState(false);
   if (!tip) return null;
@@ -583,7 +584,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
             const prev = lastSession?.sets?.[si];
             // Esfuerzo en todas las series (salvo las back-off de un top set)
             const showEffort = useEffort && !isBackOff;
-            // El objetivo se ajusta a cómo van las series de hoy (src/lib/live.js).
+            // El objetivo se ajusta a cómo van las series de hoy (src/domain/live.js).
             const goal = goalAt(si);
 
             return (
@@ -636,13 +637,13 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const timerRef = useRef(null); // { seconds, exIdx, endAt } del descanso en curso, se guarda con la sesión
   const [expandedIdx, setExpandedIdx] = useState(0);
   const [resumePrompt, setResumePrompt] = useState(null);
-  // Avisos en directo tras cada serie (src/lib/live.js). Activados por defecto.
-  const [liveEnabled] = useState(() => localStorage.getItem('live_tips_enabled') !== 'false');
+  // Avisos en directo tras cada serie (src/domain/live.js). Activados por defecto.
+  const [liveEnabled] = useState(() => isOn('live'));
   // Fechas de todas las sesiones guardadas (para detectar pausas generales en el objetivo).
   const trainingDates = useMemo(() => [...new Set((sessions ?? []).map(s => s.date).filter(Boolean))].sort(), [sessions]);
   // Objetivo del día con la regla del programa (doble progresión). Activado por defecto.
-  const [warmupEnabled] = useState(() => localStorage.getItem('warmup_sets_enabled') !== 'false');
-  const [targetsEnabled] = useState(() => localStorage.getItem('program_targets_enabled') !== 'false');
+  const [warmupEnabled] = useState(() => isOn('warmup'));
+  const [targetsEnabled] = useState(() => isOn('targets'));
   // Poco descanso de un músculo: se avisa hasta acabar su primer ejercicio de hoy.
   const restNotices = useMemo(() => (liveEnabled && !existingSession
     ? restWarnings(sessions ?? [], { date: session.date, dayIndex, exercises: day.exercises ?? [] })
@@ -764,7 +765,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elapsed]);
 
-  // Semana de descarga (src/lib/deload.js): el entreno sale ya recortado y,
+  // Semana de descarga (src/domain/deload.js): el entreno sale ya recortado y,
   // antes de empezar, puede elegir hacerlo normal.
   const deloadChosenRef = useRef(false);
   const setDeloadMode = (on) => setSession(prev => {
@@ -885,7 +886,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     return [start, end];
   };
 
-  // Datos de hoy para las cuentas (src/lib/watchBrain.js): las mismas aquí, en
+  // Datos de hoy para las cuentas (src/domain/watchBrain.js): las mismas aquí, en
   // el reloj y con la app cerrada.
   const brain = useMemo(() => dayContext({
     day, dayIndex, sessions, names: session.exercises.map(e => e.name),

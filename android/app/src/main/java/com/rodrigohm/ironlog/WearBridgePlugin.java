@@ -19,7 +19,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Puente entre la web (src/lib/watch.js) y la app del reloj (módulo "wear").
+ * Puente entre la web (src/adapters/watch.js) y la app del reloj (módulo "wear").
  *  - sync: deja en la capa de datos de Wear OS las series que faltan.
  *  - clear: el entreno se ha guardado o descartado.
  *  - takeActions: series hechas en el reloj que la web aún no ha apuntado.

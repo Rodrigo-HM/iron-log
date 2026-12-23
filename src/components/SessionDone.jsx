@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckInForm, cleanCheckin } from './CheckInForm';
-import { isSessionPending, saveDiary } from '../lib/storage';
-import { funComparison, fmtTons, sessionsVolume } from '../lib/fun';
+import { isSessionPending, saveDiary } from '../adapters/storage';
+import { funComparison, fmtTons, sessionsVolume } from '../domain/fun';
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 

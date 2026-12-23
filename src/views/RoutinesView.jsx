@@ -1,8 +1,8 @@
 import { useState, useCallback, useRef } from 'react';
-import { useDragInput } from '../lib/useDragInput';
-import { saveRoutine, deleteRoutine, setActiveRoutine } from '../lib/storage';
-import { WORKOUTS } from '../lib/workouts';
-import { searchExercises, EXERCISE_LIBRARY } from '../lib/exercise-library';
+import { useDragInput } from '../hooks/useDragInput';
+import { saveRoutine, deleteRoutine, setActiveRoutine } from '../adapters/storage';
+import { WORKOUTS } from '../domain/workouts';
+import { searchExercises, EXERCISE_LIBRARY } from '../domain/exercise-library';
 import {
   DndContext, closestCenter, PointerSensor, TouchSensor,
   useSensor, useSensors, DragOverlay

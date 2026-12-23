@@ -12,10 +12,12 @@ import { LoginView } from './views/LoginView';
 import { SpotifyMiniPlayer } from './components/SpotifyMiniPlayer';
 import { UpdateBanner } from './components/UpdateBanner';
 import { CoachCard, CoachView, useCoachMessages } from './components/Coach';
-import { deloadWeek } from './lib/deload';
+import { deloadWeek } from './domain/deload';
 import { DiaryTodoCard } from './components/DiaryTodo';
-import { handleAuthCallback } from './lib/spotify';
-import { supabase } from './lib/supabase';
+import { handleAuthCallback } from './adapters/spotify';
+import { onUser } from './adapters/auth';
+import { isOn, lastScreen, rememberScreen } from './adapters/preferences';
+import { chooseTheme, currentTheme } from './adapters/theme';
 import {
   getAllSessions,
   getSetting,
@@ -33,12 +35,12 @@ import {
   saveActiveSession,
   clearActiveSession,
   addDiaryTodo
-} from './lib/storage';
-import { getNextWorkoutDayIndex } from './lib/workouts';
+} from './adapters/storage';
+import { getNextWorkoutDayIndex } from './domain/workouts';
 import './styles/styles.css';
-import { refreshPushSubscription } from './lib/webPush';
-import { clearWatch, onWatchAction, publishWatchMenu, takeWatchStart } from './lib/watch';
-import { buildWatchMenu, dayContext, importWatchActions, mergeSaved } from './lib/watchBrain';
+import { refreshPushSubscription } from './adapters/webPush';
+import { clearWatch, onWatchAction, publishWatchMenu, takeWatchStart } from './adapters/watch';
+import { buildWatchMenu, dayContext, importWatchActions, mergeSaved } from './domain/watchBrain';
 import { mainExerciseName } from './components/CheckInForm';
 
 const DEFAULT_SETTINGS = {
@@ -49,22 +51,20 @@ const DEFAULT_SETTINGS = {
   weeklyGoal: 4
 };
 
-/** Ajustes que influyen en los pesos y los avisos (src/lib/watchBrain.js). */
+/** Ajustes que influyen en los pesos y los avisos (src/domain/watchBrain.js). */
 const brainOpts = (settings) => ({
   phase: settings?.phase,
   bodyWeight: parseFloat(String(settings?.bodyWeight ?? '').replace(',', '.')) || 0,
-  targets: localStorage.getItem('program_targets_enabled') !== 'false',
-  live: localStorage.getItem('live_tips_enabled') !== 'false',
-  warmup: localStorage.getItem('warmup_sets_enabled') !== 'false',
+  targets: isOn('targets'),
+  live: isOn('live'),
+  warmup: isOn('warmup'),
 });
 
 export default function App() {
   const [user, setUser] = useState(undefined);
-  const [tab, setTab] = useState(() => localStorage.getItem('iron_log_tab') ?? 'home');
-  const [sessionDayIndex, setSessionDayIndex] = useState(() => {
-    const v = localStorage.getItem('iron_log_session_day');
-    return v !== null ? Number(v) : null;
-  });
+  const [tab, setTab] = useState(() => lastScreen().tab);
+  const [sessionDayIndex, setSessionDayIndex] = useState(() => lastScreen().day);
+  const [theme, setTheme] = useState(() => currentTheme());
   const cache = loadAppCache();
   const [sessions, setSessions] = useState(cache?.sessions ?? []);
   const [settings, setSettings] = useState(cache?.settings ?? DEFAULT_SETTINGS);
@@ -78,9 +78,7 @@ export default function App() {
   sessionsRef.current = sessions;
   settingsRef.current = settings;
   routinesRef.current = routines;
-  const [spotifyEnabled, setSpotifyEnabledState] = useState(
-    localStorage.getItem('spotify_enabled') !== 'false'
-  );
+  const [spotifyEnabled, setSpotifyEnabledState] = useState(() => isOn('spotify'));
   const { toast, showToast, hideToast } = useToast();
   const coach = useCoachMessages();
   const deload = deloadWeek(coach.messages); // semana de descarga aceptada, o null
@@ -93,29 +91,14 @@ export default function App() {
   const [sessionKey, setSessionKey] = useState(0);
 
   useEffect(() => {
-    const sync = () => setSpotifyEnabledState(localStorage.getItem('spotify_enabled') !== 'false');
+    const sync = () => setSpotifyEnabledState(isOn('spotify'));
     window.addEventListener('spotify-settings-change', sync);
     return () => window.removeEventListener('spotify-settings-change', sync);
   }, []);
 
   useEffect(() => {
     handleAuthCallback();
-    let resolved = false;
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      resolved = true;
-      setUser(session?.user ?? null);
-    }).catch(() => {
-      resolved = true;
-      setUser(null);
-    });
-    const timeout = setTimeout(() => {
-      if (!resolved) setUser(null);
-    }, 5000);
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      resolved = true;
-      setUser(session?.user ?? null);
-    });
-    return () => { subscription.unsubscribe(); clearTimeout(timeout); };
+    return onUser(setUser);
   }, []);
 
   const refreshRoutines = useCallback(async () => {
@@ -274,7 +257,7 @@ export default function App() {
     const publish = () => {
       try {
         const { menu, brain } = buildWatchMenu({
-          routine: activeRoutine, sessions, opts: brainOpts(settings), weeklyGoal: settings?.weeklyGoal, deload,
+          routine: activeRoutine, sessions, opts: brainOpts(settings), weeklyGoal: settings?.weeklyGoal, deload, accent: theme.accent,
         });
         publishWatchMenu(menu, brain);
       } catch (err) {
@@ -287,7 +270,7 @@ export default function App() {
     return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onVisible); };
     // `tab`: los interruptores de Ajustes no pasan por `settings`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, ready, watchRead, activeRoutine, sessions, settings, deload?.from, deload?.to, tab]);
+  }, [user, ready, watchRead, activeRoutine, sessions, settings, deload?.from, deload?.to, tab, theme]);
 
   const handleSettingsChange = async (newSettings) => {
     setSettings(newSettings);
@@ -297,6 +280,11 @@ export default function App() {
     await setSetting('cut_start', newSettings.cutStart);
     await setSetting('weekly_goal', newSettings.weeklyGoal);
     saveAppCache({ sessions: sessionsRef.current, routines: routinesRef.current, settings: newSettings });
+  };
+
+  const handleThemeChange = (id) => {
+    chooseTheme(id);
+    setTheme(currentTheme());
   };
 
   const handleTabChange = (newTab) => {
@@ -309,14 +297,10 @@ export default function App() {
         const totalDays = activeRoutine?.days?.length ?? 0;
         dayIdx = getNextWorkoutDayIndex(sessions, totalDays);
       }
-      setSessionDayIndex(dayIdx);
-      localStorage.setItem('iron_log_session_day', String(dayIdx));
-    } else {
-      setSessionDayIndex(null);
-      localStorage.removeItem('iron_log_session_day');
     }
+    setSessionDayIndex(dayIdx);
     setTab(newTab);
-    localStorage.setItem('iron_log_tab', newTab);
+    rememberScreen(newTab, dayIdx);
   };
 
   const handleOpenWorkout = (dayIndex) => {
@@ -327,8 +311,7 @@ export default function App() {
     }
     setSessionDayIndex(dayIndex);
     setTab('session');
-    localStorage.setItem('iron_log_tab', 'session');
-    localStorage.setItem('iron_log_session_day', String(dayIndex));
+    rememberScreen('session', dayIndex);
   };
 
   // Guardar un entreno: primero en el móvil (al instante, no se pierde aunque
@@ -354,10 +337,7 @@ export default function App() {
     if (!opts.stay) {
       showToast('Sesión guardada ✓');
       setTimeout(() => {
-        setTab('home');
-        setSessionDayIndex(null);
-        localStorage.setItem('iron_log_tab', 'home');
-        localStorage.removeItem('iron_log_session_day');
+        handleBackFromSession();
       }, 600);
     }
   };
@@ -365,8 +345,7 @@ export default function App() {
   const handleBackFromSession = () => {
     setTab('home');
     setSessionDayIndex(null);
-    localStorage.setItem('iron_log_tab', 'home');
-    localStorage.removeItem('iron_log_session_day');
+    rememberScreen('home');
   };
 
   if (user === undefined || loading || (user && !watchRead)) {
@@ -423,7 +402,7 @@ export default function App() {
     currentView = (
       <>
       <UpdateBanner showToast={showToast} />
-      <CoachCard messages={coach.messages} onOpen={() => { setTab('coach'); localStorage.setItem('iron_log_tab', 'coach'); }} />
+      <CoachCard messages={coach.messages} onOpen={() => { setTab('coach'); rememberScreen('coach'); }} />
       <DiaryTodoCard sessions={sessions} showToast={showToast} onSaved={() => refreshSessions().catch(() => {})} />
       <HomeView
         sessions={sessions}
@@ -445,7 +424,7 @@ export default function App() {
         refresh={coach.refresh}
         data={{ sessions, routine: activeRoutine, bodyWeight: parseFloat(String(settings.bodyWeight ?? '').replace(',', '.')) || 0 }}
         showToast={showToast}
-        onBack={() => { setTab('home'); localStorage.setItem('iron_log_tab', 'home'); }}
+        onBack={() => { setTab('home'); rememberScreen('home'); }}
       />
     );
   } else if (tab === 'history') {
@@ -465,6 +444,8 @@ export default function App() {
         sessions={sessions}
         settings={settings}
         activeRoutine={activeRoutine}
+        theme={theme.id}
+        onThemeChange={handleThemeChange}
         onSettingsChange={handleSettingsChange}
         onDataChange={async () => { await refreshSessions(); await refreshRoutines(); }}
         showToast={showToast}

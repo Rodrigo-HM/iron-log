@@ -15,7 +15,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 
 /**
- * Puente entre la web (src/lib/restTimer.js) y RestTimerService.
+ * Puente entre la web (src/adapters/restTimer.js) y RestTimerService.
  * Eventos hacia la web: "finished", "changed" {endAt} y "cancelled".
  */
 @CapacitorPlugin(
@@ -105,6 +105,12 @@ public class RestTimerPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("No se pudo arrancar el cronómetro: " + e.getMessage());
         }
+    }
+
+    @PluginMethod
+    public void setColor(PluginCall call) {
+        RestTimerService.setAccent(getContext(), call.getString("color", ""));
+        call.resolve();
     }
 
     @PluginMethod

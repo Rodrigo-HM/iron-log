@@ -4,9 +4,11 @@ import { registerSW } from 'virtual:pwa-register';
 import { Capacitor } from '@capacitor/core';
 import App from './App.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { initNativeAuth } from './lib/nativeAuth';
+import { startTheme } from './adapters/theme';
+import { loadActiveSession } from './adapters/storage';
+import { initNativeAuth } from './adapters/nativeAuth';
 
-const ACTIVE_SESSION_KEY = 'iron_log_active_session';
+startTheme();
 
 // En la app Android los archivos van dentro del APK: el service worker solo
 // serviría versiones viejas tras actualizar, así que allí no se registra.
@@ -19,8 +21,7 @@ initNativeAuth();
 const updateSW = isNativeApp ? () => {} : registerSW({
   onNeedRefresh() {
     const tryApply = () => {
-      const hasActive = !!localStorage.getItem(ACTIVE_SESSION_KEY);
-      if (hasActive) return;
+      if (loadActiveSession()) return;
       updateSW(true);
     };
     tryApply();

@@ -46,7 +46,6 @@ public class MainActivity extends Activity implements Store.Listener {
     private static final int BG = Color.BLACK;
     private static final int TEXT = Color.WHITE;
     private static final int DIM = 0xFF9A9A9A;
-    private static final int ACCENT = 0xFFFF4500;
     private static final int CARD = 0xFF1E1E1E;
     private static final int GREEN = 0xFF4ADE80;
     private static final int RED = 0xFFC62828;
@@ -220,7 +219,12 @@ public class MainActivity extends Activity implements Store.Listener {
 
     private int dim() { return art != null && art.has() ? 0xFFDCDCDC : DIM; }
     private int card() { return art != null && art.has() ? 0xC8141414 : CARD; }
-    private int accentText() { return art != null && art.has() ? 0xFFFFB199 : ACCENT; }
+    private int accentText() { return art != null && art.has() ? light(accent()) : accent(); }
+    private int accent() { return store.accent(); }
+    /** El color, aclarado: se lee encima de la carátula. */
+    private static int light(int c) {
+        return Color.rgb((int) (Color.red(c) * .4f + 153), (int) (Color.green(c) * .4f + 153), (int) (Color.blue(c) * .4f + 153));
+    }
     private boolean showSong() { return Music.on() && System.currentTimeMillis() < songUntil; }
 
     private static String song() { return Music.title() + "\n" + Music.artist(); }
@@ -484,11 +488,11 @@ public class MainActivity extends Activity implements Store.Listener {
         column.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(rest ? 30 : 34)));
         int n = store.weekDone(), goal = store.weekGoal();
         week.set(n, goal);
-        if (store.phoneOutdated()) column.addView(text("Actualiza Iron Log en el móvil", 11, 0xFFFFB199, false));
+        if (store.phoneOutdated()) column.addView(text("Actualiza Iron Log en el móvil", 11, light(accent()), false));
         else if (rest && store.waitingPhone()) column.addView(text("Ábrelo en el móvil para guardarlo", 11, DIM, false));
         else column.addView(text(n > goal ? "Esta semana: " + n : "Esta semana: " + n + " de " + goal, 11, n > 0 ? GREEN : DIM, false));
         space(8);
-        TextView go = button("Empezar", rest ? CARD : ACCENT, TEXT, 44);
+        TextView go = button("Empezar", rest ? CARD : accent(), TEXT, 44);
         JSONObject start = day;
         go.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
@@ -563,6 +567,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private void renderNoPhone(boolean canStart) {
         android.widget.ImageView icon = new android.widget.ImageView(this);
         icon.setImageResource(R.drawable.ic_no_phone);
+        icon.setColorFilter(accent());
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(34), dp(34));
         ip.gravity = Gravity.CENTER_HORIZONTAL;
         column.addView(icon, ip);
@@ -582,17 +587,17 @@ public class MainActivity extends Activity implements Store.Listener {
 
     /** Con el móvil, pero aún no ha mandado la rutina. */
     private void renderNoMenu() {
-        column.addView(text("IRON LOG", 14, ACCENT, true));
+        column.addView(text("IRON LOG", 14, accent(), true));
         space(8);
         column.addView(text("Abre Iron Log en el móvil y tus entrenos aparecerán aquí.", 14, TEXT, false));
     }
 
     private void renderFinished() {
         column.setGravity(Gravity.CENTER);
-        column.addView(text("✓", 30, ACCENT, true));
+        column.addView(text("✓", 30, accent(), true));
         column.addView(text("Entreno completo", 16, TEXT, true));
         space(8);
-        TextView end = button("Terminar", ACCENT, TEXT, 46);
+        TextView end = button("Terminar", accent(), TEXT, 46);
         end.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
             store.finishSession(false);
@@ -621,12 +626,12 @@ public class MainActivity extends Activity implements Store.Listener {
         if (done == 0) {
             column.addView(text("Sin series hechas", 14, TEXT, true));
             space(9);
-            column.addView(exitButton("Salir sin guardar", ACCENT, TEXT, v -> leave(true)), exitParams());
+            column.addView(exitButton("Salir sin guardar", accent(), TEXT, v -> leave(true)), exitParams());
         } else {
             column.addView(text(left == 0 ? "Entreno completo" : done + (done == 1 ? " serie hecha" : " series hechas"), 14, TEXT, true));
             if (left > 0) column.addView(text(left == 1 ? "Queda 1" : "Quedan " + left, 11, dim(), false));
             space(7);
-            column.addView(exitButton("Guardar y terminar", ACCENT, TEXT, v -> leave(false)), exitParams());
+            column.addView(exitButton("Guardar y terminar", accent(), TEXT, v -> leave(false)), exitParams());
             space(5);
             column.addView(exitButton("Descartar", card(), 0xFFFF8A80, v -> { discarding = true; render(); }), exitParams());
         }
@@ -656,7 +661,7 @@ public class MainActivity extends Activity implements Store.Listener {
 
     private void renderFinishing() {
         column.setGravity(Gravity.CENTER);
-        column.addView(text("✓", 30, ACCENT, true));
+        column.addView(text("✓", 30, accent(), true));
         column.addView(text(store.isDiscarding() ? "Descartando en el móvil…" : "Guardando en el móvil…", 15, TEXT, true));
         space(6);
         if (!store.isDiscarding()) column.addView(text("El diario, en el móvil cuando puedas.", 11, dim(), false));
@@ -686,7 +691,7 @@ public class MainActivity extends Activity implements Store.Listener {
             column.addView(t);
         }
         space(many ? 7 : 10);
-        TextView done = button("✓  Hecha", ACCENT, TEXT, 46);
+        TextView done = button("✓  Hecha", accent(), TEXT, 46);
         done.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
             flashWarmupDone();
@@ -761,7 +766,7 @@ public class MainActivity extends Activity implements Store.Listener {
         space(8);
 
         boolean ready = !kg.isEmpty() && !reps.isEmpty();
-        TextView done = button(ready ? "✓  Hecha" : "Pon peso y reps", ready ? ACCENT : card(), ready ? TEXT : dim(), 48);
+        TextView done = button(ready ? "✓  Hecha" : "Pon peso y reps", ready ? accent() : card(), ready ? TEXT : dim(), 48);
         done.setOnClickListener(v -> {
             if (kg.isEmpty() || reps.isEmpty()) {
                 editing = true;
@@ -797,7 +802,7 @@ public class MainActivity extends Activity implements Store.Listener {
         space(4);
         column.addView(stepper(reps, "reps", editField == 1, () -> { editField = 1; render(); }, v -> changeReps(v)));
         space(8);
-        TextView ok = button("OK", ACCENT, TEXT, 44);
+        TextView ok = button("OK", accent(), TEXT, 44);
         ok.setOnClickListener(v -> { editing = false; render(); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(110), dp(44));
         lp.gravity = Gravity.CENTER_HORIZONTAL;
@@ -954,7 +959,7 @@ public class MainActivity extends Activity implements Store.Listener {
             column.addView(w);
         }
         space(6);
-        TextView skip = button("Saltar", ACCENT, TEXT, 38);
+        TextView skip = button("Saltar", accent(), TEXT, 38);
         skip.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(13));
         skip.setOnClickListener(v -> store.restAction("skip"));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(100), dp(38));
@@ -980,7 +985,7 @@ public class MainActivity extends Activity implements Store.Listener {
         LinearLayout mid = new LinearLayout(this);
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.setGravity(Gravity.CENTER);
-        TextView val = text(value.isEmpty() ? "–" : value, 24, selected ? ACCENT : TEXT, true);
+        TextView val = text(value.isEmpty() ? "–" : value, 24, selected ? accent() : TEXT, true);
         val.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         mid.addView(val);
         mid.addView(text(unit, 10, dim(), false));

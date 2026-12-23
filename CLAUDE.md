@@ -18,7 +18,7 @@ App PWA de tracking de gimnasio. Diseñada para usarse desde el móvil añadida 
 - **Región:** EU West (Ireland)
 - **Tablas:** `sessions`, `settings`, `routines`
 - **Auth:** email/contraseña con RLS activado — cada usuario solo ve sus propios datos
-- **Keys:** en `src/lib/supabase.js` (publishable key, segura para el frontend con RLS)
+- **Keys:** en `src/adapters/supabase.js` (publishable key, segura para el frontend con RLS)
 
 ### Schema relevante
 ```sql
@@ -27,36 +27,56 @@ App PWA de tracking de gimnasio. Diseñada para usarse desde el móvil añadida 
 -- settings: body_weight, phase, cut_start, active_routine_id
 ```
 
-## Estructura del proyecto
+## Arquitectura (hexagonal, sin pasarse)
+Las reglas van en el centro y no saben nada de fuera. Lo de fuera (Supabase, Android, reloj, Spotify, el almacenamiento del móvil) se toca solo desde `adapters`.
+
 ```
 src/
-  App.jsx              — raíz, gestión de auth, carga de datos, navegación
-  views/
-    LoginView.jsx      — pantalla de login/registro
-    HomeView.jsx       — siguiente entreno + stats + nombre rutina activa
-    SessionView.jsx    — registro de una sesión (usa rutina dinámica)
-    HistoryView.jsx    — Progreso: avanzan/igual/bajan, gráficas de peso y reps, historial
-    SettingsView.jsx   — configuración, importar/exportar datos, cerrar sesión
-    RoutinesView.jsx   — lista de rutinas, editor de rutina (días + ejercicios)
-  components/
-    Header.jsx
-    TabBar.jsx         — 5 pestañas: Inicio, Hoy, Progreso, Rutinas, Más
-    Toast.jsx
-  lib/
-    supabase.js        — cliente de Supabase
-    storage.js         — CRUD de sessions, settings y routines (usa Supabase)
-    workouts.js        — WORKOUTS hardcodeado (plantilla), helpers de secuencia
-    progression.js     — lógica de sugerencia de peso con escala de esfuerzo
-    warmup.js         — series de aproximación (solo se enseñan, no se guardan)
-    deload.js         — semana de descarga: propuesta aceptada `descarga-AAAA-MM-DD`, mitad de series y 90 % (sesión con isDeload)
-    week.js           — datos de los gráficos del informe semanal (components/WeekReport.jsx)
-    machine.js        — salto del peso al deslizar el dedo y ajustes fijos de cada máquina (campo `setup` del ejercicio en la sesión)
-    progress.js       — estado de cada ejercicio (3 últimas sesiones frente a las 3 anteriores); solo informa, no toca el objetivo
-    jefit-import.js    — importar histórico desde Jefit CSV
-    claude-export.js   — exportar resumen de sesiones
-  styles/
-    styles.css         — estilos globales, dark theme
+  domain/      reglas puras: datos que entran, datos que salen. Sin React, red ni navegador
+    target.js        objetivo del día (cuándo subir, repetir o volver)
+    live.js          avisos en directo tras cada serie; effort.js, la escala de esfuerzo
+    warmup.js · recovery.js · deload.js   aproximación, poco descanso, semana de descarga
+    progress.js · week.js                 pantalla de Progreso e informe semanal
+    watchBrain.js · watchSteps.js         entreno del reloj (también con la app cerrada: dist/watch-brain.js)
+    machine.js · workouts.js · exercise-library.js · fun.js · jefit-import.js
+    themes.js        colores de la app: el único sitio donde se definen
+  adapters/    lo de fuera, un archivo por cada cosa
+    supabase.js (cliente) · auth.js (cuenta) · storage.js (entrenos, rutinas, ajustes, diario, mensajes)
+    preferences.js (interruptores, color y última pantalla, solo en este móvil) · theme.js (pinta el color)
+    watch.js · restTimer.js · restNotification.js · webPush.js · spotify.js · updater.js · nativeAuth.js
+  hooks/       gestos para los campos de peso y reps
+  components/ · views/ · App.jsx     pantallas: piden a domain y adapters, no deciden reglas
+android/       app del móvil (app) y del reloj (wear)
+tests/         domain · adapters · app (la app entera) · fakes (Supabase y Android de mentira)
 ```
+
+Normas (las comprueba `tests/arquitectura.test.js`):
+- `domain` solo importa de `domain`. Si una regla necesita un dato de fuera, se le pasa como parámetro.
+- `adapters` no importa pantallas.
+- Las pantallas no usan Supabase, Capacitor ni `localStorage`: se lo piden a `adapters`.
+- Un valor se define en un solo sitio (los colores, en `themes.js`).
+- Sin sobreingeniería: nada de clases, interfaces, inyectores ni capas nuevas para algo que tiene una sola versión. Una función con un nombre claro basta.
+- Al tocar un archivo muy grande (`SessionView.jsx`), saca a `domain` la regla que estés cambiando. No hagas grandes reescrituras sin que se pidan.
+
+## Cómo se programa aquí: primero la prueba (TDD)
+1. Escribe la prueba de lo que se quiere y mira cómo **falla** por el motivo esperado.
+2. Escribe lo mínimo para que pase.
+3. Limpia, con todo en verde.
+
+- **Un fallo que cuenta Rodrigo empieza por una prueba que lo reproduce**; se queda para siempre.
+- Lo esperado se saca de la regla escrita (repo entrenador, `conocimiento/reglas-entrenador.md`), no de copiar lo que devuelve el código.
+- Si una prueba falla, no se borra, se salta ni se afloja para que pase: o hay un fallo, o la regla ha cambiado a propósito y se dice.
+- Cada archivo de `domain` tiene su prueba. Lo que cruza varias piezas (reloj → móvil → guardado) se prueba en `tests/app` con los de `tests/fakes`.
+- **Datos inventados siempre**: el repo es público, nunca entrenos ni datos reales.
+- Solo cambios de textos o de aspecto pueden ir sin prueba, pero se miran en pantalla.
+
+```bash
+npm test             # web: segundos
+npm run test:watch   # mientras se programa
+cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # móvil y reloj (capturas en wear/build/capturas)
+```
+
+`npm run build` pasa antes las pruebas: si una falla, ni Vercel ni el APK se publican. Los `[skip ci]` en ramas `claude/**` evitan que la app ofrezca versiones a medias.
 
 ## Sistema de rutinas
 - Las rutinas se guardan en Supabase (tabla `routines`)
@@ -64,7 +84,7 @@ src/
 - Solo una rutina puede estar activa (`is_active = true`)
 - La secuencia de días es automática: el día siguiente al último registrado (circular)
 - `workoutId` en sessions = índice del día dentro de la rutina (0-based)
-- `WORKOUTS` en workouts.js sigue existiendo como plantilla para "crear desde plantilla"
+- `WORKOUTS` en `domain/workouts.js` sigue existiendo como plantilla para "crear desde plantilla"
 
 ## Ejercicios — tipos y lógica de progresión
 Cada ejercicio tiene:

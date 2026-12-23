@@ -5,8 +5,8 @@ import {
   loadCachedCoachMessages,
   markCoachMessagesRead,
   respondCoachProposal,
-} from '../lib/storage';
-import { weekReport } from '../lib/week';
+} from '../adapters/storage';
+import { weekReport } from '../domain/week';
 import { WeekCharts, WeekDays, DeloadLight } from './WeekReport';
 
 // ─── MENSAJES DEL ENTRENADOR ────────────────────────────────────────────────
@@ -106,7 +106,7 @@ function Body({ text }) {
 }
 
 // Informe del lunes: cada apartado del entrenador en su tarjeta y los gráficos
-// de la semana (src/lib/week.js) después del primero.
+// de la semana (src/domain/week.js) después del primero.
 function WeeklyBody({ msg, data }) {
   const week = useMemo(() => {
     try {

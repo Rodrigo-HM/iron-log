@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && vite build --config vite.brain.config.js",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prebuild": "vitest run"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
@@ -25,12 +28,16 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
+    "jsdom": "^25.0.1",
     "sharp": "^0.34.5",
     "vite": "^5.4.0",
     "vite-plugin-pwa": "^0.20.0",
+    "vitest": "^2.1.9",
     "ws": "^8.20.0"
   }
 }

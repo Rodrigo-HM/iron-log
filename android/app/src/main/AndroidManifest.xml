@@ -19,7 +19,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Vuelta del login con Google y con Spotify (ver src/lib/nativeAuth.js) -->
+            <!-- Vuelta del login con Google y con Spotify (ver src/adapters/nativeAuth.js) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

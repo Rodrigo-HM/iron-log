@@ -90,7 +90,7 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
     const def = defAt(cur) ?? {};
     const history = historyAt(cur) ?? [];
     const prev = history[0]?.sets?.[si];
-    // Aviso en directo (src/lib/live.js): su peso manda en las series que quedan.
+    // Aviso en directo (src/domain/live.js): su peso manda en las series que quedan.
     const tip = tipAt?.(cur) ?? null;
     const tipOn = !!tip && si > tip.at;
     const baseGoal = targetAt(cur)?.sets?.[si];

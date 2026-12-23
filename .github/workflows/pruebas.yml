@@ -1,0 +1,19 @@
+name: Pruebas
+
+# Las de la web, cuando solo cambian las pruebas. Los cambios de la app ya las
+# pasan en android.yml y en Vercel (npm run build), antes de publicar nada.
+on:
+  push:
+    paths: ['tests/**', 'vitest.config.js']
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 // ─── GRÁFICOS DEL INFORME SEMANAL ───────────────────────────────────────────
-// Los datos los prepara src/lib/week.js.
+// Los datos los prepara src/domain/week.js.
 
 const LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const EFFORT = [['easy', 'Fácil'], ['good', 'Regular'], ['hard', 'Justo'], ['limit', 'Al límite']];
