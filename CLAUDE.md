@@ -50,6 +50,7 @@ src/
     warmup.js         — series de aproximación (solo se enseñan, no se guardan)
     deload.js         — semana de descarga: propuesta aceptada `descarga-AAAA-MM-DD`, mitad de series y 90 % (sesión con isDeload)
     week.js           — datos de los gráficos del informe semanal (components/WeekReport.jsx)
+    machine.js        — salto del peso al deslizar el dedo y ajustes fijos de cada máquina (campo `setup` del ejercicio en la sesión)
     progress.js       — estado de cada ejercicio (3 últimas sesiones frente a las 3 anteriores); solo informa, no toca el objetivo
     jefit-import.js    — importar histórico desde Jefit CSV
     claude-export.js   — exportar resumen de sesiones

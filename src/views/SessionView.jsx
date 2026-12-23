@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { getExerciseHistory, DEFAULT_INCREMENT } from '../lib/workouts';
+import { getExerciseHistory } from '../lib/workouts';
 import { EFFORT_LEVELS } from '../lib/effort';
 import { liveAdvice, liveGoal, limitRest, restExtra, extraLabel } from '../lib/live';
 import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../lib/storage';
@@ -10,6 +10,7 @@ import { computeTarget, fmtKg, workingSets } from '../lib/target';
 import { needsWarmup, warmupSets } from '../lib/warmup';
 import { restWarnings } from '../lib/recovery';
 import { deloadSetCount, deloadTarget } from '../lib/deload';
+import { kgMover, lastSetup } from '../lib/machine';
 import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../lib/restTimer';
 import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet, buildWatchSnapshot } from '../lib/watch';
 
@@ -259,13 +260,49 @@ function fmtShortDate(iso) {
   return d && m ? `${Number(d)}/${Number(m)}` : '';
 }
 
-function PrevNote({ history }) {
+// Ajustes fijos de la máquina (asiento, agarre…). Se guardan con la sesión en la
+// que se escriben (campo "setup") y salen siempre, a diferencia de la nota.
+function SetupLine({ value, onChange }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  useEffect(() => { setDraft(value); }, [value]);
+  if (!editing) {
+    return (
+      <button className={value ? 'setup-line' : 'note-add-btn'} onClick={() => setEditing(true)}>
+        {value ? <><span className="setup-label">⚙ Ajustes:</span> {value}</> : '⚙ Añadir ajustes fijos (asiento, agarre…)'}
+      </button>
+    );
+  }
+  const commit = () => {
+    const t = draft.trim();
+    if (t !== value) onChange(t);
+    setEditing(false);
+  };
+  return (
+    <input
+      className="note-input setup-input"
+      type="text"
+      autoFocus
+      placeholder="Asiento 3, pecho 2, agarre neutro…"
+      value={draft}
+      maxLength={120}
+      onChange={e => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+    />
+  );
+}
+
+function PrevNote({ history, setup, onKeep }) {
   const today = new Date().toISOString().slice(0, 10);
   const prev = (history ?? []).find(h => h.note && h.date !== today);
-  if (!prev) return null;
+  if (!prev || prev.note.trim() === setup) return null;
   return (
     <div className="prev-note">
       <span className="prev-note-label">📝 Nota del {fmtShortDate(prev.date)}:</span> {prev.note}
+      {!setup && prev.note.trim().length <= 120 && (
+        <button className="prev-note-keep" onClick={() => onKeep(prev.note.trim())}>Dejar como ajuste fijo</button>
+      )}
     </div>
   );
 }
@@ -348,9 +385,9 @@ function LiveTip({ tip }) {
 
 // ─── EXERCISE CARD ────────────────────────────────────────────────────────
 
-function TapInput({ value, fallback, onChange, step, min, inputMode, editable }) {
+function TapInput({ value, fallback, onChange, step, move, min, inputMode, editable }) {
   const { onTouchStart, onTouchMove, onTouchEnd, onClick, onWheel, keyboardOpen, closeKeyboard } = useTapInput({
-    value, fallback, onChange, step, min,
+    value, fallback, onChange, step, move, min,
   });
 
   const hasValue = value !== '';
@@ -407,9 +444,8 @@ function TapInput({ value, fallback, onChange, step, min, inputMode, editable })
   );
 }
 
-function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev, goal, loadType, onUpdate, onDone }) {
+function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev, goal, moveKg, onUpdate, onDone }) {
   const editable = started && isActive;
-  const kgStep = loadType === 'machine' ? 1 : (DEFAULT_INCREMENT[loadType] ?? 2.5);
 
   const canComplete = set.kg !== '' && set.reps !== '' && (!showEffort || set.effort);
   const isCompleted = set.kg !== '' && set.reps !== '';
@@ -422,7 +458,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
           value={set.kg}
           fallback={goal ? (goal.kg != null ? String(goal.kg) : undefined) : prev?.kg}
           onChange={v => onUpdate(si, 'kg', v)}
-          step={kgStep}
+          move={moveKg}
           min={0}
           inputMode="decimal"
           editable={editable}
@@ -458,7 +494,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -477,6 +513,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
     try { return computeTarget(exDef, history, { dayIndex, phase, trainingDates }); } catch { return null; }
   }, [targetsEnabled, isDeloadSession, exercise.sets.length, bodyWeight, exDef, history, dayIndex, phase, trainingDates]);
 
+  const moveKg = useMemo(() => kgMover(exDef, history), [exDef, history]);
   const lastKg = useMemo(() => workingSets(lastSession?.sets).w, [lastSession]);
   const warmups = warmup ? warmupSets(exDef, history, target?.sets?.[0]?.kg ?? lastKg) : [];
 
@@ -544,7 +581,8 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
         <div className="exercise-body">
           <ExerciseTarget exDef={exDef} deloadSets={isDeloadSession ? exercise.sets.length : undefined} />
           <GoalBox target={target} lastSession={lastSession} adjusted={started ? adjustedSummary(exercise, target, goalAt) : ''} />
-          <PrevNote history={history} />
+          {setup && <SetupLine value={setup} onChange={onUpdateSetup} />}
+          <PrevNote history={history} setup={setup} onKeep={onUpdateSetup} />
           <WarmupBox sets={warmups} />
 
 
@@ -578,7 +616,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
                 isActive={si === activeSet}
                 prev={prev}
                 goal={goal}
-                loadType={exDef.loadType}
+                moveKg={moveKg}
                 onUpdate={handleUpdateSet}
                 onDone={() => handleSetDone(si)}
               />
@@ -588,6 +626,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
           <LiveTip tip={exercise.liveTip} />
 
           <NoteField value={exercise.note ?? ''} onChange={onUpdateNote} />
+          {!setup && <SetupLine value="" onChange={onUpdateSetup} />}
 
           {canAddSets && started && (
             <div className="set-actions">
@@ -748,7 +787,11 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const deloadChosenRef = useRef(false);
   const setDeloadMode = (on) => setSession(prev => {
     const next = buildEmptySession(day, dayIndex, on);
-    next.exercises.forEach((ex, i) => { if (prev.exercises[i]?.note) ex.note = prev.exercises[i].note; });
+    next.exercises.forEach((ex, i) => {
+      const { note, setup } = prev.exercises[i] ?? {};
+      if (note) ex.note = note;
+      if (setup !== undefined) ex.setup = setup;
+    });
     return next;
   });
   // La respuesta puede llegar de la nube con la vista ya abierta.
@@ -795,6 +838,17 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     setSession(prev => {
       const copy = JSON.parse(JSON.stringify(prev));
       if (text) copy.exercises[exIdx].note = text; else delete copy.exercises[exIdx].note;
+      sessionRef.current = copy;
+      persistNow({ session: copy });
+      return copy;
+    });
+  };
+
+  // Se guarda aunque quede vacío: así se borran los de sesiones anteriores.
+  const makeUpdateSetup = (exIdx) => (text) => {
+    setSession(prev => {
+      const copy = JSON.parse(JSON.stringify(prev));
+      copy.exercises[exIdx].setup = text;
       sessionRef.current = copy;
       persistNow({ session: copy });
       return copy;
@@ -1264,6 +1318,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             onTimerDone={handleTimerDone}
             onUpdateSet={makeUpdateSet(i)}
             onUpdateNote={makeUpdateNote(i)}
+            setup={ex.setup ?? lastSetup(sessions, ex.name)}
+            onUpdateSetup={makeUpdateSetup(i)}
             onAddSet={() => addSet(i)}
             onRemoveSet={() => removeSet(i)}
           />

@@ -4,7 +4,9 @@ const DRAG_THRESHOLD = 5;
 const DRAG_STEP_PX = 20;
 const DOUBLE_TAP_MS = 300;
 
-export function useTapInput({ value, fallback, onChange, step = 1, min = 0 }) {
+export function useTapInput({ value, fallback, onChange, step = 1, min = 0, move }) {
+  // `move(base, n)`: valor a `n` saltos; sin él, múltiplos de `step`.
+  const stepped = (base, n) => Math.max(min, move ? move(base, n) : Math.round((base + n * step) / step) * step);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   const touchStartY = useRef(null);
@@ -53,9 +55,9 @@ export function useTapInput({ value, fallback, onChange, step = 1, min = 0 }) {
       lastSteps.current = steps;
       try { navigator.vibrate?.(15); } catch {}
     }
-    const newVal = Math.max(min, Math.round((touchStartValue.current + steps * step) / step) * step);
+    const newVal = stepped(touchStartValue.current, steps);
     onChange(String(Math.round(newVal * 100) / 100));
-  }, [hasValue, hasFallback, fallbackNum, onChange, step, min]);
+  }, [hasValue, hasFallback, fallbackNum, onChange, step, min, move]);
 
   const lastTouchEndAt = useRef(0);
 
@@ -93,9 +95,9 @@ export function useTapInput({ value, fallback, onChange, step = 1, min = 0 }) {
     const base = hasValue ? effectiveValue : (hasFallback ? fallbackNum : 0);
     const current = isNaN(base) ? 0 : base;
     const direction = e.deltaY < 0 ? 1 : -1;
-    const newVal = Math.max(min, Math.round((current + direction * step) / step) * step);
+    const newVal = stepped(current, direction);
     onChange(String(Math.round(newVal * 100) / 100));
-  }, [hasValue, effectiveValue, hasFallback, fallbackNum, onChange, step, min]);
+  }, [hasValue, effectiveValue, hasFallback, fallbackNum, onChange, step, min, move]);
 
   const closeKeyboard = useCallback(() => {
     setKeyboardOpen(false);

@@ -2268,6 +2268,16 @@ input[type="checkbox"]:checked::after {
   margin: 0 0 10px; padding: 8px 10px; border-radius: 8px;
   background: var(--surface-2); font-size: 13px; color: var(--text); line-height: 1.4;
 }
+.prev-note-keep {
+  display: block; margin-top: 6px; min-height: 36px; padding: 0; background: none; border: 0;
+  color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.setup-line {
+  display: block; width: 100%; margin: 0 0 10px; padding: 8px 10px; min-height: 40px; border-radius: 8px;
+  background: var(--surface-2); border: 0; color: var(--text); font: inherit; font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer;
+}
+.setup-label { color: var(--text-dim); font-weight: 600; }
+.setup-input { margin: 0 0 10px; }
 .prev-note-label { color: var(--text-dim); font-weight: 600; }
 .note-add-btn {
   margin-top: 8px; background: transparent; border: 1px dashed var(--border); color: var(--text-dim);
