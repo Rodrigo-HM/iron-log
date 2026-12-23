@@ -6,7 +6,8 @@ import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo 
 import { SessionDone } from '../components/SessionDone';
 import { useTapInput } from '../lib/useTapInput';
 import { mainExerciseName } from '../components/CheckInForm';
-import { computeTarget, fmtKg } from '../lib/target';
+import { computeTarget, fmtKg, workingSets } from '../lib/target';
+import { needsWarmup, warmupSets } from '../lib/warmup';
 import { restWarnings } from '../lib/recovery';
 import { startRest, adjustRest, cancelRest, getRest, onFinish, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../lib/restTimer';
 import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction, nextAfterSet, buildWatchSnapshot } from '../lib/watch';
@@ -207,9 +208,35 @@ function RestWarning({ warning }) {
     <div className="rest-warning">
       <div className="rest-warning-title">Poco descanso de {muscle}</div>
       <div className="rest-warning-text">
-        Lo entrenaste {days === 1 ? 'ayer' : `hace ${days} días`} y lo normal en ti son {usual}. Haz 2-3 series de
-        aproximación en {exercise} y no busques récord en la primera. Si te sale como siempre, sigue tu objetivo.
+        Lo entrenaste {days === 1 ? 'ayer' : `hace ${days} días`} y lo normal en ti son {usual}. No te saltes la
+        aproximación en {exercise} ni busques récord en la primera. Si te sale como siempre, sigue tu objetivo.
       </div>
+    </div>
+  );
+}
+
+function WarmupBox({ sets }) {
+  const [done, setDone] = useState([]);
+  if (!sets.length) return null;
+  return (
+    <div className="warmup">
+      <div className="warmup-title">Antes, aproxima</div>
+      <div className="warmup-sets">
+        {sets.map((s, i) => {
+          const on = done.includes(i);
+          return (
+            <button
+              key={i}
+              className={`warmup-set ${on ? 'done' : ''}`}
+              aria-pressed={on}
+              onClick={() => setDone(d => on ? d.filter(x => x !== i) : [...d, i])}
+            >
+              {on ? '✓ ' : ''}{s.kg > 0 ? `${fmtKg(s.kg)} kg` : 'Sin lastre'} × {s.reps}
+            </button>
+          );
+        })}
+      </div>
+      <div className="warmup-text">Sin cansarte y con 1 min de descanso. No {sets.length > 1 ? 'las apuntes' : 'la apuntes'} como series.</div>
     </div>
   );
 }
@@ -428,7 +455,7 @@ function SetRow({ set, si, label, useEffort, showEffort, started, isActive, prev
   );
 }
 
-function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, targetsEnabled, liveEnabled, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => s.kg === '' || s.reps === '');
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -443,6 +470,9 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
     if (!targetsEnabled || isDeloadSession) return null;
     try { return computeTarget(exDef, history, { dayIndex, phase, trainingDates }); } catch { return null; }
   }, [targetsEnabled, isDeloadSession, exDef, history, dayIndex, phase, trainingDates]);
+
+  const lastKg = useMemo(() => workingSets(lastSession?.sets).w, [lastSession]);
+  const warmups = warmup ? warmupSets(exDef, history, target?.sets?.[0]?.kg ?? lastKg) : [];
 
   const goalAt = (si) => liveGoal({
     exDef, base: target?.sets?.[si], prevReps: lastSession?.sets?.[si]?.reps ?? '',
@@ -509,6 +539,7 @@ function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, 
           <ExerciseTarget exDef={exDef} />
           <GoalBox target={target} lastSession={lastSession} adjusted={started ? adjustedSummary(exercise, target, goalAt) : ''} />
           <PrevNote history={history} />
+          <WarmupBox sets={warmups} />
 
 
           <div className="set-row header">
@@ -584,6 +615,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   // Fechas de todas las sesiones guardadas (para detectar pausas generales en el objetivo).
   const trainingDates = useMemo(() => [...new Set((sessions ?? []).map(s => s.date).filter(Boolean))].sort(), [sessions]);
   // Objetivo del día con la regla del programa (doble progresión). Activado por defecto.
+  const [warmupEnabled] = useState(() => localStorage.getItem('warmup_sets_enabled') !== 'false');
   const [targetsEnabled] = useState(() => localStorage.getItem('program_targets_enabled') !== 'false');
   // Poco descanso de un músculo: se avisa hasta acabar su primer ejercicio de hoy.
   const restNotices = useMemo(() => (liveEnabled && !existingSession
@@ -1219,6 +1251,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
             isDeloadSession={!!session.isDeload}
             targetsEnabled={targetsEnabled}
             liveEnabled={liveEnabled}
+            warmup={warmupEnabled && !session.isDeload && needsWarmup(session.exercises, i, started)}
             expanded={expandedIdx === i}
             isActive={timerState.exIdx === i || (timerState.exIdx === null && expandedIdx === i)}
             onToggle={() => setExpandedIdx(expandedIdx === i ? -1 : i)}

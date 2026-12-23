@@ -11,6 +11,7 @@ import { pushStatus, enablePush, disablePush, scheduleRestPush } from '../lib/we
 const SPOTIFY_ENABLED_KEY = 'spotify_enabled';
 const LIVE_KEY = 'live_tips_enabled';
 const TARGETS_KEY = 'program_targets_enabled';
+const WARMUP_KEY = 'warmup_sets_enabled';
 
 function getSpotifyEnabled() {
   return localStorage.getItem(SPOTIFY_ENABLED_KEY) !== 'false';
@@ -114,6 +115,12 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
     setSpotifyEnabledState(next);
   };
 
+  const [warmupEnabled, setWarmupEnabled] = useState(() => localStorage.getItem(WARMUP_KEY) !== 'false');
+  const toggleWarmup = () => {
+    const next = !warmupEnabled;
+    localStorage.setItem(WARMUP_KEY, next ? 'true' : 'false');
+    setWarmupEnabled(next);
+  };
   const [liveEnabled, setLiveEnabled] = useState(() => localStorage.getItem(LIVE_KEY) !== 'false');
   const toggleLive = () => {
     const next = !liveEnabled;
@@ -380,6 +387,19 @@ export function SettingsView({ sessions, settings, activeRoutine, onSettingsChan
             className={`toggle-switch ${liveEnabled ? 'on' : ''}`}
             onClick={toggleLive}
             aria-label="Activar avisos en directo"
+          >
+            <span className="toggle-knob" />
+          </button>
+        </div>
+        <div className="setting-row">
+          <div>
+            <div className="setting-label">Series de aproximación</div>
+            <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>En el primer ejercicio grande de cada músculo, con qué peso y cuántas reps calentar</div>
+          </div>
+          <button
+            className={`toggle-switch ${warmupEnabled ? 'on' : ''}`}
+            onClick={toggleWarmup}
+            aria-label="Activar series de aproximación"
           >
             <span className="toggle-knob" />
           </button>

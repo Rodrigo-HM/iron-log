@@ -2202,6 +2202,17 @@ input[type="checkbox"]:checked::after {
 .exercise-goal-now { font-weight: 700; font-size: 14px; color: var(--text); margin-top: 6px; }
 .exercise-goal-last { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
 
+/* Series de aproximación */
+.warmup { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.warmup-title { font-weight: 700; font-size: 14px; }
+.warmup-sets { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.warmup-set {
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+  min-height: 40px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.warmup-set.done { color: var(--green); border-color: var(--green); }
+.warmup-text { font-size: 13px; color: var(--text-dim); }
+
 /* Aviso de versión nueva */
 .update-banner {
   display: flex; align-items: center; gap: 12px;
