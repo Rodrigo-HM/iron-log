@@ -267,15 +267,34 @@ describe('elegir otro entreno sin salir de la pantalla', () => {
     await open();
     fireEvent.click(document.querySelector('.tab-disc'));
     fireEvent.click(pick());
-    const days = within(screen.getByRole('dialog')).getAllByRole('radio');
+    expect(pick().getAttribute('aria-expanded')).toBe('true');
+    const days = screen.getAllByRole('radio');
     expect(days.map(d => d.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
     expect(days.map(d => d.textContent)).toEqual([expect.stringMatching(/Empuje/), expect.stringMatching(/Pierna.*Te toca/), expect.stringMatching(/Tirón/)]);
     fireEvent.click(days[2]);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
     expect(title()).toBe('Tirón');
     expect(document.querySelectorAll('.exercise-card')[0].textContent).toMatch(/Remo/);
     fireEvent.click(button('Iniciar entrenamiento'));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('iron_log_active_session')).dayIndex).toBe(2), soon);
+  });
+
+  it('se cierra sin cambiar nada: el nombre otra vez, fuera, Escape o el atrás del móvil', async () => {
+    await open();
+    fireEvent.click(document.querySelector('.tab-disc'));
+    const ways = [
+      () => fireEvent.click(pick()),
+      () => fireEvent.click(document.querySelector('.day-back')),
+      () => fireEvent.keyDown(pick(), { key: 'Escape' }),
+      () => act(() => pressBack()),
+    ];
+    for (const close of ways) {
+      fireEvent.click(pick());
+      expect(screen.getAllByRole('radio')).toHaveLength(3);
+      close();
+      expect(screen.queryByRole('radio')).toBeNull();
+      expect(title()).toBe('Pierna');
+    }
   });
 
   it('empezado ya no se puede cambiar', async () => {
