@@ -9,13 +9,13 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 const AppUpdater = registerPlugin('AppUpdater');
-// GitHub no devuelve las versiones por orden de fecha: se leen todas (hasta 300).
+// GitHub no devuelve las versiones por orden de fecha: se leen todas.
 const RELEASES_URL = 'https://api.github.com/repos/Rodrigo-HM/iron-log/releases?per_page=100&page=';
 const CACHE_KEY = 'iron_log_update_check';
 const DISMISS_KEY = 'iron_log_update_dismissed';
-const CHECK_EVERY_MS = 3 * 60 * 60 * 1000;
-// Si lo último que se vio es lo que ya hay instalado, se mira antes: puede haber salido otra.
-const CHECK_SAME_MS = 10 * 60 * 1000;
+const MAX_PAGES = 10;
+// Aunque ya se sepa que hay una nueva: puede haber salido otra después.
+const CHECK_EVERY_MS = 10 * 60 * 1000;
 
 export function canSelfUpdate() {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
@@ -65,13 +65,12 @@ export async function checkForUpdate({ force = false } = {}) {
   let latest = null;
   try {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
-    const wait = cached?.latest?.versionCode > current.versionCode ? CHECK_EVERY_MS : CHECK_SAME_MS;
-    if (!force && cached && Date.now() - cached.at < wait) latest = cached.latest;
+    if (!force && cached && Date.now() - cached.at < CHECK_EVERY_MS) latest = cached.latest;
   } catch {}
 
   if (!latest || force) {
     const all = [];
-    for (let page = 1; page <= 3; page++) {
+    for (let page = 1; page <= MAX_PAGES; page++) {
       const res = await fetch(RELEASES_URL + page, { headers: { Accept: 'application/vnd.github+json' } });
       if (!res.ok) throw new Error(`GitHub respondió ${res.status}`);
       const batch = await res.json();
@@ -98,9 +97,10 @@ export function dismissUpdate(versionCode) {
 /**
  * Descarga e instala. onProgress(percent). Devuelve "installing" (se abrió el
  * instalador) o "permission" (hay que permitir instalar apps de Iron Log y
- * volver a pulsar).
+ * volver a pulsar). Antes mira si ha salido otra más nueva que la ofrecida.
  */
-export async function installUpdate(latest, onProgress) {
+export async function installUpdate(offered, onProgress) {
+  const { latest } = await checkForUpdate({ force: true }).catch(() => ({ latest: offered }));
   const sub = await AppUpdater.addListener('progress', ({ percent }) => onProgress?.(percent));
   try {
     const { status } = await AppUpdater.install({ url: latest.url });

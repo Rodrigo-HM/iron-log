@@ -12,6 +12,7 @@ const fresh = () => ({
   cleared: 0,       // veces que se le ha dicho "sin entreno"
   notificationColor: null,
   files: [],        // lo guardado en Descargas
+  installed: [],    // direcciones de los APK que se han mandado instalar
 });
 export const phone = fresh();
 export const resetPhone = (over = {}) => Object.assign(phone, fresh(), over);
@@ -47,7 +48,7 @@ const plugins = {
   },
   RestTimer: { setColor: async ({ color }) => { phone.notificationColor = color; } },
   FileSaver: { save: async ({ name, text }) => { phone.files.push({ name, text }); } },
-  AppUpdater: { info: async () => ({ versionName: `1.0.${phone.versionCode}`, versionCode: phone.versionCode }) },
+  AppUpdater: { info: async () => ({ versionName: `1.0.${phone.versionCode}`, versionCode: phone.versionCode }), install: async ({ url }) => { phone.installed.push(url); return { status: 'installing' }; } },
 };
 
 /** El botón (o el gesto) de atrás del móvil. */
