@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useBack } from '../../hooks/useBack';
 import { Sheet } from '../Sheet';
 import { Row } from './fields';
 import { parseJefitCSV } from '../../domain/jefit-import';
@@ -8,6 +9,7 @@ import { saveTextFile } from '../../adapters/saveFile';
 import { clearAllSessions } from '../../adapters/storage';
 
 function ConfirmModal({ message, onConfirm, onCancel }) {
+  useBack(true, onCancel);
   return (
     <div className="deload-modal-overlay over-sheet" onClick={onCancel}>
       <div className="deload-modal" onClick={e => e.stopPropagation()}>

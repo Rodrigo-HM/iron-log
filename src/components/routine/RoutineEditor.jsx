@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { cleanRoutine, emptyDay, routineProblem } from '../../domain/routine';
+import { useBack } from '../../hooks/useBack';
 import { DayEditor } from './DayEditor';
 
 export function RoutineEditor({ routine, onSave, onCancel, saving }) {
@@ -22,6 +23,7 @@ export function RoutineEditor({ routine, onSave, onCancel, saving }) {
   const cancel = () => {
     if (JSON.stringify(draft) === JSON.stringify(routine) || confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?')) onCancel();
   };
+  useBack(true, cancel);
 
   return (
     <div className="page">

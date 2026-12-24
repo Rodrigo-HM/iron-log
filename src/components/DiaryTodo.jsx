@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useBack } from '../hooks/useBack';
 import { CheckInForm } from './CheckInForm';
 import { cleanCheckin } from '../domain/checkin';
 import { loadDiaryTodos, removeDiaryTodo, saveDiary } from '../adapters/storage';
@@ -21,6 +22,9 @@ export function DiaryTodoCard({ sessions, showToast, onSaved }) {
   const [values, setValues] = useState({});
   const [saving, setSaving] = useState(false);
 
+  const close = () => { setOpen(null); setValues({}); };
+  useBack(!!open, close);
+
   useEffect(() => {
     const now = Date.now();
     let changed = false;
@@ -33,8 +37,6 @@ export function DiaryTodoCard({ sessions, showToast, onSaved }) {
   }, [sessions]);
 
   if (!todos.length) return null;
-
-  const close = () => { setOpen(null); setValues({}); };
 
   const save = async () => {
     const answer = cleanCheckin(values);

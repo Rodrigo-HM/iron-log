@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import App from '../../src/App';
 import { startTheme } from '../../src/adapters/theme';
 import { adjustRest, cancelRest, getRest } from '../../src/adapters/restTimer';
+import { addDiaryTodo } from '../../src/adapters/storage';
 import { db, resetDb } from '../fakes/supabase';
 import { phone, pressBack, resetPhone, watchSends } from '../fakes/capacitor';
 import { isoDaysAgo, ROUTINE, same, session } from '../fakes/training';
@@ -453,5 +454,79 @@ describe('chat con el entrenador', () => {
     act(() => { pressBack(); });
     await screen.findByRole('button', { name: 'Pregúntame lo que quieras' }, soon);
     expect(document.querySelector('.tab-bar')).not.toBeNull();
+  });
+});
+
+describe('el atrás del móvil', () => {
+  const back = () => act(() => { pressBack(); });
+  const where = () => document.querySelector('.tab-bar .active')?.textContent;
+  const heading = (name) => screen.queryByRole('heading', { name });
+
+  it('desde Progreso, Rutinas y Perfil lleva a Inicio', async () => {
+    await open();
+    for (const name of ['Progreso', 'Rutinas', 'Perfil']) {
+      tab(name);
+      expect(where()).toContain(name);
+      back();
+      expect(where()).toContain('Inicio');
+    }
+  });
+
+  it('de Ajustes a Perfil y de ahí a Inicio; con un panel abierto, antes el panel', async () => {
+    await open();
+    tab('Perfil');
+    fireEvent.click(button('Ajustes'));
+    fireEvent.click(button(/^Color/));
+    back();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(heading('Ajustes')).not.toBeNull();
+    fireEvent.click(button(/^Copia de seguridad/));
+    fireEvent.click(button(/Borrar todos los entrenos/));
+    back();
+    expect(document.querySelector('.deload-modal')).toBeNull();
+    screen.getByRole('dialog');
+    back();
+    back();
+    expect(heading('Perfil')).not.toBeNull();
+    back();
+    expect(where()).toContain('Inicio');
+  });
+
+  it('del detalle de un ejercicio a la lista de Progreso', async () => {
+    await open();
+    tab('Progreso');
+    fireEvent.click(screen.getByText('Sentadilla', { selector: '.exercise-list-name' }));
+    expect(document.querySelector('.exercise-list-name')).toBeNull();
+    back();
+    expect(document.querySelector('.exercise-list-name')).not.toBeNull();
+    expect(where()).toContain('Progreso');
+  });
+
+  it('editando una rutina cierra el buscador, luego el editor, y pregunta si hay cambios', async () => {
+    await open();
+    tab('Rutinas');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[0]);
+    fireEvent.click(screen.getAllByTitle('Elegir de la biblioteca')[0]);
+    back();
+    expect(document.querySelector('.picker-overlay')).toBeNull();
+    fireEvent.change(screen.getByDisplayValue(ROUTINE.name), { target: { value: 'Otra' } });
+    const ask = vi.fn(() => false);
+    vi.stubGlobal('confirm', ask);
+    back();
+    expect(ask).toHaveBeenCalledTimes(1);
+    screen.getByText('Editar rutina');
+    ask.mockReturnValue(true);
+    back();
+    expect(screen.queryByText('Editar rutina')).toBeNull();
+    expect(where()).toContain('Rutinas');
+  });
+
+  it('cierra el diario pendiente sin borrarlo', async () => {
+    addDiaryTodo({ date: isoDaysAgo(1), workoutId: 0, dayName: 'Empuje', mainExercise: null, showHunger: false });
+    await open();
+    fireEvent.click(button('Responder'));
+    back();
+    expect(document.querySelector('.deload-modal')).toBeNull();
+    button('Responder');
   });
 });

@@ -74,6 +74,7 @@ tests/         domain · adapters · app (la app entera) · fakes (Supabase y An
 Normas (las comprueba `tests/arquitectura.test.js`):
 - `domain` solo importa de `domain`. Si una regla necesita un dato de fuera, se le pasa como parámetro.
 - `adapters` no importa pantallas.
+- El atrás del móvil lleva siempre a Inicio, y antes cierra lo que haya abierto: toda pantalla de dentro, panel o aviso nuevo lleva su `useBack`.
 - Las pantallas no usan Supabase, Capacitor ni `localStorage`: se lo piden a `adapters`.
 - Al sustituir datos, primero se guarda lo nuevo y al final se borra lo que sobra: si la red falla a medias, no se pierde nada.
 - Lo que se guarde en el móvil y sea de una cuenta va en `UNSENT` o `LOCAL_COPIES` (`storage.js`): si no, pasaría a la siguiente persona que entre.

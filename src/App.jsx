@@ -374,11 +374,13 @@ function Main({ user }) {
 
   // Entrenando no hay barra: se sale con «← Atrás» o con el atrás del móvil, y el entreno sigue.
   const inSession = tab === 'session' && sessionDayIndex !== null && !!activeRoutine;
-  useBack(inSession, handleBackFromSession);
   const inCoach = tab === 'coach';
   const handleOpenCoach = (start) => { setCoachStart(start); setTab('coach'); rememberScreen('coach'); };
-  const handleBackFromCoach = () => { setTab('home'); rememberScreen('home'); };
-  useBack(inCoach, handleBackFromCoach);
+  // El atrás del móvil: de cualquier pantalla a Inicio, si no hay dentro nada abierto que cerrar antes.
+  useBack(true, () => {
+    if (inSession) handleBackFromSession();
+    else if (tab !== 'home') handleTabChange('home');
+  });
 
   if (loading || !watchRead) return <Loading />;
 
@@ -437,7 +439,7 @@ function Main({ user }) {
         start={coachStart}
         data={{ sessions, routine: activeRoutine, bodyWeight: parseFloat(String(settings.bodyWeight ?? '').replace(',', '.')) || 0 }}
         showToast={showToast}
-        onBack={handleBackFromCoach}
+        onBack={() => handleTabChange('home')}
       />
     );
   } else if (tab === 'history') {
