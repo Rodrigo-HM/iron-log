@@ -36,7 +36,7 @@ const count = () => { const n = inCopies(/Guardar una copia/) && sheet().getByTe
 async function open() {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Perfil' }));
-  await screen.findByRole('button', { name: /80 kg/ });
+  await screen.findByRole('button', { name: 'Apuntar peso' });
   fireEvent.click(button('Ajustes'));
   await waitFor(() => expect(count()).toBe('2'));
 }
@@ -115,7 +115,7 @@ describe('copia de seguridad', () => {
     expect(confirm.mock.calls[0][0]).toMatch(/1 entreno y 1 rutina.*2 entrenos y 1 rutina/);
     expect(count()).toBe('1');
     fireEvent.click(button('Volver al perfil'));
-    expect(button(/75 kg/)).toBeTruthy();
+    expect(document.querySelector('.weight-now').textContent).toMatch(/75 kg/);
     expect(db.tables.routines.map(r => r.name)).toEqual(['Vieja']);
   });
   it('decir que no lo deja todo igual', async () => {

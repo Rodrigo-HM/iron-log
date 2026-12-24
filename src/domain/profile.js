@@ -46,9 +46,22 @@ export function currentWeight(weights, fallback) {
   return last ? { kg: last.kg, date: last.date } : { kg: fallback, date: null };
 }
 
-/** Peso medio de los últimos 6 meses; los que no tienen ninguno no salen. */
-export const monthlyWeight = (weights, today) => lastMonths(today, 6).flatMap(month => {
-  const kgs = (weights ?? []).filter(w => w.date.startsWith(month)).map(w => w.kg);
-  if (!kgs.length) return [];
-  return [{ month, label: label(month), kg: Math.round((kgs.reduce((a, b) => a + b, 0) / kgs.length) * 10) / 10 }];
-});
+/**
+ * Peso medio de cada mes, del primero al último con algún peso. Los de en medio
+ * sin ninguno van con `kg: null`. Con más de un año, enero y el primero dicen cuál.
+ */
+export function monthlyWeight(weights) {
+  const list = weights ?? [];
+  if (!list.length) return [];
+  const [first, last] = [list[0], list[list.length - 1]].map(w => w.date.slice(0, 7));
+  const index = (month) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5));
+  const years = first.slice(0, 4) !== last.slice(0, 4);
+  return lastMonths(last, index(last) - index(first) + 1).map(month => {
+    const kgs = list.filter(w => w.date.startsWith(month)).map(w => w.kg);
+    return {
+      month,
+      label: label(month) + (years && (month === first || month.endsWith('-01')) ? ` ${month.slice(2, 4)}` : ''),
+      kg: kgs.length ? Math.round((kgs.reduce((a, b) => a + b, 0) / kgs.length) * 10) / 10 : null,
+    };
+  });
+}
