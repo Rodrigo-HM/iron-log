@@ -127,5 +127,12 @@ describe('tarjeta de Inicio', () => {
     fireEvent.click(b);
     expect(card).toHaveBeenCalled();
   });
+  it('enseña la primera frase y el primer consejo del último', async () => {
+    card = vi.fn();
+    await open(msg({ kind: 'session', body: 'Buen día.\n\n### Press\n60×8 @9 · 60×7 @10\nPara antes.' }));
+    const b = document.querySelector('.coach-card');
+    expect(b.textContent).toMatch(/Buen día\..*Press.*Para antes\./);
+    expect(b.textContent).not.toMatch(/60×8/);
+  });
   it('sin mensajes no sale', async () => { card = vi.fn(); await open(); expect(document.querySelector('.coach-card')).toBeNull(); });
 });

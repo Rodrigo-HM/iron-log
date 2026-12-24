@@ -115,6 +115,7 @@ function Main({ user }) {
   // Lo que hizo el reloj con la app cerrada se pasa aquí antes de enseñar nada
   // (ver "Entrenos empezados en el reloj", más abajo).
   const [watchRead, setWatchRead] = useState(false);
+  const [progressStatus, setProgressStatus] = useState('up'); // qué lista abre Progreso
   const [sessionKey, setSessionKey] = useState(0);
 
   useEffect(() => {
@@ -240,7 +241,7 @@ function Main({ user }) {
       });
       setSessionKey(k => k + 1);
       // Editando una rutina no se cambia de pantalla: se perderían los cambios.
-      if (tab === 'routines') showToast('Entreno empezado en el reloj: ábrelo desde Inicio');
+      if (tab === 'routines') showToast('Entreno empezado en el reloj: ábrelo con el disco de abajo');
       else handleOpenWorkout(active.dayIndex);
     } else {
       clearActiveSession();
@@ -308,6 +309,8 @@ function Main({ user }) {
   };
 
   const handleTabChange = (newTab) => {
+    setProgressStatus('up');
+    window.scrollTo(0, 0);
     setSessionDayIndex(null);
     setTab(newTab);
     rememberScreen(newTab);
@@ -401,26 +404,21 @@ function Main({ user }) {
       />
     );
   } else if (tab === 'home') {
-    const activeSession = loadActiveSession();
-    const activeSessionDayIndex = activeSession?.session?.exercises?.length
-      ? activeSession.dayIndex
-      : null;
     currentView = (
-      <>
-      <UpdateBanner showToast={showToast} />
-      <CoachCard messages={coach.messages} onOpen={() => { setTab('coach'); rememberScreen('coach'); }} />
-      <DiaryTodoCard sessions={sessions} showToast={showToast} onSaved={() => refreshSessions().catch(() => {})} />
       <HomeView
         sessions={sessions}
         settings={settings}
         activeRoutine={activeRoutine}
-        activeSessionDayIndex={activeSessionDayIndex}
         deload={deload}
-        onOpenWorkout={handleOpenWorkout}
-        onGoToRoutines={() => setTab('routines')}
-        showToast={showToast}
-      />
-      </>
+        onSettingsChange={handleSettingsChange}
+        onGoToRoutines={() => handleTabChange('routines')}
+        onOpenProgress={(status) => { handleTabChange('history'); setProgressStatus(status); }}
+        onOpenProfile={() => handleTabChange('settings')}
+      >
+        <UpdateBanner showToast={showToast} />
+        <DiaryTodoCard sessions={sessions} showToast={showToast} onSaved={() => refreshSessions().catch(() => {})} />
+        <CoachCard messages={coach.messages} onOpen={() => { setTab('coach'); rememberScreen('coach'); }} />
+      </HomeView>
     );
   } else if (tab === 'coach') {
     currentView = (
@@ -434,7 +432,7 @@ function Main({ user }) {
       />
     );
   } else if (tab === 'history') {
-    currentView = <HistoryView sessions={sessions} routine={activeRoutine} settings={settings} />;
+    currentView = <HistoryView sessions={sessions} routine={activeRoutine} settings={settings} initialStatus={progressStatus} />;
   } else if (tab === 'routines') {
     currentView = (
       <RoutinesView

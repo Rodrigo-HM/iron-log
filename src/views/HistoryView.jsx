@@ -370,9 +370,9 @@ function ExerciseRow({ name, info, onOpen }) {
   );
 }
 
-export function HistoryView({ sessions, routine, settings }) {
+export function HistoryView({ sessions, routine, settings, initialStatus = 'up' }) {
   const [selected, setSelected] = useState(null); // { name, dayIndex }
-  const [status, setStatus] = useState('up');
+  const [status, setStatus] = useState(initialStatus);
   const scrollRef = useRef(0);
   const open = (name, dayIndex = null) => { scrollRef.current = window.scrollY; setSelected({ name, dayIndex }); };
   // El detalle empieza arriba; al volver, la lista se queda donde estaba.

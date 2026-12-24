@@ -106,9 +106,10 @@ describe('descartar no cuenta en absoluto', () => {
 
   it('empezado en el móvil y descartado en el reloj', async () => {
     await open();
-    fireEvent.click(await screen.findByText('Empuje', {}, soon));
-    const go = document.querySelector('.start-session-btn');
-    if (go) fireEvent.click(go);
+    fireEvent.click(document.querySelector('.tab-disc'));
+    fireEvent.click(button(/cambiar de entreno/));
+    fireEvent.click(screen.getByRole('radio', { name: /Empuje/ }));
+    fireEvent.click(button('Iniciar entrenamiento'));
     await waitFor(() => expect(phone.snapshot?.sid).toBe(sid(0)), soon);
     await send(end(0, T + 5, 'discard'));
     await goHome();
@@ -140,7 +141,6 @@ describe('Ajustes → Personalización', () => {
 describe('pantallas', () => {
   it('se abren todas sin fallar', async () => {
     await open();
-    expect(await screen.findByText('Empuje', {}, soon)).toBeTruthy();
     for (const name of ['Progreso', 'Rutinas', 'Perfil', 'Inicio', 'Entrenar']) {
       tab(name);
       expect(document.body.textContent.length, name).toBeGreaterThan(100);
@@ -303,5 +303,50 @@ describe('elegir otro entreno sin salir de la pantalla', () => {
     fireEvent.click(button('Iniciar entrenamiento'));
     expect(pick()).toBeNull();
     expect(title()).toBe('Pierna');
+  });
+});
+
+describe('Inicio', () => {
+  const home = () => document.querySelector('.home');
+  const trained = (n) => db.tables.sessions.push({ id: `t${n}`, user_id: 'u1', date: isoDaysAgo(n), workout_id: 1, exercises: HISTORY[1].exercises });
+
+  it('la semana: lo de hoy y lo que queda, sin la lista de días de la rutina', async () => {
+    await open();
+    expect(home().querySelectorAll('.home-day')).toHaveLength(7);
+    expect(home().querySelector('.home-day.today').textContent).toMatch(/Pierna/);
+    expect(home().querySelector('.home-week').textContent).toMatch(/0 de 3.*Te quedan Pierna, Tirón y Empuje/);
+    expect(home().textContent).not.toMatch(/Otros días|Cambiar rutina/);
+  });
+
+  it('entrenado hoy, el día queda marcado con su nombre', async () => {
+    trained(0);
+    await open();
+    await waitFor(() => expect(home().querySelector('.home-day.today').className).toMatch(/done/), soon);
+    expect(home().querySelector('.home-day.today').textContent).toMatch(/Pierna/);
+    expect(home().querySelector('.home-week').textContent).toMatch(/1 de 3.*Te quedan Tirón y Empuje/);
+  });
+
+  it('apuntar el peso sin salir de Inicio', async () => {
+    await open();
+    fireEvent.click(button('Apuntar peso'));
+    const sheet = within(screen.getByRole('dialog', { name: 'Apuntar peso' }));
+    fireEvent.click(sheet.getByRole('option', { name: '79' }));
+    fireEvent.click(sheet.getByRole('option', { name: ',4' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Listo' }));
+    await waitFor(() => expect(db.tables.settings[0]).toMatchObject({ body_weight: 79.4, profile: { weights: [{ date: TODAY, kg: 79.4 }] } }), soon);
+    expect(home().querySelector('.home-weight').textContent).toMatch(/79,4 kg.*Hoy/);
+  });
+
+  it('atajos: cómo vas lleva a Progreso con lo que se ha tocado, y el peso, a Perfil', async () => {
+    db.tables.sessions = [60, 62.5, 65, 70, 72.5, 75].map((kg, i) => ({ id: `p${i}`, user_id: 'u1', date: isoDaysAgo(50 - i * 7), workout_id: 0, exercises: session('x', 0, { 'Press inclinado': same(3, 100 - kg, 8) }).exercises }));
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: /1.*Bajan/ }, soon));
+    expect(document.querySelector('.trend-tab.down').getAttribute('aria-pressed')).toBe('true');
+    tab('Inicio');
+    fireEvent.click(button('Ver todo'));
+    expect(document.querySelector('.trend-tab.up').getAttribute('aria-pressed')).toBe('true');
+    tab('Inicio');
+    fireEvent.click(button(/Ver tu peso/));
+    expect(document.querySelector('.profile')).toBeTruthy();
   });
 });

@@ -19,7 +19,7 @@ const stored = () => Object.values({ ...localStorage }).join('\n');
 beforeEach(() => {
   resetPhone();
   resetDb({
-    routines: [{ name: 'Rutina de la primera', days: ROUTINE.days, is_active: true, created_at: '1' }],
+    routines: [{ name: 'Rutina de la primera', days: ROUTINE.days.map(d => ({ ...d, name: `${d.name} de la primera` })), is_active: true, created_at: '1' }],
     sessions: [{ date: '2026-06-08', workout_id: 0, exercises: session('2026-06-08', 0, { 'Press inclinado': [[60, 8, 'hard']] }).exercises }],
     settings: [{ phase: 'cut', body_weight: 80, weekly_goal: 3 }],
     coach_messages: [{ kind: 'info', title: 'Mensaje de la primera', body: 'x', created_at: '2026-06-08', read_at: null }],
@@ -33,7 +33,7 @@ beforeEach(() => {
 /** Abre la app y, con todo leído, va a Ajustes. */
 async function settings() {
   render(<App />);
-  await screen.findByText('Rutina de la primera');
+  await screen.findByText('Pierna de la primera'); // lo que toca hoy, en Inicio
   await screen.findByText('Mensaje de la primera');
   fireEvent.click(button('Perfil'));
   await screen.findByRole('button', { name: 'Apuntar peso' });
@@ -101,7 +101,7 @@ describe('cerrar sesión', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('iron_log_active_session')).toBeNull();
     await act(async () => enter(USER));
-    await screen.findByText('Rutina de la primera');
+    await screen.findByText('Pierna de la primera'); // lo que toca hoy, en Inicio
     expect(JSON.parse(localStorage.getItem('iron_log_active_session')).session.exercises[0].sets[0].kg).toBe('62.5');
   });
 

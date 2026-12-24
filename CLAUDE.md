@@ -37,7 +37,8 @@ src/
     target.js        objetivo del día (cuándo subir, repetir o volver)
     live.js          avisos en directo tras cada serie; effort.js, la escala de esfuerzo
     warmup.js · recovery.js · deload.js   aproximación, poco descanso, semana de descarga
-    progress.js · week.js                 pantalla de Progreso e informe semanal
+    progress.js · week.js                 pantalla de Progreso, la semana en curso (Inicio) e informe semanal
+    coach.js         leer los mensajes del entrenador: series, semáforo, apartados y resumen de Inicio
     session.js       cambios del entreno en curso, descanso, resumen y textos
     routine.js       editar la rutina: tipos, reps, series, qué se puede guardar
     watchBrain.js · watchSteps.js         entreno del reloj (también con la app cerrada: dist/watch-brain.js)
@@ -57,6 +58,7 @@ src/
   hooks/       gestos para los campos de peso y reps, y useBack (qué hace el atrás del móvil en cada pantalla o panel)
   components/ · views/ · App.jsx     pantallas: piden a domain y adapters, no deciden reglas
     components/TabBar.jsx · WorkoutDisc.jsx   barra de abajo con el disco en el centro: abre el entreno que toca o vuelve al que está en marcha. Entrenando no hay barra
+    components/home/      piezas de Inicio (semana, cómo vas, peso); la del entrenador, en Coach.jsx
     components/session/   piezas de la pantalla del entreno (tarjeta, serie, descanso, notas, avisos)
     components/profile/   piezas de Perfil (año, marcas, dibujo de la barra, peso y su gráfica, que se arrastra)
     components/settings/  piezas de Ajustes (Perfil → engranaje) y el panel del engranaje del entreno (workout.jsx es común)

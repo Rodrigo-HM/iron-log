@@ -131,6 +131,8 @@ button { font-family: inherit; }
   background: var(--accent);
 }
 
+@media (max-width: 350px) { .tab { letter-spacing: 0; padding-left: 0; padding-right: 0; min-width: 0; } }
+
 /* El disco del entreno, en el centro y sobresaliendo de la barra */
 .tab-disc { justify-content: flex-end; color: var(--text); }
 .disc {
@@ -234,86 +236,6 @@ button { font-family: inherit; }
   color: var(--text-faint);
   text-transform: uppercase;
   margin-top: 6px;
-}
-
-/* Workout cards */
-.workout-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 18px;
-  margin-bottom: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.workout-card:active { transform: scale(0.98); }
-.workout-card.next {
-  border-color: var(--accent);
-  background: linear-gradient(135deg, var(--surface) 0%, rgba(var(--accent-rgb), 0.05) 100%);
-}
-
-.workout-num {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 36px;
-  line-height: 1;
-  color: var(--text-faint);
-  width: 30px;
-  text-align: center;
-}
-
-.workout-card.next .workout-num { color: var(--accent); }
-
-.workout-card.in-progress {
-  border-color: var(--accent);
-  background: linear-gradient(135deg, var(--surface) 0%, rgba(var(--accent-rgb), 0.12) 100%);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.workout-card.in-progress .workout-num { color: var(--accent); }
-.workout-card.disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.workout-card.disabled:active { transform: none; }
-
-.in-progress-label {
-  color: var(--accent) !important;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-.in-progress-label::first-letter {
-  animation: pulse-dot 1.4s infinite;
-}
-
-.workout-info { flex: 1; min-width: 0; }
-.workout-name {
-  font-weight: 700;
-  font-size: 16px;
-  margin-bottom: 2px;
-  letter-spacing: -0.01em;
-}
-.workout-focus {
-  font-size: 13px;
-  color: var(--text-dim);
-}
-
-.workout-last {
-  font-size: 11px;
-  margin-top: 4px;
-  color: var(--text-faint);
-  font-family: 'JetBrains Mono', monospace;
-}
-
-.workout-arrow {
-  color: var(--text-faint);
-  font-size: 20px;
 }
 
 /* Phase badge */
@@ -1178,118 +1100,6 @@ input[type="checkbox"]:checked::after {
   overflow-y: auto;
   line-height: 1.6;
 }
-
-/* ─── WEEKLY PROGRESS ────────────────────────────────────────────── */
-.weekly-progress-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 16px;
-  margin-bottom: 20px;
-}
-
-.weekly-progress-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-
-.weekly-progress-label {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.25em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-}
-
-.weekly-progress-count {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 32px;
-  line-height: 1;
-  color: var(--accent);
-}
-
-.weekly-progress-goal {
-  font-size: 20px;
-  color: var(--text-dim);
-}
-
-.weekly-dots {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.weekly-dot {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  transition: background 0.2s, border-color 0.2s;
-}
-
-.weekly-dot.filled {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.weekly-bar-track {
-  height: 4px;
-  background: var(--surface-2);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.weekly-bar-fill {
-  height: 100%;
-  background: var(--accent);
-  border-radius: 2px;
-  transition: width 0.4s ease;
-}
-
-.weekly-goal-achieved {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--green);
-  margin-top: 10px;
-}
-
-/* ─── ROUTINE HEADER (home) ──────────────────────────────────────── */
-.routine-header-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  gap: 10px;
-}
-
-.routine-header-name {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-
-.routine-change-btn {
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--text-dim);
-  padding: 5px 12px;
-  border-radius: 3px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.routine-change-btn:active { background: var(--surface-2); }
 
 /* ─── ROUTINE CARDS (routines view) ──────────────────────────────── */
 .routine-card {
@@ -2332,17 +2142,57 @@ input[type="checkbox"]:checked::after {
 .note-input:focus { outline: none; border-color: var(--accent); }
 .cal-summary-note { display: block; width: 100%; font-size: 12px; color: var(--text-dim); margin-top: 2px; }
 
-/* Entrenador */
-.coach-card {
-  display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
-  margin: 0 0 14px; padding: 12px 14px; border-radius: 12px;
-  background: var(--surface); border: 1px solid var(--border);
+/* ─── INICIO ─────────────────────────────────────────────────────────── */
+.home h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.home small { font-size: 13px; color: #a8a8a8; }
+.home-card {
+  display: block; width: 100%; margin: 0 0 14px; padding: 16px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 18px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 15px; line-height: 1.4; text-align: left;
 }
-.coach-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-.coach-card-title { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.home-card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; color: #a8a8a8; }
+.home-card-head h2, .home-card-head b { color: var(--text); }
+.home-card-head b { font-size: 20px; }
+.home-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.home-day { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.home-day i { font-style: normal; font-size: 13px; color: #a8a8a8; }
+.home-day b { display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); font-size: 14px; font-weight: 600; color: #a8a8a8; }
+.home-day small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; min-height: 29px; font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
+.home-day.today i, .home-day.today small { color: var(--text); font-weight: 700; }
+.home-day.today b { border: 2px solid var(--accent); background: none; color: var(--text); font-weight: 800; }
+.home-day.done b { border: none; background: var(--accent); color: #0a0a0a; }
+.home-day.done svg { stroke-width: 3; }
+.home-day.deload b { background: var(--blue); }
+.home-left { margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--border); color: #c8c8c8; }
+.home-left b { color: var(--text); }
+.home-title { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 10px; }
+.home-title button { height: 44px; padding: 0 0 0 16px; border: none; background: none; color: var(--accent); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.home-trends { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; }
+.home-trends button { display: flex; flex-direction: column; align-items: center; padding: 14px 4px; border: none; background: none; color: #a8a8a8; font: inherit; font-size: 13px; cursor: pointer; }
+.home-trends b { font-size: 26px; line-height: 1.2; color: var(--text); }
+.home-trends .up b { color: var(--green); }
+.home-trends .down b { color: var(--yellow); }
+.home-weight { display: flex; align-items: center; gap: 10px; padding: 0 16px 0 0; }
+.home-weight-now { flex: 1; display: flex; align-items: center; justify-content: space-between; min-width: 0; padding: 14px 0 14px 16px; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.home-weight-now b { font-size: 28px; line-height: 1.1; }
+.home-weight-now > span { white-space: nowrap; }
+@media (max-width: 350px) { .home-months { display: none; } .home-day b { width: 30px; height: 30px; } .home-day small { font-size: 10.5px; } }
+.home-weight-now small { display: block; }
+.home-plus { flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: var(--surface-2); color: var(--text); font: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
+.home-months polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.home-months circle { fill: var(--accent); }
+.home-months text { fill: #a8a8a8; font-size: 12px; text-anchor: middle; }
+
+/* Entrenador */
+.coach-card { display: flex; flex-direction: column; border-color: rgba(var(--accent-rgb), 0.45); background: linear-gradient(160deg, rgba(var(--accent-rgb), 0.16), var(--surface) 60%); padding: 20px; }
+.coach-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 13px; font-weight: 700; color: var(--accent); }
+.coach-card .coach-msg-title { margin: 0; font-size: 21px; font-weight: 800; line-height: 1.25; }
+.coach-card-text { margin-top: 10px; color: #d0d0d0; }
+.coach-card-point { margin-top: 14px; padding: 12px; border-radius: 12px; background: rgba(0, 0, 0, 0.35); color: #d0d0d0; }
+.coach-card-point strong { color: var(--text); }
+.coach-card-text, .coach-card-point > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.coach-card-more { display: flex; align-items: center; gap: 2px; margin-top: 14px; font-weight: 700; color: var(--accent); }
 .coach-badge { background: var(--accent); color: #000; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
-.coach-card .coach-msg { padding: 0; border: 0; background: none; margin: 0; }
-.coach-card-pending { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--yellow); }
+.coach-card-pending { margin-top: 14px; font-size: 15px; font-weight: 700; color: var(--yellow); }
 .coach-msg { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
 .coach-msg.unread { border-color: rgba(var(--accent-rgb), 0.5); }
 .coach-msg.is-proposal { border-color: rgba(251, 191, 36, 0.45); }
