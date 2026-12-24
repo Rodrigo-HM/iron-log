@@ -19,6 +19,27 @@ const OLD_DAYS = 28;
 // En lastrados, la carga real es el peso corporal más el lastre.
 export const usesBodyweight = (name) => /lastrad|dominada/i.test(name ?? '');
 
+// El mismo ejercicio con dos nombres: el importador de JEFIT usaba el primero.
+const RENAMED = [['Dominadas', 'Dominadas lastradas'], ['Abductor máquina', 'Abductores máquina']];
+
+/**
+ * Los entrenos con cada uno de esos ejercicios bajo un solo nombre, el último
+ * que ha usado. Solo para mirar el historial: lo guardado y los objetivos no
+ * cambian. Si los dos están en su rutina, son ejercicios distintos.
+ */
+export function joinRenamed(sessions, routine = null) {
+  const last = {};
+  for (const s of sessions) for (const e of s.exercises ?? []) if (!(last[e.name] > s.date)) last[e.name] = s.date;
+  const planned = new Set((routine?.days ?? []).flatMap(d => d.exercises ?? []).map(e => e.name));
+  const to = {};
+  for (const [a, b] of RENAMED) {
+    if (!last[a] || !last[b] || (planned.has(a) && planned.has(b))) continue;
+    if (last[a] > last[b]) to[b] = a; else to[a] = b;
+  }
+  if (!Object.keys(to).length) return sessions;
+  return sessions.map(s => ({ ...s, exercises: (s.exercises ?? []).map(e => (to[e.name] ? { ...e, name: to[e.name] } : e)) }));
+}
+
 /** Una sesión: peso de trabajo, series, reps por serie y nota combinada. */
 export function sessionPoint(h, bodyWeight = 0) {
   const { w, work } = workingSets(h.sets);

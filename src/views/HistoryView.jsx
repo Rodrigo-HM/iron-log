@@ -3,8 +3,10 @@ import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Tooltip } from 'chart.js';
 import { getExerciseHistory } from '../domain/workouts';
 import { currentTheme } from '../adapters/theme';
-import { exercisePoints, routineTrends } from '../domain/progress';
+import { exercisePoints, joinRenamed, routineTrends } from '../domain/progress';
+import { plain } from '../domain/exercise-library';
 import { fmtKg } from '../domain/target';
+import { GuideCard } from '../components/ExerciseGuide';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
 
@@ -129,7 +131,8 @@ function SessionCalendar({ sessions }) {
 function formatDate(dateStr) {
   if (!dateStr) return '—';
   const d = new Date(dateStr);
-  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  const year = d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' };
+  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...year });
 }
 
 function formatSet(s) {
@@ -137,6 +140,11 @@ function formatSet(s) {
   if (s.rpe && s.rpe !== '') text += `@${s.rpe}`;
   return text;
 }
+
+/** Fecha bajo la gráfica: si abarca varios años, solo mes y año, que si no se pisan. */
+const axisDate = (iso, points) => (points[0].date.slice(0, 4) === points[points.length - 1].date.slice(0, 4)
+  ? formatDate(iso)
+  : `${MONTHS[Number(iso.slice(5, 7)) - 1].slice(0, 3).toLowerCase()} ${iso.slice(2, 4)}`);
 
 const fmtReps = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 
@@ -224,6 +232,8 @@ function TrendSection({ sessions, routine, settings, status, onStatus, onSelect 
   );
 }
 
+const RECENT = 20;
+
 const CHART_FONT = { family: 'JetBrains Mono', size: 10 };
 
 function MiniChart({ title, points, value, color, stepped, unit, showDates }) {
@@ -242,7 +252,7 @@ function MiniChart({ title, points, value, color, stepped, unit, showDates }) {
       <div className="mini-chart-canvas" style={{ height: showDates ? 132 : 112 }}>
         <Line
           data={{
-            labels: points.map(p => formatDate(p.date)),
+            labels: points.map(p => axisDate(p.date, points)),
             datasets: [{
               data: vals,
               borderColor: color,
@@ -287,6 +297,7 @@ function ExerciseDetail({ exerciseName, initialDay = null, routine, sessions, on
     .filter(d => d.has);
   const [day, setDay] = useState(days.length > 1 ? initialDay : null);
   const [all, setAll] = useState(false);
+  const [whole, setWhole] = useState(false);
 
   const history = getExerciseHistory(sessions, exerciseName).filter(h => day === null || h.workoutId === day);
   const points = exercisePoints(sessions, exerciseName, { dayIndex: day });
@@ -298,6 +309,8 @@ function ExerciseDetail({ exerciseName, initialDay = null, routine, sessions, on
         <button className="back-btn" onClick={onBack}>← Atrás</button>
         <div className="session-title">{exerciseName}</div>
       </div>
+
+      <GuideCard name={exerciseName} />
 
       {days.length > 1 && (
         <div className="chip-row">
@@ -320,7 +333,7 @@ function ExerciseDetail({ exerciseName, initialDay = null, routine, sessions, on
       )}
 
       <div className="section-label">Historial</div>
-      {history.slice(0, 30).map((h, i) => {
+      {history.slice(0, whole ? undefined : RECENT).map((h, i) => {
         const setsStr = h.sets.map((s, idx) => {
           const text = formatSet(s);
           return s.isTopSet ? <span key={idx} className="top-set">{text}</span> : text;
@@ -333,6 +346,23 @@ function ExerciseDetail({ exerciseName, initialDay = null, routine, sessions, on
           </div>
         );
       })}
+      {!whole && history.length > RECENT && (
+        <button className="chart-range" onClick={() => setWhole(true)}>Ver {history.length - RECENT} más antiguas</button>
+      )}
+    </div>
+  );
+}
+
+function ExerciseRow({ name, info, onOpen }) {
+  return (
+    <div className="exercise-list-item" onClick={() => onOpen(name)}>
+      <div>
+        <div className="exercise-list-name">{name}</div>
+        <div className="exercise-list-stat">
+          {info.count} {info.count === 1 ? 'sesión' : 'sesiones'} · última {formatDate(info.lastDate)}
+        </div>
+      </div>
+      <div className="workout-arrow">›</div>
     </div>
   );
 }
@@ -345,6 +375,7 @@ export function HistoryView({ sessions, routine, settings }) {
   // El detalle empieza arriba; al volver, la lista se queda donde estaba.
   useLayoutEffect(() => { window.scrollTo(0, selected ? 0 : scrollRef.current); }, [selected]);
   const [search, setSearch] = useState('');
+  const joined = useMemo(() => joinRenamed(sessions, routine), [sessions, routine]);
 
   if (selected) {
     return (
@@ -352,34 +383,30 @@ export function HistoryView({ sessions, routine, settings }) {
         exerciseName={selected.name}
         initialDay={selected.dayIndex}
         routine={routine}
-        sessions={sessions}
+        sessions={joined}
         onBack={() => setSelected(null)}
       />
     );
   }
 
   const exMap = new Map();
-  for (const session of sessions) {
+  for (const session of joined) {
     for (const ex of session.exercises) {
-      if (!exMap.has(ex.name)) exMap.set(ex.name, { count: 0, type: ex.type, lastDate: '' });
+      if (!exMap.has(ex.name)) exMap.set(ex.name, { count: 0, lastDate: '' });
       const e = exMap.get(ex.name);
       e.count++;
       if (session.date > e.lastDate) e.lastDate = session.date;
     }
   }
 
-  const sorted = [...exMap.entries()].sort((a, b) => {
-    if (a[1].type === 'basic' && b[1].type !== 'basic') return -1;
-    if (a[1].type !== 'basic' && b[1].type === 'basic') return 1;
-    return b[1].count - a[1].count;
-  });
+  // Los de la rutina, en su orden; los que ya no se hacen, del más reciente al más antiguo.
+  const planned = [...new Set((routine?.days ?? []).flatMap(d => d.exercises ?? []).map(e => e.name))];
+  const matches = ([name]) => plain(name).includes(plain(search));
+  const current = planned.filter(n => exMap.has(n)).map(n => [n, exMap.get(n)]).filter(matches);
+  const former = [...exMap].filter(([n]) => !planned.includes(n)).filter(matches)
+    .sort((a, b) => b[1].lastDate.localeCompare(a[1].lastDate));
 
-  const query = search.trim().toLowerCase();
-  const filtered = query
-    ? sorted.filter(([name]) => name.toLowerCase().includes(query))
-    : sorted;
-
-  if (sorted.length === 0) {
+  if (exMap.size === 0) {
     return (
       <div className="page">
         <SessionCalendar sessions={sessions} />
@@ -405,8 +432,7 @@ export function HistoryView({ sessions, routine, settings }) {
         onStatus={setStatus}
         onSelect={r => open(r.name, r.dayIndex)}
       />
-      <div className="section-label" style={{ marginTop: 28 }}>Todos los ejercicios</div>
-      <div className="exercise-search-wrap">
+      <div className="exercise-search-wrap" style={{ margin: '28px 0 16px' }}>
         <input
           className="exercise-search"
           type="text"
@@ -418,22 +444,15 @@ export function HistoryView({ sessions, routine, settings }) {
           <button className="exercise-search-clear" onClick={() => setSearch('')}>✕</button>
         )}
       </div>
-      {filtered.length === 0 && (
+      {current.length + former.length === 0 && (
         <div className="empty-state" style={{ marginTop: 16 }}>
           <div className="empty-state-text">Sin resultados para "{search}"</div>
         </div>
       )}
-      {filtered.map(([name, info]) => (
-        <div className="exercise-list-item" key={name} onClick={() => open(name)}>
-          <div>
-            <div className="exercise-list-name">{name}</div>
-            <div className="exercise-list-stat">
-              {info.count} sesiones · última {formatDate(info.lastDate)}
-            </div>
-          </div>
-          <div className="workout-arrow">›</div>
-        </div>
-      ))}
+      {current.length > 0 && <div className="section-label">Los de tu rutina</div>}
+      {current.map(([name, info]) => <ExerciseRow key={name} name={name} info={info} onOpen={open} />)}
+      {former.length > 0 && <div className="section-label" style={{ marginTop: 24 }}>{planned.length ? 'Los que ya no haces' : 'Todos los ejercicios'}</div>}
+      {former.map(([name, info]) => <ExerciseRow key={name} name={name} info={info} onOpen={open} />)}
     </div>
   );
 }
