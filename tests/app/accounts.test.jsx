@@ -36,7 +36,7 @@ async function settings() {
   await screen.findByText('Rutina de la primera');
   await screen.findByText('Mensaje de la primera');
   fireEvent.click(button('Perfil'));
-  await screen.findByRole('button', { name: /80 kg/ });
+  await screen.findByRole('button', { name: 'Apuntar peso' });
   fireEvent.click(button('Ajustes'));
 }
 const leave = async () => { await act(async () => { fireEvent.click(button('Cerrar sesión')); }); };

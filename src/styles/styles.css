@@ -2538,10 +2538,13 @@ input[type="checkbox"]:checked::after {
 .load { display: block; flex-shrink: 0; }
 
 .weight-now { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.weight-now button { background: none; border: none; padding: 0; color: var(--text-dim); font-size: 15px; cursor: pointer; }
+.weight-now p { margin: 0; color: var(--text-dim); font-size: 15px; }
 .weight-now b { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 48px; line-height: 1; color: var(--text); }
-.weight-now .pill { height: 44px; padding: 0 16px; border-radius: 22px; background: var(--surface-2); color: var(--text); font-weight: 700; }
-.weight-plot { display: block; width: 100%; padding: 0; background: none; border: none; text-align: left; cursor: pointer; }
+.weight-now .pill { border: none; cursor: pointer; font-size: 15px; height: 44px; padding: 0 16px; border-radius: 22px; background: var(--surface-2); color: var(--text); font-weight: 700; }
+.weight-plot { position: relative; }
+.weight-goal { position: absolute; top: 0; left: 0; pointer-events: none; }
+.weight-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.weight-scroll::-webkit-scrollbar { display: none; }
 .weight-plot small { font-size: 13px; color: var(--text-dim); }
 .weight-chart { display: block; width: 100%; height: auto; margin-bottom: 8px; }
 .weight-chart text { font-family: 'Manrope', sans-serif; font-size: 13px; }

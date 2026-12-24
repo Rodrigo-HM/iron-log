@@ -153,7 +153,11 @@ describe('peso corporal', () => {
     expect(currentWeight([], 87)).toEqual({ kg: 87, date: null });
   });
   it('la media de cada mes, solo los meses con algún peso', () => {
-    expect(monthlyWeight(list, '2026-12-24')).toEqual([{ month: '2026-11', label: 'Nov', kg: 79.5 }, { month: '2026-12', label: 'Dic', kg: 78.6 }]);
-    expect(monthlyWeight(list, '2027-06-24')).toEqual([]);
+    expect(monthlyWeight(list).slice(-2)).toEqual([{ month: '2026-11', label: 'Nov', kg: 79.5 }, { month: '2026-12', label: 'Dic', kg: 78.6 }]);
+    expect(monthlyWeight([])).toEqual([]);
+  });
+  it('salen todos los meses desde el primer peso, con su hueco si falta alguno; enero y el primero dicen el año', () => {
+    const list = [{ date: '2025-11-03', kg: 82 }, { date: '2026-01-10', kg: 81 }, { date: '2026-02-01', kg: 80 }];
+    expect(monthlyWeight(list).map(m => [m.label, m.kg])).toEqual([['Nov 25', 82], ['Dic', null], ['Ene 26', 81], ['Feb', 80]]);
   });
 });

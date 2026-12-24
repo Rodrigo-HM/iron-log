@@ -28,7 +28,7 @@ async function open(profile, sessions = list) {
   });
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Perfil' }));
-  await screen.findByRole('button', { name: /80 kg/ });
+  await screen.findByRole('button', { name: 'Apuntar peso' });
 }
 
 beforeEach(() => {
@@ -110,7 +110,7 @@ describe('perfil: tu peso', () => {
     fireEvent.click(sheet().getByRole('option', { name: ',4' }));
     done();
     await waitFor(() => expect(db.tables.settings[0]).toMatchObject({ body_weight: 79.4, profile: { weights: [{ date: today, kg: 79.4 }] } }));
-    expect(button(/79,4 kg/)).toBeTruthy();
+    expect(document.querySelector('.weight-now').textContent).toMatch(/79,4 kg/);
     expect(screen.getByRole('img', { name: /Peso medio de cada mes.*79,4/ })).toBeTruthy();
   });
   it('uno de otro día no cambia el de ahora; se puede quitar', async () => {
@@ -126,6 +126,21 @@ describe('perfil: tu peso', () => {
     fireEvent.change(sheet().getByLabelText('Día'), { target: { value: old } });
     fireEvent.click(sheet().getByRole('button', { name: 'Quitar el peso de ese día' }));
     await waitFor(() => expect(saved().weights).toEqual([{ date: today, kg: 80 }]));
+  });
+  it('solo se apunta con el botón: tocar el número o la gráfica no abre nada', async () => {
+    await open({ weights: [{ date: today, kg: 80 }] });
+    fireEvent.click(document.querySelector('.weight-now b'));
+    fireEvent.click(screen.getByRole('img', { name: /Peso medio de cada mes/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(button('Apuntar peso'));
+    expect(screen.getByRole('dialog', { name: 'Apuntar peso' })).toBeTruthy();
+  });
+  it('la gráfica guarda todos los meses y empieza por los últimos', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(900);
+    await open({ weights: [{ date: '2024-11-13', kg: 78 }, { date: today, kg: 80 }] });
+    expect(screen.getByRole('img', { name: /Nov 24 78,.*80$/ })).toBeTruthy();
+    expect(document.querySelector('.weight-scroll').scrollLeft).toBe(900);
+    vi.restoreAllMocks();
   });
   it('altura y objetivo de peso se cambian al tocarlos', async () => {
     await open();
