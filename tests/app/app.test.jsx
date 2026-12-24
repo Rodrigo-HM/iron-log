@@ -260,6 +260,71 @@ describe('el disco del centro', () => {
   });
 });
 
+describe('mantener pulsado el disco', () => {
+  const disc = () => document.querySelector('.tab-disc');
+  const days = () => screen.queryAllByRole('radio');
+  // El dedo se queda en el disco hasta que sale el menú; al soltar, el navegador puede mandar también el toque.
+  const hold = async ({ click = true } = {}) => {
+    fireEvent.pointerDown(disc());
+    await waitFor(() => expect(days()).not.toHaveLength(0), soon);
+    fireEvent.pointerUp(disc());
+    if (click) fireEvent.click(disc());
+  };
+  const wait = (ms) => act(() => new Promise(r => setTimeout(r, ms)));
+
+  it('salen los entrenos de la rutina y al tocar uno se abre ese', async () => {
+    await open();
+    await hold();
+    expect(title()).toBeNull(); // soltar no abre el que toca
+    expect(days().map(d => d.textContent)).toEqual([expect.stringMatching(/Empuje/), expect.stringMatching(/Pierna.*Te toca/), expect.stringMatching(/Tirón/)]);
+    fireEvent.click(days()[2]);
+    expect(title()).toBe('Tirón');
+    expect(days()).toHaveLength(0);
+  });
+
+  it('se cierra sin abrir nada: el disco, fuera, Escape o el atrás del móvil', async () => {
+    await open();
+    for (const [click, way] of [
+      [true, () => { fireEvent.pointerDown(disc()); fireEvent.pointerUp(disc()); fireEvent.click(disc()); }],
+      [false, () => fireEvent.click(document.querySelector('.day-back'))],
+      [false, () => fireEvent.keyDown(document.body, { key: 'Escape' })],
+      [true, () => act(() => pressBack())],
+    ]) {
+      await hold({ click });
+      expect(days()).toHaveLength(3);
+      way();
+      expect(days()).toHaveLength(0);
+      expect(title()).toBeNull();
+    }
+    fireEvent.click(disc()); // y un toque sigue abriendo el que toca
+    expect(title()).toBe('Pierna');
+  });
+
+  it('un toque corto, o el dedo que se va, no saca el menú', async () => {
+    await open();
+    for (const leave of [fireEvent.pointerUp, fireEvent.pointerCancel, fireEvent.pointerLeave]) {
+      fireEvent.pointerDown(disc());
+      leave(disc());
+    }
+    await wait(700);
+    expect(days()).toHaveLength(0);
+  });
+
+  it('con un entreno en marcha no hay menú: el disco vuelve a él', async () => {
+    await open();
+    fireEvent.click(disc());
+    fireEvent.click(button('Iniciar entrenamiento'));
+    await waitFor(() => expect(localStorage.getItem('iron_log_active_session')).toBeTruthy(), soon);
+    fireEvent.click(button('← Atrás'));
+    fireEvent.pointerDown(disc());
+    await wait(700);
+    expect(days()).toHaveLength(0);
+    fireEvent.pointerUp(disc());
+    fireEvent.click(disc());
+    expect(title()).toBe('Pierna');
+  });
+});
+
 describe('elegir otro entreno sin salir de la pantalla', () => {
   const pick = () => screen.queryByRole('button', { name: /cambiar de entreno/ });
 

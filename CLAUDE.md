@@ -57,7 +57,7 @@ src/
     backButton.js (el atrás de Android: lo atiende lo último que se abrió)
   hooks/       gestos para los campos de peso y reps, y useBack (qué hace el atrás del móvil en cada pantalla o panel)
   components/ · views/ · App.jsx     pantallas: piden a domain y adapters, no deciden reglas
-    components/TabBar.jsx · WorkoutDisc.jsx   barra de abajo con el disco en el centro: abre el entreno que toca o vuelve al que está en marcha. Entrenando no hay barra
+    components/TabBar.jsx · WorkoutDisc.jsx   barra de abajo con el disco en el centro: abre el entreno que toca o vuelve al que está en marcha. Mantenerlo pulsado saca los demás días (DayList.jsx, la misma lista que el nombre del entreno). Entrenando no hay barra
     components/home/      piezas de Inicio (semana, cómo vas, peso); la del entrenador, en Coach.jsx
     components/Trends.jsx   cómo va cada ejercicio (avanzan, igual, bajan): lo usan Inicio y Progreso
     components/session/   piezas de la pantalla del entreno (tarjeta, serie, descanso, notas, avisos)
