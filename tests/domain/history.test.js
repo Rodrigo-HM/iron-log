@@ -43,6 +43,20 @@ describe('progreso', () => {
   it('un mal día suelto no cuenta', () => {
     expect(trend(run([60, 60, 60, 60, 50, 60])).status).toBe('same');
   });
+  it('tres sesiones seguidas a más con el mismo peso también es avanzar', () => {
+    const reps = (list) => trend(list.map((r, i) => session(`2026-05-${String(1 + i * 3).padStart(2, '0')}`, 0, { Remo: [[60, r], [60, 10], [60, 10]] })));
+    const t = reps([10, 10, 10, 10, 11, 12]);
+    expect(t.status).toBe('up');
+    expect([t.before.reps, t.now.reps].map(r => Math.round(r * 10) / 10)).toEqual([10, 10.7]); // de la primera a la última de las tres
+    expect(reps([10, 11, 10, 11, 10, 11]).status).toBe('same'); // unas veces más y otras menos
+    expect(reps([10, 10, 10, 10, 10, 11]).status).toBe('same'); // solo una vez
+    expect(reps([12, 12, 12, 10, 11, 12]).status).toBe('same'); // solo recupera lo que ya hacía
+  });
+  it('subir de peso al final de las tres cuenta, aunque salgan menos reps', () => {
+    const list = [[60, 10], [60, 10], [60, 10], [60, 10], [60, 10.5], [62.5, 10]].map((s, i) => session(`2026-05-${String(1 + i * 3).padStart(2, '0')}`, 0, { Remo: [s] }));
+    list[4].exercises[0].sets = sets([[60, 11], [60, 10]]);
+    expect(trend(list).status).toBe('up');
+  });
   it('con menos de 5 sesiones, hace mucho u otra máquina: sin datos', () => {
     expect(trend(run([60, 60, 60])).status).toBe('new');
     expect(exerciseTrend(exercisePoints(run([60, 60, 60, 60, 60, 60]), 'Remo'), '2026-08-01').status).toBe('new');
