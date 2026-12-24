@@ -7,6 +7,7 @@ import { Sheet } from '../components/Sheet';
 import { ThemePicker } from '../components/ThemePicker';
 import { Wheel, range } from '../components/Wheel';
 import { AppUpdate } from '../components/settings/AppUpdate';
+import { Invites } from '../components/settings/Invites';
 import { DataSettings } from '../components/settings/DataSettings';
 import { ProgressRules } from '../components/settings/ProgressRules';
 import { RestPush } from '../components/settings/RestPush';
@@ -67,6 +68,7 @@ export function SettingsView({ sessions, routines, settings, activeRoutine, them
         <DataSettings sessions={sessions} routines={routines} activeRoutine={activeRoutine} onDataChange={onDataChange} showToast={showToast} />
         <AppUpdate showToast={showToast} />
       </Group>
+      <Invites showToast={showToast} />
       <Group><Row plain danger label={leaving ? 'Cerrando sesión…' : 'Cerrar sesión'} onClick={leave} disabled={leaving} /></Group>
 
       {open === 'phase' && (

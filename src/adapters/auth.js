@@ -3,7 +3,7 @@
 import { closeAccount, openAccount } from './account';
 import { supabase } from './supabase';
 
-export { signInWithGoogle } from './nativeAuth';
+export { onLoginError, signInWithGoogle } from './nativeAuth';
 
 /** Avisa con el usuario (o null) al empezar y cada vez que cambie. Devuelve cómo dejar de escuchar. */
 export function onUser(fn) {
@@ -20,7 +20,6 @@ export function onUser(fn) {
 }
 
 export const signIn = (email, password) => supabase.auth.signInWithPassword({ email, password });
-export const signUp = (email, password) => supabase.auth.signUp({ email, password });
 
 /** Cierra sesión y quita del móvil lo de esa cuenta. Devuelve false si no se ha podido (sin red). */
 export async function signOut() {
