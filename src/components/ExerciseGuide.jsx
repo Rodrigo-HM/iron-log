@@ -18,7 +18,11 @@ export function ExerciseGuide({ name, guide, onClose, onDone, done }) {
       <ol className="guide-steps">{guide.steps.map(s => <li key={s}>{s}</li>)}</ol>
       <h3 className="guide-title">Comprueba</h3>
       <ul className="guide-checks">{guide.checks.map(c => <li key={c}>{c}</li>)}</ul>
-      {guide.image && <p className="guide-credit">Dibujos de <a href="https://repdb.co" target="_blank" rel="noreferrer">RepDB (repdb.co)</a>. Son orientativos: tu máquina puede ser distinta.</p>}
+      {guide.image && (
+        <p className="guide-credit">
+          {guide.own ? 'Dibujos propios.' : <>Dibujos de <a href="https://repdb.co" target="_blank" rel="noreferrer">RepDB (repdb.co)</a>.</>} Son orientativos: tu máquina puede ser distinta.
+        </p>
+      )}
     </Sheet>
   );
 }

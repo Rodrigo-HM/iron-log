@@ -56,6 +56,13 @@ describe('fichas', () => {
     expect(guideFor('Mi máquina rara')).toBeNull();
     expect(guideFor(undefined)).toBeNull();
   });
+  it('las máquinas y poleas que RepDB no tiene bien llevan un dibujo nuestro', () => {
+    for (const name of ['Press inclinado máquina', 'Press banca máquina', 'Remo vertical agarre cerrado', 'Pájaros máquina', 'Curl Bayesian polea', 'Extensión tríceps V-bar', 'Gemelo máquina']) {
+      expect(guideFor(name), name).toMatchObject({ image: expect.stringMatching(/^own-/), own: true });
+    }
+    expect(guideFor('Hack squat').own).toBe(false);
+  });
+
   it('cada dibujo está en public/exercises, y no hay dibujos sin usar', () => {
     const used = [...new Set(Object.values(GUIDES).map(g => g.image).filter(Boolean))].flatMap(i => [`${i}-1.webp`, `${i}-2.webp`]);
     expect(used.filter(f => !existsSync(`public/exercises/${f}`))).toEqual([]);

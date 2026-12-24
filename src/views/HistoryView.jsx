@@ -141,6 +141,9 @@ function formatSet(s) {
   return text;
 }
 
+/** «mar, 22 dic 2026»: en la lista de sesiones no puede haber dudas de qué día fue. */
+const fullDate = (iso) => new Date(iso).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
 /** Fecha bajo la gráfica: si abarca varios años, solo mes y año, que si no se pisan. */
 const axisDate = (iso, points) => (points[0].date.slice(0, 4) === points[points.length - 1].date.slice(0, 4)
   ? formatDate(iso)
@@ -307,8 +310,8 @@ function ExerciseDetail({ exerciseName, initialDay = null, routine, sessions, on
     <div className="page">
       <div className="session-header">
         <button className="back-btn" onClick={onBack}>← Atrás</button>
-        <div className="session-title">{exerciseName}</div>
       </div>
+      <h1 className="exercise-heading">{exerciseName}</h1>
 
       <GuideCard name={exerciseName} />
 
@@ -341,7 +344,7 @@ function ExerciseDetail({ exerciseName, initialDay = null, routine, sessions, on
 
         return (
           <div className="history-item" key={i}>
-            <div className="history-date">{formatDate(h.date)}</div>
+            <div className="history-date">{fullDate(h.date)}</div>
             <div className="history-sets">{setsStr}</div>
           </div>
         );

@@ -39,7 +39,7 @@ npm test
 
 ## Créditos
 
-Los dibujos de las fichas (`public/exercises/`) son de RepDB: [Exercise data by RepDB (repdb.co)](https://repdb.co), con su [licencia gratuita](https://github.com/sergei-argutin/exercise-dataset/blob/main/LICENSE-DATA.md): se pueden usar dentro de la app, no redistribuir como base de datos ni usar con IA generativa. Los textos son propios.
+Los dibujos de las fichas (`public/exercises/`) que empiezan por `own-` son propios (`scripts/dibujos-propios.mjs`); los demás son de RepDB: [Exercise data by RepDB (repdb.co)](https://repdb.co), con su [licencia gratuita](https://github.com/sergei-argutin/exercise-dataset/blob/main/LICENSE-DATA.md): se pueden usar dentro de la app, no redistribuir como base de datos ni usar con IA generativa. Los textos son propios.
 
 ## Despliegue en Vercel
 

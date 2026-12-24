@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { HistoryView } from '../../src/views/HistoryView';
 import { isoDaysAgo, same, session } from '../fakes/training';
 
@@ -48,6 +49,15 @@ describe('detalle de un ejercicio', () => {
     expect(within(screen.getByRole('dialog', { name: 'Hack squat' })).getAllByRole('listitem').length).toBeGreaterThan(2);
   });
 
+  it('un dibujo nuestro no se cita como de RepDB', () => {
+    open([...weeks('Hack squat', 1, 1, 80), ...weeks('Press inclinado máquina', 1, 1, 25)]);
+    const credit = (name) => { enter(name); fireEvent.click(screen.getByRole('button', { name: /Cómo se hace/ })); return document.querySelector('.guide-credit').textContent; };
+    expect(credit('Press inclinado máquina')).not.toMatch(/RepDB/);
+    cleanup();
+    open(weeks('Hack squat', 1, 1, 80));
+    expect(credit('Hack squat')).toMatch(/RepDB/);
+  });
+
   it('uno propio, sin ficha, no lo enseña', () => {
     open(weeks('Mi máquina rara', 1, 2, 80));
     enter('Mi máquina rara');
@@ -62,12 +72,23 @@ describe('detalle de un ejercicio', () => {
     expect(past()).toHaveLength(45);
   });
 
-  it('las fechas de otro año llevan el año', () => {
-    const last = new Date().getFullYear() - 1;
-    open([session(`${last}-04-28`, 0, { 'Hack squat': same(3, 80, 8) }), ...weeks('Hack squat', 0, 1, 80)]);
+  it('cada sesión lleva el día de la semana y el año', () => {
+    open([session('2025-04-28', 0, { 'Hack squat': same(3, 80, 8) }), session('2026-06-02', 0, { 'Hack squat': same(3, 80, 8) })]);
     enter('Hack squat');
     const [now, old] = [...document.querySelectorAll('.history-date')].map(x => x.textContent);
-    expect(old).toContain(String(last));
-    expect(now).not.toMatch(/\d{4}/);
+    expect(old).toMatch(/lun.*28.*abr.*2025/);
+    expect(now).toMatch(/mar.*2.*jun.*2026/);
+  });
+
+  // Con el nombre cortado, «Press inclinado máquina» y «Press inclinado mancuernas» parecían el mismo.
+  it('el nombre del ejercicio se lee entero, sin puntos suspensivos', () => {
+    open(weeks('Hack squat', 1, 1, 80));
+    enter('Hack squat');
+    const title = screen.getByRole('heading', { name: 'Hack squat' });
+    const css = readFileSync('src/styles/styles.css', 'utf8');
+    for (const name of title.classList) {
+      const rule = css.match(new RegExp(`\\.${name} \\{[^}]*\\}`))?.[0] ?? '';
+      expect(rule).not.toMatch(/ellipsis|nowrap/);
+    }
   });
 });
