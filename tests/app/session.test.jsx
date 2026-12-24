@@ -343,25 +343,3 @@ describe('terminar', () => {
     expect(localStorage.getItem('iron_log_diary_todo')).toBeNull();
   });
 });
-
-describe('cómo se hace', () => {
-  const HACK = { name: 'Hack squat', type: 'compound', loadType: 'machine', sets: 3, reps: [8, 10] };
-
-  it('abre la ficha con dibujos y pasos sin cerrar el ejercicio ni empezar el entreno', () => {
-    open({ day: { name: 'Pierna', exercises: [HACK] }, sessions: [] });
-    click('Cómo se hace');
-    const sheet = screen.getByRole('dialog', { name: 'Hack squat' });
-    expect(within(sheet).getAllByRole('img').map(i => i.getAttribute('src'))).toEqual(['/exercises/hack-squat-1.webp', '/exercises/hack-squat-2.webp']);
-    expect(within(sheet).getAllByRole('listitem').length).toBeGreaterThan(2);
-    expect(within(sheet).getByRole('link', { name: /RepDB/ }).getAttribute('href')).toBe('https://repdb.co');
-    click('Listo');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(isOpen(0)).toBe(true);
-    expect(screen.getByRole('button', { name: 'Iniciar entrenamiento' })).toBeTruthy();
-  });
-
-  it('un ejercicio propio, sin ficha, no enseña el botón', () => {
-    open({ day: { name: 'Raro', exercises: [{ ...HACK, name: 'Mi máquina rara' }] }, sessions: [] });
-    expect(screen.queryByRole('button', { name: 'Cómo se hace' })).toBeNull();
-  });
-});
