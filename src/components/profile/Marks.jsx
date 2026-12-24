@@ -56,9 +56,12 @@ function Goal({ mark, best, picture, onSave, onRemove, onClose }) {
   );
 }
 
+const FIRST = 5; // las que se ven sin tocar «Ver las …»
+
 /** Tus marcas: lo que levantarías a una repetición frente al objetivo que pones tú. */
 export function Marks({ sessions, routine, bodyWeight, marks, onChange }) {
   const [open, setOpen] = useState(null); // 'pick' o el nombre de una marca
+  const [all, setAll] = useState(false);
   const options = useMemo(() => markOptions(sessions, routine, { bodyWeight }), [sessions, routine, bodyWeight]);
   const defs = [...(routine?.days ?? []).flatMap(d => d.exercises ?? []), ...EXERCISE_LIBRARY];
   const defOf = (name) => defs.find(e => e.name === name)
@@ -72,7 +75,7 @@ export function Marks({ sessions, routine, bodyWeight, marks, onChange }) {
         <button onClick={() => setOpen('pick')}>Elegir</button>
       </div>
       {marks.length > 0 && <p className="profile-note">Lo que levantarías a una repetición, calculado con tus mejores series.</p>}
-      {rows.map(({ mark, best }) => {
+      {(all ? rows : rows.slice(0, FIRST)).map(({ mark, best }) => {
         if (!best) return <p key={mark.name} className="mark-empty"><b>{mark.name}</b> Aún no hay series de 12 reps o menos</p>;
         const { shown, share, done } = markView(best, mark.goal);
         return (
@@ -83,6 +86,7 @@ export function Marks({ sessions, routine, bodyWeight, marks, onChange }) {
           </button>
         );
       })}
+      {rows.length > FIRST && <button className="marks-more" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver las ${rows.length}`}</button>}
       {!marks.length && <p className="mark-empty">Elige los ejercicios que quieres seguir y ponles un objetivo.</p>}
 
       {open === 'pick' && <Picker options={options} marks={marks} onSave={onChange} onClose={() => setOpen(null)} />}

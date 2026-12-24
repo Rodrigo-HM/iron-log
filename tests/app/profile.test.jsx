@@ -81,6 +81,20 @@ describe('perfil: tus marcas', () => {
     fireEvent.click(button('Elegir'));
     expect(screen.getByRole('dialog').textContent).toMatch(/Compuestos.*Press inclinado.*1 entreno.*Aislados.*Curl polea/);
   });
+  it('se ven las 5 primeras; las demás, al tocar «Ver las 7»', async () => {
+    const names = Array.from({ length: 7 }, (_, i) => `Ejercicio ${i + 1}`);
+    await open({ marks: names.map(name => ({ name, goal: 100 })) }, [session(isoDaysAgo(1), 0, Object.fromEntries(names.map(n => [n, [[60, 8]]])))]);
+    const shown = () => screen.getAllByRole('button', { name: /^Ejercicio/ }).length;
+    expect(shown()).toBe(5);
+    fireEvent.click(button('Ver las 7'));
+    expect(shown()).toBe(7);
+    fireEvent.click(button('Ver menos'));
+    expect(shown()).toBe(5);
+  });
+  it('con 5 o menos no sale el botón', async () => {
+    await open({ marks: [{ name: 'Press inclinado', goal: 100 }] });
+    expect(screen.queryByRole('button', { name: /^Ver / })).toBeNull();
+  });
   it('sin entrenos no hay nada que elegir, y lo dice', async () => {
     await open(undefined, []);
     fireEvent.click(button('Elegir'));
