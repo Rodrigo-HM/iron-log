@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { isOn } from '../adapters/preferences';
 import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../adapters/storage';
-import { cancelRest, ensureTimerPermissions, keepScreenOn, setWatchSession } from '../adapters/restTimer';
+import { cancelRest, ensureTimerPermissions, getRest, keepScreenOn, setWatchSession } from '../adapters/restTimer';
 import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction } from '../adapters/watch';
 import { getExerciseHistory } from '../domain/workouts';
 import { needsWarmup } from '../domain/warmup';
@@ -9,16 +9,18 @@ import { restWarnings } from '../domain/recovery';
 import { lastSetup } from '../domain/machine';
 import { nextAfterSet, supersetGroup } from '../domain/watchSteps';
 import { buildEmptySession, dayContext, snapshotOf, applyTip, watchSid as sidOf, isDiscard } from '../domain/watchBrain';
-import { addSet, isDone, markWarmup, markWatchSet, removeSet, sessionSummary, setField, setNote, setSetup, watchRest, withDeload } from '../domain/session';
+import { addSet, isDone, markWarmup, markWatchSet, removeSet, resumedElapsed, sessionSummary, setField, setNote, setSetup, watchRest, withDeload } from '../domain/session';
 import { SessionDone } from '../components/SessionDone';
 import { mainExerciseName } from '../domain/checkin';
 import { ExerciseCard } from '../components/session/ExerciseCard';
+import { DayPicker } from '../components/session/DayPicker';
 import { RestWarning } from '../components/session/Notices';
 import { fmtTime } from '../components/session/time';
 import { Icon } from '../components/Icon';
+import { useBack } from '../hooks/useBack';
 import { SessionSettings } from '../components/settings/SessionSettings';
 
-export function SessionView({ day, dayIndex, sessions, settings, existingSession, deload, onSave, onBack, showToast }) {
+export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sessions, settings, existingSession, deload, onSave, onBack, showToast }) {
   const [session, setSession] = useState(() =>
     existingSession ? JSON.parse(JSON.stringify(existingSession)) : buildEmptySession(day, dayIndex, !!deload)
   );
@@ -44,6 +46,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     : []), [liveEnabled, existingSession, sessions, session.date, dayIndex, day]);
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const [summaryPrompt, setSummaryPrompt] = useState(null);
+  useBack(discardPrompt || !!summaryPrompt, () => { setDiscardPrompt(false); setSummaryPrompt(null); });
   const [done, setDone] = useState(null); // entreno guardado: pantalla de "¡completado!"
   const startTimeRef = useRef(null);
   const intervalRef = useRef(null);
@@ -59,17 +62,19 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
 
   const RESUME_AUTO_MS = 30 * 60 * 1000;
 
-  const doResume = useCallback((saved) => {
+  // stillGoing: solo se ha mirado otra pantalla, así que ese rato también cuenta.
+  const doResume = useCallback((saved, stillGoing) => {
     setSession(saved.session);
     setResumed(n => n + 1);
-    const t = saved.timer;
+    // Desde la notificación se le puede haber sumado o quitado tiempo.
+    const t = saved.timer && { ...saved.timer, endAt: getRest()?.endAt ?? saved.timer.endAt };
     if (t && t.endAt && t.endAt > Date.now()) {
       timerRef.current = t;
       setTimerState(prev => ({ seconds: t.seconds, key: prev.key + 1, exIdx: t.exIdx, endAt: t.endAt, extra: t.extra ?? 0 }));
     }
     setExpandedIdx(saved.expandedIdx ?? 0);
     setStarted(true);
-    const baseElapsed = saved.elapsed ?? 0;
+    const baseElapsed = stillGoing ? resumedElapsed(saved, Date.now()) : saved.elapsed ?? 0;
     startTimeRef.current = Date.now() - baseElapsed * 1000;
     setElapsed(baseElapsed);
     keepScreenOn(true);
@@ -86,7 +91,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     if (!saved.session?.exercises?.length) return;
     const lastInteraction = saved.lastInteractionAt ?? saved.savedAt ?? 0;
     if (Date.now() - lastInteraction < RESUME_AUTO_MS) {
-      doResume(saved);
+      doResume(saved, true);
       return;
     }
     setResumePrompt(saved);
@@ -421,7 +426,9 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
     <div className="page">
       <div className="session-header">
         <button className="back-btn" onClick={onBack}>← Atrás</button>
-        <div className="session-title">{day.name}</div>
+        {onPickDay && !started && !resumePrompt
+          ? <DayPicker days={days} dayIndex={dayIndex} nextDayIndex={nextDayIndex} sessions={sessions} onPick={onPickDay} />
+          : <div className="session-title">{day.name}</div>}
         {started && (
           <div className="session-chrono">{fmtTime(elapsed)}</div>
         )}

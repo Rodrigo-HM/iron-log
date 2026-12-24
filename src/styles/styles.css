@@ -131,6 +131,37 @@ button { font-family: inherit; }
   background: var(--accent);
 }
 
+/* El disco del entreno, en el centro y sobresaliendo de la barra */
+.tab-disc { justify-content: flex-end; color: var(--text); }
+.disc {
+  position: absolute;
+  top: -31px;
+  left: 50%;
+  width: 74px;
+  height: 74px;
+  margin-left: -37px;
+  border: 5px solid var(--bg);
+  border-radius: 50%;
+  background: var(--surface-2);
+  transition: transform 0.12s;
+}
+.tab-disc:active .disc { transform: scale(0.94); }
+.disc svg { display: block; width: 100%; height: 100%; }
+.disc text { text-anchor: middle; font-family: 'Bebas Neue', sans-serif; fill: var(--text); }
+.disc-plate { fill: var(--accent); }
+.disc-hole { fill: var(--surface-2); stroke: rgba(0, 0, 0, 0.6); stroke-width: 1.5; }
+.disc-hub { fill: var(--bg); stroke: #d4d4d4; stroke-width: 2; }
+.disc .disc-name { fill: #0a0a0a; letter-spacing: 0.02em; text-transform: uppercase; }
+.disc .disc-name.low { letter-spacing: 0.13em; } /* en el arco de abajo las letras se juntan por dentro */
+.disc-track, .disc-rim { fill: none; stroke-width: 7; }
+.disc-track { stroke: #3a3a3a; }
+.disc-rim { stroke: var(--accent); }
+.disc .disc-time { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700; }
+.disc .disc-set { font-size: 26px; }
+.tab-disc.off { color: var(--text-dim); }
+.tab-disc.off .disc-plate { fill: #4a4a4a; }
+.tab-disc.off .disc-name { fill: var(--text); }
+
 .tab-icon {
   width: 22px;
   height: 22px;
@@ -340,6 +371,12 @@ button { font-family: inherit; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.session-pick { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; background: none; border: none; color: var(--text); cursor: pointer; }
+.session-pick span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.session-pick svg { flex-shrink: 0; color: var(--accent); stroke-width: 2.6; }
+.day-next { margin-left: 8px; font-style: normal; font-size: 13px; font-weight: 700; color: var(--accent); }
+.day-date { font-size: 13px; color: #a8a8a8; white-space: nowrap; }
+.day-on { display: flex; width: 22px; color: var(--accent); }
 
 .session-chrono {
   font-family: 'JetBrains Mono', monospace;
@@ -1826,7 +1863,7 @@ input[type="checkbox"]:checked::after {
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: calc(76px + env(safe-area-inset-bottom));
+  bottom: calc(14px + env(safe-area-inset-bottom));
   border-radius: 12px;
   z-index: 90;
   max-width: 480px;
@@ -2036,7 +2073,7 @@ input[type="checkbox"]:checked::after {
 .spotify-mini-collapsed {
   position: fixed;
   right: 16px;
-  bottom: calc(76px + env(safe-area-inset-bottom));
+  bottom: calc(14px + env(safe-area-inset-bottom));
   z-index: 90;
 }
 

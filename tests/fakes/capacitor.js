@@ -50,6 +50,10 @@ const plugins = {
   AppUpdater: { info: async () => ({ versionName: `1.0.${phone.versionCode}`, versionCode: phone.versionCode }) },
 };
 
+/** El botón (o el gesto) de atrás del móvil. */
+let backListener = null; // la app lo pide una vez y no lo suelta
+export const pressBack = () => backListener?.();
+
 const anything = (known = {}) => new Proxy(known, {
   get: (o, k) => (k === 'then' ? undefined : o[k] ?? (k === 'addListener' ? async () => ({ remove() {} }) : async () => ({}))),
 });
@@ -59,3 +63,7 @@ export const Capacitor = {
   getPlatform: () => (phone.native ? 'android' : 'web'),
 };
 export const registerPlugin = (name) => anything(plugins[name]);
+// El de verdad es un paquete aparte: vi.mock('@capacitor/app', () => import('../fakes/capacitor'));
+export const App = {
+  addListener: async (name, fn) => { if (name === 'backButton') backListener = fn; return { remove: async () => {} }; },
+};

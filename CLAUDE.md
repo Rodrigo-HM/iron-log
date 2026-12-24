@@ -43,6 +43,7 @@ src/
     watchBrain.js · watchSteps.js         entreno del reloj (también con la app cerrada: dist/watch-brain.js)
     backup.js        copias: qué archivo vale, qué se pregunta y qué se añade, cambia o borra
     marks.js · plates.js · profile.js     Perfil: tus marcas (1RM estimado, Epley), los discos de la barra, el año y el peso
+    disc.js          el disco de la barra: nombre grabado y cómo va el entreno visto desde otra pantalla
     checkin.js       preguntas del diario y ejercicio principal
     machine.js · workouts.js · exercise-library.js · exercise-guide.js · fun.js · jefit-import.js
     themes.js        colores de la app: el único sitio donde se definen
@@ -52,8 +53,10 @@ src/
     backup.js (exportar e importar) · saveFile.js (guardar un archivo en Descargas)
     preferences.js (interruptores, color y última pantalla, solo en este móvil) · theme.js (pinta el color)
     watch.js · restTimer.js · restNotification.js · webPush.js · spotify.js · updater.js · nativeAuth.js
-  hooks/       gestos para los campos de peso y reps
+    backButton.js (el atrás de Android: lo atiende lo último que se abrió)
+  hooks/       gestos para los campos de peso y reps, y useBack (qué hace el atrás del móvil en cada pantalla o panel)
   components/ · views/ · App.jsx     pantallas: piden a domain y adapters, no deciden reglas
+    components/TabBar.jsx · WorkoutDisc.jsx   barra de abajo con el disco en el centro: abre el entreno que toca o vuelve al que está en marcha. Entrenando no hay barra
     components/session/   piezas de la pantalla del entreno (tarjeta, serie, descanso, notas, avisos)
     components/profile/   piezas de Perfil (año, marcas, dibujo de la barra, peso y su gráfica, que se arrastra)
     components/settings/  piezas de Ajustes (Perfil → engranaje) y el panel del engranaje del entreno (workout.jsx es común)
