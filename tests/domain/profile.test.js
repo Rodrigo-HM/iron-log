@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bestMark, markOptions, markView, oneRepMax, suggestGoal } from '../../src/domain/marks';
-import { loadPicture } from '../../src/domain/plates';
+import { loadPicture, platesInOrder } from '../../src/domain/plates';
 import { currentWeight, logWeight, monthlyWeight, trainingYear, withWeights } from '../../src/domain/profile';
 import { PRESS, ROUTINE, session } from '../fakes/training';
 
@@ -106,6 +106,15 @@ describe('los discos de la barra', () => {
     expect(loadPicture({ name: 'Hack squat', loadType: 'machine' }, 100, 140)).toEqual({ kind: 'machine', have: [25, 25], missing: [20] });
     expect(loadPicture({ name: 'Press hombro máquina', loadType: 'machine', stack: 'lb' }, 60, 80).kind).toBe('stack');
     expect(loadPicture({ name: 'Jalón al pecho', loadType: 'machine' }, 60, 80).kind).toBe('stack');
+  });
+  it('los grandes, dentro; los pequeños, fuera, aunque falte uno grande', () => {
+    const drawn = (kg, goal) => platesInOrder(loadPicture(PRESS, kg, goal)).map(p => (p.missing ? `(${p.kg})` : `${p.kg}`)).join(' ');
+    expect(drawn(130, 160)).toBe('25 25 (15) 5');
+    expect(drawn(135, 170)).toBe('25 25 (15) 5 2.5 (2.5)'); // iguales: primero el que ya está
+    for (let kg = 20; kg <= 240; kg += 5) for (let goal = 40; goal <= 240; goal += 2.5) {
+      const list = platesInOrder(loadPicture(PRESS, kg, goal)).map(p => p.kg);
+      expect(list).toEqual([...list].sort((a, b) => b - a));
+    }
   });
   it('por debajo de la barra vacía no hay discos puestos', () => {
     expect(loadPicture(PRESS, 15, 30)).toEqual({ kind: 'bar', have: [], missing: [5] });
