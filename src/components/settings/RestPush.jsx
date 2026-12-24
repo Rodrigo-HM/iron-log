@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { disablePush, enablePush, pushStatus, scheduleRestPush } from '../../adapters/webPush';
-import { SectionLabel, SettingRow, Toggle } from './fields';
+import { Group, Row, SwitchRow } from './fields';
 
 const NOTES = {
   'needs-install': <>Para que el aviso llegue con el iPhone bloqueado, abre esta web en Safari, pulsa <b>Compartir → Añadir a pantalla de inicio</b> y entra desde ese icono. Después actívalo aquí.</>,
@@ -32,20 +32,11 @@ export function RestPush({ showToast }) {
   };
 
   return (
-    <>
-      <SectionLabel>Aviso del descanso (iPhone)</SectionLabel>
-      <div className="setting-card">
-        {NOTES[status] ? (
-          <div style={{ fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.45 }}>{NOTES[status]}</div>
-        ) : (
-          <SettingRow label="Aviso al terminar el descanso" hint="Lo manda el servidor: llega con el móvil bloqueado, con sonido y vibración, y también al Apple Watch">
-            <Toggle on={status === 'on'} onClick={toggle} disabled={busy} label="Activar aviso del descanso" />
-          </SettingRow>
-        )}
-      </div>
-      {status === 'on' && (
-        <button className="secondary-btn" onClick={test} style={{ marginTop: 10 }}>Probar aviso (llega en 10 s)</button>
+    <Group title="Aviso del descanso (iPhone)">
+      {NOTES[status] ? <p className="line-note">{NOTES[status]}</p> : (
+        <SwitchRow label="Aviso al terminar el descanso" hint="Llega con el móvil bloqueado, y también al Apple Watch" on={status === 'on'} onClick={toggle} disabled={busy} />
       )}
-    </>
+      {status === 'on' && <Row plain label="Probar el aviso" hint="Llega en unos 10 s" onClick={test} />}
+    </Group>
   );
 }

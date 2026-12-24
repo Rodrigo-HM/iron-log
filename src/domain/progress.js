@@ -17,7 +17,7 @@ const MIN_SESSIONS = 5;
 const OLD_DAYS = 28;
 
 // En lastrados, la carga real es el peso corporal más el lastre.
-const usesBodyweight = (name) => /lastrad|dominada/i.test(name ?? '');
+export const usesBodyweight = (name) => /lastrad|dominada/i.test(name ?? '');
 
 /** Una sesión: peso de trabajo, series, reps por serie y nota combinada. */
 export function sessionPoint(h, bodyWeight = 0) {
@@ -45,7 +45,7 @@ export function exercisePoints(sessions, name, { dayIndex = null, bodyWeight = 0
 
 // Un cambio de más del 25 % (y de más de 3 kg) de una sesión a la siguiente es
 // otra máquina, no progreso: solo cuenta lo de después.
-function sameMachine(points) {
+export function sameMachine(points) {
   let i = points.length - 1;
   while (i > 0) {
     const a = points[i - 1].load, b = points[i].load;

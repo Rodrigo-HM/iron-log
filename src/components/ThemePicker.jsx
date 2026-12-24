@@ -1,9 +1,9 @@
 import { THEMES } from '../domain/themes';
 
-/** Ajustes → Personalización: un botón por color. */
+/** Ajustes → Color: un botón por color. */
 export function ThemePicker({ value, onChange }) {
   return (
-    <div className="setting-card">
+    <div>
       <div className="theme-grid" role="radiogroup" aria-label="Color de la app">
         {THEMES.map(t => (
           <button

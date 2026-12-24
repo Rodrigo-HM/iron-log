@@ -15,8 +15,10 @@ import { mainExerciseName } from '../domain/checkin';
 import { ExerciseCard } from '../components/session/ExerciseCard';
 import { RestWarning } from '../components/session/Notices';
 import { fmtTime } from '../components/session/time';
+import { Icon } from '../components/Icon';
+import { SessionSettings } from '../components/settings/SessionSettings';
 
-export function SessionView({ day, dayIndex, sessions, settings, existingSession, deload, onSave, onBack }) {
+export function SessionView({ day, dayIndex, sessions, settings, existingSession, deload, onSave, onBack, showToast }) {
   const [session, setSession] = useState(() =>
     existingSession ? JSON.parse(JSON.stringify(existingSession)) : buildEmptySession(day, dayIndex, !!deload)
   );
@@ -28,12 +30,14 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
   const [resumePrompt, setResumePrompt] = useState(null);
   const [resumed, setResumed] = useState(0); // al retomar, las tarjetas se montan de nuevo con lo ya hecho
   // Avisos en directo tras cada serie (src/domain/live.js). Activados por defecto.
-  const [liveEnabled] = useState(() => isOn('live'));
+  const [liveEnabled, setLiveEnabled] = useState(() => isOn('live'));
   // Fechas de todas las sesiones guardadas (para detectar pausas generales en el objetivo).
   const trainingDates = useMemo(() => [...new Set((sessions ?? []).map(s => s.date).filter(Boolean))].sort(), [sessions]);
   // Objetivo del día con la regla del programa (doble progresión). Activado por defecto.
-  const [warmupEnabled] = useState(() => isOn('warmup'));
-  const [targetsEnabled] = useState(() => isOn('targets'));
+  const [warmupEnabled, setWarmupEnabled] = useState(() => isOn('warmup'));
+  const [targetsEnabled, setTargetsEnabled] = useState(() => isOn('targets'));
+  const [showSettings, setShowSettings] = useState(false);
+  const readSettings = () => { setLiveEnabled(isOn('live')); setWarmupEnabled(isOn('warmup')); setTargetsEnabled(isOn('targets')); };
   // Poco descanso de un músculo: se avisa hasta acabar su primer ejercicio de hoy.
   const restNotices = useMemo(() => (liveEnabled && !existingSession
     ? restWarnings(sessions ?? [], { date: session.date, dayIndex, exercises: day.exercises ?? [] })
@@ -421,6 +425,7 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
         {started && (
           <div className="session-chrono">{fmtTime(elapsed)}</div>
         )}
+        <button className="round-btn session-gear" aria-label="Ajustes del entreno" onClick={() => setShowSettings(true)}><Icon name="gear" size={20} /></button>
       </div>
 
       {session.isDeload ? (
@@ -538,6 +543,8 @@ export function SessionView({ day, dayIndex, sessions, settings, existingSession
           </div>
         </div>
       )}
+
+      {showSettings && <SessionSettings onChange={readSettings} onClose={() => setShowSettings(false)} showToast={showToast} />}
 
       {summaryPrompt && (
         <div className="deload-modal-overlay" onClick={() => setSummaryPrompt(null)}>

@@ -17,7 +17,7 @@ async function account() {
   await storage.saveSession(FULL);
   await storage.saveSession(one('2026-06-10'));
   await storage.setActiveRoutine(await storage.saveRoutine({ name: ROUTINE.name, days: ROUTINE.days }));
-  await storage.saveSettings({ bodyWeight: 70, height: 170, phase: 'cut', cutStart: '2026-01-01', weeklyGoal: 5 });
+  await storage.saveSettings({ bodyWeight: 70, height: 170, phase: 'cut', weeklyGoal: 5, profile: { weights: [{ date: '2026-01-01', kg: 70 }] } });
   return exportAllData();
 }
 

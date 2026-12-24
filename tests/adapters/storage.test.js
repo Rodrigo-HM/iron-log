@@ -90,4 +90,9 @@ describe('rutinas y ajustes', () => {
     expect(await storage.getSettings()).toEqual({ ...storage.DEFAULT_SETTINGS, phase: 'cut', height: 170, weeklyGoal: 5 });
     expect(db.tables.settings).toHaveLength(1);
   });
+  it('pesos, marcas y objetivos van a la cuenta', async () => {
+    const profile = { weights: [{ date: '2026-06-01', kg: 70 }], weightGoal: 72, marks: [{ name: 'Press inclinado', goal: 80 }] };
+    await storage.saveSettings({ profile });
+    expect((await storage.getSettings()).profile).toEqual(profile);
+  });
 });

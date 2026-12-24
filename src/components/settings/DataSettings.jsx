@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { Sheet } from '../Sheet';
+import { Row } from './fields';
 import { parseJefitCSV } from '../../domain/jefit-import';
 import { importQuestion, readBackup } from '../../domain/backup';
 import { addMissingSessions, exportAllData, importAllData } from '../../adapters/backup';
@@ -7,7 +9,7 @@ import { clearAllSessions } from '../../adapters/storage';
 
 function ConfirmModal({ message, onConfirm, onCancel }) {
   return (
-    <div className="deload-modal-overlay" onClick={onCancel}>
+    <div className="deload-modal-overlay over-sheet" onClick={onCancel}>
       <div className="deload-modal" onClick={e => e.stopPropagation()}>
         <div className="deload-modal-text">{message}</div>
         <div className="deload-modal-buttons">
@@ -28,6 +30,7 @@ function parseBackup(text) {
 
 export function DataSettings({ sessions, routines, activeRoutine, onDataChange, showToast }) {
   const fileRef = useRef(null);
+  const [open, setOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [askReset, setAskReset] = useState(false);
 
@@ -107,11 +110,16 @@ export function DataSettings({ sessions, routines, activeRoutine, onDataChange, 
         onChange={handleFile}
         style={{ display: 'none' }}
       />
-      <button className="secondary-btn" onClick={() => fileRef.current?.click()} disabled={importing}>
-        {importing ? <>Importando<span className="importing-dots" /></> : 'Importar datos (CSV Jefit o JSON)'}
-      </button>
-      <button className="secondary-btn" onClick={handleExport}>Exportar datos (JSON)</button>
-      <button className="secondary-btn danger-btn" onClick={() => setAskReset(true)}>Borrar todos los entrenos</button>
+      <Row label="Copia de seguridad" onClick={() => setOpen(true)} />
+      {open && (
+        <Sheet title="Copia de seguridad" sub={`${sessions.length} ${sessions.length === 1 ? 'entreno guardado' : 'entrenos guardados'}`} done="Cerrar" onClose={() => setOpen(false)}>
+          <div className="set-group-box">
+            <Row plain icon="down" label="Guardar una copia" hint="En Descargas, con todo lo tuyo" onClick={handleExport} />
+            <Row plain icon="up" label={importing ? 'Recuperando…' : 'Recuperar una copia'} hint="También importa desde JEFIT" onClick={() => fileRef.current?.click()} disabled={importing} />
+            <Row plain danger icon="trash" label="Borrar todos los entrenos" hint="Tus rutinas y ajustes se quedan" onClick={() => setAskReset(true)} />
+          </div>
+        </Sheet>
+      )}
     </>
   );
 }
