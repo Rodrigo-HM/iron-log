@@ -70,6 +70,8 @@ Normas (las comprueba `tests/arquitectura.test.js`):
 - Al sustituir datos, primero se guarda lo nuevo y al final se borra lo que sobra: si la red falla a medias, no se pierde nada.
 - Lo que se guarde en el móvil y sea de una cuenta va en `UNSENT` o `LOCAL_COPIES` (`storage.js`): si no, pasaría a la siguiente persona que entre.
 - El inicio de sesión va con PKCE (`supabase.js`): nunca se acepta una sesión que venga hecha en un enlace.
+- La web solo habla con las direcciones de `vercel.json` (Content-Security-Policy). Si la app usa un servicio nuevo, añádelo ahí o el navegador lo bloqueará.
+- En GitHub Actions, las acciones van fijadas a un commit, no a una etiqueta. `npm audit` debe salir a cero.
 - Un valor se define en un solo sitio (los colores, en `themes.js`).
 - Sin sobreingeniería: nada de clases, interfaces, inyectores ni capas nuevas para algo que tiene una sola versión. Una función con un nombre claro basta.
 - Al tocar un archivo muy grande (`SessionView.jsx`, `HistoryView.jsx`), saca a `domain` la regla que estés cambiando. No hagas grandes reescrituras sin que se pidan.
