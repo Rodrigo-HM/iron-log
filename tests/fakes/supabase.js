@@ -4,7 +4,8 @@
 export const USER = { id: 'u1', email: 'prueba@example.com' };
 export const OTHER = { id: 'u2', email: 'otra@example.com' };
 // `fail(tabla, acción, datos)`: true para que falle solo esa consulta.
-export const db = { tables: {}, offline: false, fail: null, user: USER };
+// `rpc`: las funciones de la base de datos, { nombre: (args) => dato }.
+export const db = { tables: {}, offline: false, fail: null, user: USER, rpc: {}, logins: [] };
 let ids = 0;
 let listeners = [];
 
@@ -20,6 +21,8 @@ export function resetDb(tables = {}) {
   db.offline = false;
   db.fail = null;
   db.user = USER;
+  db.rpc = {};
+  db.logins = [];
   db.tables = { sessions: [], settings: [], routines: [], coach_messages: [] };
   for (const [name, rows] of Object.entries(tables)) db.tables[name] = rows.map(r => ({ id: `${name}-${++ids}`, user_id: USER.id, ...r }));
 }
@@ -69,6 +72,10 @@ function query(name) {
 
 export const supabase = {
   from: query,
+  rpc: async (name, args) => {
+    if (db.offline || !db.rpc[name]) return { data: null, error: new Error('sin red') };
+    try { return { data: await db.rpc[name](args), error: null }; } catch (error) { return { data: null, error }; }
+  },
   auth: {
     getUser: async () => ({ data: { user: db.user } }),
     getSession: async () => ({ data: { session: db.user ? { user: db.user } : null } }),
@@ -76,6 +83,7 @@ export const supabase = {
       listeners.push(fn);
       return { data: { subscription: { unsubscribe() { listeners = listeners.filter(f => f !== fn); } } } };
     },
+    signInWithOAuth: async (options) => { db.logins.push(options); return { data: { url: 'https://login' }, error: null }; },
     signOut: async () => {
       if (db.offline) return { error: new Error('sin red') };
       enter(null);

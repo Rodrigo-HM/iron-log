@@ -90,6 +90,18 @@ describe('entrar con Google sigue funcionando', () => {
   });
 });
 
+it('en Android, si Google vuelve con un error, la app se entera', async () => {
+  native.on = true;
+  const { initNativeAuth } = await import('../../src/adapters/nativeAuth');
+  const { onLoginError } = await import('../../src/adapters/auth');
+  const heard = vi.fn();
+  const off = onLoginError(heard);
+  initNativeAuth();
+  native.open({ url: 'com.rodrigohm.ironlog://login-callback?error=server_error&error_description=Database+error+saving+new+user' });
+  await vi.waitFor(() => expect(heard).toHaveBeenCalledWith(expect.stringMatching(/invitación/)));
+  off();
+});
+
 it('la vuelta de Spotify en la web se reconoce', async () => {
   localStorage.setItem('spotify_verifier', 'v');
   history.replaceState(null, '', '/?code=abc&state=spotify');
