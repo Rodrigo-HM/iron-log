@@ -2,6 +2,8 @@ import { useEffect, useId, useState } from 'react';
 import { discText, workoutStatus } from '../domain/disc';
 import { getRest, onFinish } from '../adapters/restTimer';
 import { endSavedRest, loadActiveSession } from '../adapters/storage';
+import { useHold } from '../hooks/useHold';
+import { DayList } from './DayList';
 import { fmtTime } from './session/time';
 
 const readStatus = () => workoutStatus(loadActiveSession(), getRest()?.endAt ?? null, Date.now());
@@ -39,9 +41,16 @@ function Rim({ full, children, big }) {
   );
 }
 
-/** Botón del centro de la barra: abre el entreno que toca o vuelve al que está en curso. */
-export function WorkoutDisc({ day, dayIndex, trainedToday, onClick }) {
+/**
+ * Botón del centro de la barra: abre el entreno que toca o vuelve al que está en curso.
+ * Mantenerlo pulsado saca los demás días para abrir otro; con uno en curso, no.
+ */
+export function WorkoutDisc({ days, dayIndex, sessions, trainedToday, onClick, onPick }) {
   const [status, setStatus] = useState(readStatus);
+  const [picking, setPicking] = useState(false);
+  const close = () => setPicking(false);
+  const press = useHold(picking ? close : onClick, !status && !picking && days.length ? () => setPicking(true) : null);
+  const day = days[dayIndex];
 
   useEffect(() => {
     const tick = () => setStatus(prev => {
@@ -57,13 +66,16 @@ export function WorkoutDisc({ day, dayIndex, trainedToday, onClick }) {
   const off = !status && trainedToday;
   const label = resting ? 'Descanso' : status ? (status.set ? 'Te toca' : 'Terminar') : off ? 'Siguiente' : 'Entrenar';
   return (
-    <button className={`tab tab-disc ${off ? 'off' : ''}`} onClick={onClick} aria-label={status ? 'Volver al entreno' : `Entrenar: ${day?.name ?? 'elige una rutina'}`}>
-      <span className="disc" aria-hidden="true">
-        {!status && <Plate name={day?.name} dayIndex={dayIndex} />}
-        {resting && <Rim full={status.left / status.total}>{fmtTime(status.left)}</Rim>}
-        {status && !resting && <Rim full={1} big>{status.set ? `${status.set}/${status.of}` : '✓'}</Rim>}
-      </span>
-      <span className="disc-label">{label}</span>
-    </button>
+    <>
+      {picking && <DayList days={days} nextDayIndex={dayIndex} sessions={sessions} onPick={onPick} onClose={close} />}
+      <button className={`tab tab-disc ${off ? 'off' : ''} ${picking ? 'picking' : ''}`} {...press} aria-label={status ? 'Volver al entreno' : `Entrenar: ${day?.name ?? 'elige una rutina'}`}>
+        <span className="disc" aria-hidden="true">
+          {!status && <Plate name={day?.name} dayIndex={dayIndex} />}
+          {resting && <Rim full={status.left / status.total}>{fmtTime(status.left)}</Rim>}
+          {status && !resting && <Rim full={1} big>{status.set ? `${status.set}/${status.of}` : '✓'}</Rim>}
+        </span>
+        <span className="disc-label">{label}</span>
+      </button>
+    </>
   );
 }

@@ -466,10 +466,12 @@ function Main({ user }) {
       {!inSession && (
         <TabBar active={tab} onChange={handleTabChange}>
           <WorkoutDisc
-            day={activeRoutine?.days?.[nextDayIndex]}
+            days={activeRoutine?.days ?? []}
             dayIndex={nextDayIndex}
             trainedToday={sessions.some(s => s.date === new Date().toISOString().split('T')[0])}
+            sessions={sessions}
             onClick={handleOpenNext}
+            onPick={handleOpenWorkout}
           />
         </TabBar>
       )}
