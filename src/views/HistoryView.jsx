@@ -165,7 +165,7 @@ function TrendSection({ sessions, routine, settings, status, onStatus, onSelect 
       <div className="section-label">Cómo vas en tu rutina</div>
       <TrendTabs rows={known} status={status} onStatus={onStatus} />
       <div className="trend-help">
-        Peso y reps por serie: tus 3 últimas sesiones frente a las 3 anteriores.
+        Peso y reps por serie: tus 3 últimas sesiones frente a las 3 anteriores. Subir reps tres veces seguidas también es avanzar.
         {status === 'same' && settings?.phase === 'cut' && ' En definición, mantener ya es buen resultado.'}
       </div>
       {shown.length === 0 && <div className="trend-help">{TREND[status].empty}</div>}

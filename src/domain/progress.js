@@ -5,6 +5,8 @@
 //
 // Compara la sesión central (mediana) de las 3 últimas con la de las 3
 // anteriores, en el mismo día de la rutina. Así un mal día suelto no cuenta.
+// También avanza si las 3 últimas van cada vez a más y la última ya supera a las
+// 3 anteriores: son mejoras de pocas reps, que la mediana aún no enseña.
 // El peso y las reps se juntan en una sola nota por sesión (Epley con el peso
 // de trabajo), para que subir de peso y bajar de reps no parezca un retroceso.
 
@@ -79,6 +81,13 @@ export function sameMachine(points) {
 
 const middle = (points) => [...points].sort((a, b) => a.score - b.score)[Math.floor((points.length - 1) / 2)];
 
+// Las 3 últimas, si cada una mejora la anterior y no es solo recuperar lo perdido.
+function climbing(points) {
+  const [a, b, c] = points.slice(-WINDOW);
+  const best = Math.max(...points.slice(-2 * WINDOW, -WINDOW).map(p => p.score));
+  return a.score < b.score && b.score < c.score && c.score > best ? { before: a, now: c } : null;
+}
+
 const days = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
 
 /**
@@ -91,13 +100,15 @@ export function exerciseTrend(allPoints, today = new Date().toISOString().slice(
   if (!last || points.length < MIN_SESSIONS || days(last.date, today) > OLD_DAYS) {
     return { status: 'new', points, sessions: points.length };
   }
-  const now = middle(points.slice(-WINDOW));
-  const before = middle(points.slice(-2 * WINDOW, -WINDOW));
-  const pct = (now.score / before.score - 1) * 100;
+  const change = ({ before, now }) => (now.score / before.score - 1) * 100;
+  const middles = { before: middle(points.slice(-2 * WINDOW, -WINDOW)), now: middle(points.slice(-WINDOW)) };
+  const climb = change(middles) >= UP_PCT ? null : climbing(points);
+  const { before, now } = climb ?? middles;
+  const pct = change({ before, now });
   let streak = 1;
   while (streak < points.length && points[points.length - 1 - streak].kg === last.kg) streak++;
   return {
-    status: pct >= UP_PCT ? 'up' : pct <= DOWN_PCT ? 'down' : 'same',
+    status: climb || pct >= UP_PCT ? 'up' : pct <= DOWN_PCT ? 'down' : 'same',
     pct, now, before, streak, points, sessions: points.length,
   };
 }
