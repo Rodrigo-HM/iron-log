@@ -53,7 +53,7 @@ describe('perfil: tus marcas', () => {
     fireEvent.click(button('Elegir'));
     fireEvent.click(sheet().getByRole('checkbox', { name: /Press inclinado/ }));
     done();
-    expect(button(/^Press inclinado/).textContent).toMatch(/Objetivo 100 kg.*90/); // 75 × 6 → 90
+    expect(button(/^Press inclinado/).textContent).toMatch(/90 de 100 kg/); // 75 × 6 → 90
     await waitFor(() => expect(saved().marks).toEqual([{ name: 'Press inclinado', goal: 100 }]));
   });
   it('tocarla explica el cálculo y deja cambiar el objetivo o quitarla', async () => {
@@ -62,7 +62,7 @@ describe('perfil: tus marcas', () => {
     expect(sheet().getByText(/75 kg × 6/)).toBeTruthy();
     fireEvent.click(sheet().getByRole('option', { name: '90 kg' }));
     done();
-    expect(button(/^Press inclinado/).textContent).toMatch(/Objetivo conseguido/);
+    expect(button(/^Press inclinado/).textContent).toMatch(/90 kg · conseguido/);
     await waitFor(() => expect(saved().marks[0].goal).toBe(90));
     fireEvent.click(button(/^Press inclinado/));
     fireEvent.click(sheet().getByRole('button', { name: 'Quitar de tus marcas' }));
@@ -74,7 +74,7 @@ describe('perfil: tus marcas', () => {
     fireEvent.click(button(/^Press inclinado/));
     fireEvent.click(sheet().getByRole('option', { name: '90 kg' }));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    expect(button(/^Press inclinado/).textContent).toMatch(/Objetivo 100 kg/);
+    expect(button(/^Press inclinado/).textContent).toMatch(/de 100 kg/);
   });
   it('para elegir, los compuestos van arriba con sus entrenos', async () => {
     await open(undefined, [session(isoDaysAgo(1), 0, { 'Press inclinado': [[75, 6]] }), { ...session(isoDaysAgo(2), 0, { 'Curl polea': [[30, 10]] }) }]);
