@@ -7,6 +7,7 @@ import { exercisePoints, joinRenamed, routineTrends, trendsBy } from '../domain/
 import { plain } from '../domain/exercise-library';
 import { fmtKg } from '../domain/target';
 import { fmtReps, TREND, TrendRow, TrendTabs } from '../components/Trends';
+import { useBack } from '../hooks/useBack';
 import { GuideCard } from '../components/ExerciseGuide';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
@@ -239,6 +240,7 @@ function MiniChart({ title, points, value, color, stepped, unit, showDates }) {
 }
 
 function ExerciseDetail({ exerciseName, initialDay = null, routine, sessions, onBack }) {
+  useBack(true, onBack);
   const days = (routine?.days ?? [])
     .map((d, i) => ({ i, name: d.name, has: (d.exercises ?? []).some(e => e.name === exerciseName) }))
     .filter(d => d.has);

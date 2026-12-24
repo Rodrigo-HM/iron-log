@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBack } from '../../hooks/useBack';
 import { useSheet } from '../../hooks/useSheet';
 import { plain, searchExercises } from '../../domain/exercise-library';
 import { guideFor } from '../../domain/exercise-guide';
@@ -12,6 +13,7 @@ export function ExercisePicker({ onSelect, onCancel }) {
   const [query, setQuery] = useState('');
   const [showing, setShowing] = useState(null);
   const { panel, head } = useSheet(onCancel);
+  useBack(true, onCancel);
   const results = searchExercises(query);
   const isNew = query.trim() && !results.some(e => plain(e.name) === plain(query));
 

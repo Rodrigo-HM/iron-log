@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { signOut } from '../adapters/auth';
 import { hasUnsent } from '../adapters/storage';
 import { themeById } from '../domain/themes';
+import { useBack } from '../hooks/useBack';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { ThemePicker } from '../components/ThemePicker';
@@ -26,6 +27,7 @@ export function SettingsView({ sessions, routines, settings, activeRoutine, them
   const [days, setDays] = useState(null);
   const [leaving, setLeaving] = useState(false);
   const close = () => setOpen(null);
+  useBack(true, onBack);
   const set = (part) => onSettingsChange({ ...settings, ...part });
   const leave = async () => {
     setLeaving(true);
