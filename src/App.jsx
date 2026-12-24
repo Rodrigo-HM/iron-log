@@ -53,8 +53,40 @@ const brainOpts = (settings) => ({
   warmup: isOn('warmup'),
 });
 
+const Loading = () => (
+  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: 'var(--bg)', gap: 20 }}>
+    <svg width="48" height="48" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="20" fill="none" stroke="var(--border)" strokeWidth="4" />
+      <circle
+        cx="24" cy="24" r="20"
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="4"
+        strokeDasharray="30 96"
+        strokeLinecap="round"
+        style={{ transformOrigin: '24px 24px', animation: 'spin 0.9s linear infinite' }}
+      />
+    </svg>
+    <span style={{ color: 'var(--text-faint)', fontFamily: "'JetBrains Mono', monospace", fontSize: 13, letterSpacing: '0.05em' }}>IRON LOG</span>
+  </div>
+);
+
+/** Quién ha entrado. Cada cuenta tiene su propia pantalla (`key`): al cambiar no queda nada de la anterior. */
 export default function App() {
   const [user, setUser] = useState(undefined);
+
+  useEffect(() => {
+    handleAuthCallback();
+    return onUser(setUser);
+  }, []);
+  useEffect(() => { if (user === null) publishWatchMenu(null, null); }, [user]);
+
+  if (user === undefined) return <Loading />;
+  if (user === null) return <LoginView />;
+  return <Main key={user.id} user={user} />;
+}
+
+function Main({ user }) {
   const [tab, setTab] = useState(() => lastScreen().tab);
   const [sessionDayIndex, setSessionDayIndex] = useState(() => lastScreen().day);
   const [theme, setTheme] = useState(() => currentTheme());
@@ -89,11 +121,6 @@ export default function App() {
     return () => window.removeEventListener('spotify-settings-change', sync);
   }, []);
 
-  useEffect(() => {
-    handleAuthCallback();
-    return onUser(setUser);
-  }, []);
-
   const refreshRoutines = useCallback(async () => {
     const all = await getAllRoutines();
     setRoutines(all);
@@ -103,11 +130,6 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!user) {
-      setLoading(false);
-      if (!loadAppCache()) setDataRead(false);
-      return;
-    }
     coach.refresh();
     refreshPushSubscription();
     flushPendingSessions()
@@ -155,7 +177,6 @@ export default function App() {
 
   // Reintenta subir lo pendiente al volver la red o al volver a la app.
   useEffect(() => {
-    if (!user) return;
     const retry = async () => {
       if (!loadPendingSessions().length) return;
       try {
@@ -227,7 +248,7 @@ export default function App() {
     if (finished.length) showToast('Entreno del reloj guardado ✓');
   };
 
-  const ready = !!user && !loading && dataRead;
+  const ready = !loading && dataRead;
   useEffect(() => {
     if (!ready) return;
     let alive = true;
@@ -248,7 +269,6 @@ export default function App() {
   // El menú del reloj: los días de la rutina, ya preparados. Se rehace si cambia
   // algo que influye y al volver a la app (puede ser otro día).
   useEffect(() => {
-    if (user === null) { publishWatchMenu(null, null); return; }
     if (!ready || !watchRead) return;
     const publish = () => {
       try {
@@ -266,7 +286,7 @@ export default function App() {
     return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onVisible); };
     // `tab`: los interruptores de Ajustes no pasan por `settings`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, ready, watchRead, activeRoutine, sessions, settings, deload?.from, deload?.to, tab, theme]);
+  }, [ready, watchRead, activeRoutine, sessions, settings, deload?.from, deload?.to, tab, theme]);
 
   const handleSettingsChange = async (newSettings) => {
     setSettings(newSettings);
@@ -346,27 +366,7 @@ export default function App() {
     rememberScreen('home');
   };
 
-  if (user === undefined || loading || (user && !watchRead)) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: 'var(--bg)', gap: 20 }}>
-        <svg width="48" height="48" viewBox="0 0 48 48">
-          <circle cx="24" cy="24" r="20" fill="none" stroke="var(--border)" strokeWidth="4" />
-          <circle
-            cx="24" cy="24" r="20"
-            fill="none"
-            stroke="var(--accent)"
-            strokeWidth="4"
-            strokeDasharray="30 96"
-            strokeLinecap="round"
-            style={{ transformOrigin: '24px 24px', animation: 'spin 0.9s linear infinite' }}
-          />
-        </svg>
-        <span style={{ color: 'var(--text-faint)', fontFamily: "'JetBrains Mono', monospace", fontSize: 13, letterSpacing: '0.05em' }}>IRON LOG</span>
-      </div>
-    );
-  }
-
-  if (user === null) return <LoginView />;
+  if (loading || !watchRead) return <Loading />;
 
   let currentView;
   if (tab === 'session' && sessionDayIndex !== null && activeRoutine) {

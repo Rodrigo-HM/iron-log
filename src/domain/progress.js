@@ -26,7 +26,8 @@ export function sessionPoint(h, bodyWeight = 0) {
   const reps = work.reduce((a, s) => a + s.repsN, 0) / work.length;
   if (!(reps > 0)) return null;
   const load = w + (usesBodyweight(h.name) ? bodyWeight : 0);
-  return { date: h.date, workoutId: h.workoutId, kg: w, load, reps, sets: work.length, score: load * (1 + reps / 30) };
+  // Sin lastre ni peso corporal apuntado solo se pueden comparar las reps.
+  return { date: h.date, workoutId: h.workoutId, kg: w, load, reps, sets: work.length, score: (load || 1) * (1 + reps / 30) };
 }
 
 /** Sesiones de un ejercicio, de la más antigua a la más reciente. */

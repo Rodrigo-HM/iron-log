@@ -16,6 +16,8 @@ const SCOPES = [
 
 const TOKEN_KEY = 'spotify_token';
 const VERIFIER_KEY = 'spotify_verifier';
+// En la web, el login de Google también vuelve con ?code=: esto los distingue.
+const STATE = 'spotify';
 
 function getRedirectUri() {
   return isNative() ? SPOTIFY_NATIVE_REDIRECT : window.location.origin + '/';
@@ -50,6 +52,7 @@ export async function startLogin() {
     redirect_uri: getRedirectUri(),
     code_challenge_method: 'S256',
     code_challenge: challenge,
+    state: STATE,
     scope: SCOPES
   });
   const authUrl = `https://accounts.spotify.com/authorize?${params}`;
@@ -76,9 +79,7 @@ export async function handleAuthCallback() {
   if (isNative()) return false;
   const url = new URL(window.location.href);
   const code = url.searchParams.get('code');
-  // Sin verificador guardado el ?code= no es de Spotify (p. ej. el login de
-  // Google con Supabase): no se toca la URL.
-  if (!code || !localStorage.getItem(VERIFIER_KEY)) return false;
+  if (!code || url.searchParams.get('state') !== STATE) return false;
   const ok = await exchangeCode(code);
   window.history.replaceState({}, '', '/');
   return ok;
@@ -160,6 +161,7 @@ export function isLoggedIn() {
 
 export function logout() {
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(VERIFIER_KEY);
 }
 
 async function api(path, options = {}) {

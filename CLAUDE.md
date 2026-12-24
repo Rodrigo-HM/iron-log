@@ -48,6 +48,7 @@ src/
     themes.js        colores de la app: el único sitio donde se definen
   adapters/    lo de fuera, un archivo por cada cosa
     supabase.js (cliente) · auth.js (cuenta) · storage.js (entrenos, rutinas, ajustes, diario, mensajes)
+    account.js (de quién es lo guardado en este móvil: al cambiar de cuenta se borran las copias y lo que falte por subir espera a su dueño)
     backup.js (exportar e importar) · saveFile.js (guardar un archivo en Descargas)
     preferences.js (interruptores, color y última pantalla, solo en este móvil) · theme.js (pinta el color)
     watch.js · restTimer.js · restNotification.js · webPush.js · spotify.js · updater.js · nativeAuth.js
@@ -67,6 +68,8 @@ Normas (las comprueba `tests/arquitectura.test.js`):
 - `adapters` no importa pantallas.
 - Las pantallas no usan Supabase, Capacitor ni `localStorage`: se lo piden a `adapters`.
 - Al sustituir datos, primero se guarda lo nuevo y al final se borra lo que sobra: si la red falla a medias, no se pierde nada.
+- Lo que se guarde en el móvil y sea de una cuenta va en `UNSENT` o `LOCAL_COPIES` (`storage.js`): si no, pasaría a la siguiente persona que entre.
+- El inicio de sesión va con PKCE (`supabase.js`): nunca se acepta una sesión que venga hecha en un enlace.
 - Un valor se define en un solo sitio (los colores, en `themes.js`).
 - Sin sobreingeniería: nada de clases, interfaces, inyectores ni capas nuevas para algo que tiene una sola versión. Una función con un nombre claro basta.
 - Al tocar un archivo muy grande (`SessionView.jsx`, `HistoryView.jsx`), saca a `domain` la regla que estés cambiando. No hagas grandes reescrituras sin que se pidan.

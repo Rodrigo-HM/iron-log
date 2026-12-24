@@ -81,6 +81,15 @@ export function flushPendingSessions() {
   return flushing;
 }
 
+/** Sube lo que espere en el móvil. Devuelve true si queda algo, o un entreno a medias. */
+export async function hasUnsent() {
+  try {
+    await withTimeout(flushPendingSessions(), 15000);
+    await withTimeout(flushPendingCheckins(), 10000);
+  } catch {}
+  return loadPendingSessions().length > 0 || loadPendingCheckins().length > 0 || !!loadActiveSession()?.session?.exercises?.length;
+}
+
 export function withTimeout(promise, ms) {
   return Promise.race([
     promise,
@@ -264,7 +273,7 @@ export function dropLocalSessions() {
 // ───────────────────────────────────────────────────────────────────────────
 
 export const DEFAULT_SETTINGS = {
-  bodyWeight: 87,
+  bodyWeight: null, // hasta que lo apunte
   height: 0,
   phase: 'bulk',
   weeklyGoal: 4,
@@ -282,7 +291,7 @@ export async function getSettings() {
 /** Guarda solo los ajustes que se le pasen. */
 export async function saveSettings(settings) {
   const row = Object.fromEntries(Object.entries(SETTING_COLUMNS)
-    .filter(([key]) => settings[key] !== undefined).map(([key, column]) => [column, settings[key]]));
+    .filter(([key]) => (settings[key] ?? null) !== null).map(([key, column]) => [column, settings[key]]));
   if (!Object.keys(row).length) return;
   const { data: { user } } = await supabase.auth.getUser();
   const { error } = await supabase.from('settings').upsert({ user_id: user.id, ...row }, { onConflict: 'user_id' });
@@ -447,3 +456,12 @@ export async function respondCoachProposal(id, status, note) {
     .eq('id', id);
   if (error) throw error;
 }
+
+// ───────────────────────────────────────────────────────────────────────────
+//   LO DE CADA CUENTA en este móvil (account.js)
+// ───────────────────────────────────────────────────────────────────────────
+
+/** Lo que aún no está en la cuenta: no se puede perder. */
+export const UNSENT = [PENDING_SESSIONS_KEY, PENDING_CHECKINS_KEY, DIARY_TODO_KEY, ACTIVE_SESSION_KEY];
+/** Copias de lo que ya está en la cuenta. */
+export const LOCAL_COPIES = [APP_CACHE_KEY, COACH_CACHE_KEY];
