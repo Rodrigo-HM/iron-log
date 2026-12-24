@@ -12,6 +12,9 @@ const fresh = () => ({
   cleared: 0,       // veces que se le ha dicho "sin entreno"
   notificationColor: null,
   files: [],        // lo guardado en Descargas
+  hearing: null,    // el micro, escuchando: { done, fail }
+  onWords: null,
+  installed: [],    // direcciones de los APK que se han mandado instalar
 });
 export const phone = fresh();
 export const resetPhone = (over = {}) => Object.assign(phone, fresh(), over);
@@ -22,7 +25,16 @@ export function watchSends(...actions) {
   phone.listeners.forEach(fn => fn());
 }
 
+/** Lo que se va diciendo al micro, y una frase acabada ('' si hay silencio). */
+export const mumble = (text) => phone.onWords?.({ text });
+export const say = (text) => phone.hearing.done({ text });
+
 const plugins = {
+  Voice: {
+    listen: () => new Promise((done, fail) => { phone.hearing = { done, fail }; }).finally(() => { phone.hearing = null; }),
+    stop: async () => { phone.hearing?.done({ text: '' }); },
+    addListener: async (_name, fn) => { phone.onWords = fn; return { remove: () => { phone.onWords = null; } }; },
+  },
   WearBridge: {
     status: async () => ({ nodes: 1 }),
     musicStatus: async () => ({ allowed: true, playing: '' }),
@@ -47,7 +59,7 @@ const plugins = {
   },
   RestTimer: { setColor: async ({ color }) => { phone.notificationColor = color; } },
   FileSaver: { save: async ({ name, text }) => { phone.files.push({ name, text }); } },
-  AppUpdater: { info: async () => ({ versionName: `1.0.${phone.versionCode}`, versionCode: phone.versionCode }) },
+  AppUpdater: { info: async () => ({ versionName: `1.0.${phone.versionCode}`, versionCode: phone.versionCode }), install: async ({ url }) => { phone.installed.push(url); return { status: 'installing' }; } },
 };
 
 /** El botón (o el gesto) de atrás del móvil. */

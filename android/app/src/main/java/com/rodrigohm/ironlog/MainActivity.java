@@ -36,6 +36,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(WearBridgePlugin.class);
         registerPlugin(FileSaverPlugin.class);
+        registerPlugin(VoicePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 

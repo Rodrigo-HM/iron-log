@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkForUpdate } from '../../src/adapters/updater';
-import { resetPhone } from '../fakes/capacitor';
+import { checkForUpdate, installUpdate } from '../../src/adapters/updater';
+import { phone, resetPhone } from '../fakes/capacitor';
 
 vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
 
@@ -29,12 +29,37 @@ describe('versiones nuevas', () => {
     minutes(6);
     expect((await checkForUpdate()).available).toBe(true);
   });
-  it('si ya sabe que hay una nueva, no pregunta cada vez', async () => {
+  it('si salen varias seguidas, ofrece la última y no la que vio antes', async () => {
     published.push(release(63));
+    expect((await checkForUpdate()).latest.versionCode).toBe(163);
+    published.push(release(64), release(65));
+    minutes(5);
     await checkForUpdate();
-    minutes(60);
-    expect((await checkForUpdate()).available).toBe(true);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(1); // recién mirado: no pregunta otra vez
+    minutes(6);
+    expect((await checkForUpdate()).latest.versionCode).toBe(165);
+  });
+  it('al pulsar Actualizar instala la última que haya en ese momento', async () => {
+    published.push(release(63));
+    const { latest } = await checkForUpdate();
+    published.push(release(64));
+    await installUpdate(latest);
+    expect(phone.installed).toEqual(['movil-64']);
+  });
+  it('si en ese momento no puede mirar, instala la que ya conocía', async () => {
+    published.push(release(63));
+    const { latest } = await checkForUpdate();
+    fetch.mockRejectedValue(new Error('sin red'));
+    await installUpdate(latest);
+    expect(phone.installed).toEqual(['movil-63']);
+  });
+  it('con cientos de versiones publicadas también encuentra la última', async () => {
+    const all = Array.from({ length: 450 }, (_, i) => release(i + 1));
+    fetch.mockImplementation(async (url) => {
+      const page = Number(new URL(url).searchParams.get('page'));
+      return { ok: true, json: async () => all.slice((page - 1) * 100, page * 100) };
+    });
+    expect((await checkForUpdate()).latest.versionCode).toBe(550);
   });
   it('«Buscar» pregunta siempre', async () => {
     await checkForUpdate();
