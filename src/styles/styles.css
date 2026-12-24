@@ -2190,7 +2190,8 @@ input[type="checkbox"]:checked::after {
 .home-months text { fill: #a8a8a8; font-size: 12px; text-anchor: middle; }
 
 /* Entrenador */
-.coach-card { display: flex; flex-direction: column; border-color: rgba(var(--accent-rgb), 0.45); background: linear-gradient(160deg, rgba(var(--accent-rgb), 0.16), var(--surface) 60%); padding: 20px; }
+.coach-card { border-color: rgba(var(--accent-rgb), 0.45); background: linear-gradient(160deg, rgba(var(--accent-rgb), 0.16), var(--surface) 60%); padding: 20px; }
+.coach-card-open { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .coach-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 13px; font-weight: 700; color: var(--accent); }
 .coach-card .coach-msg-title { margin: 0; font-size: 21px; font-weight: 800; line-height: 1.25; }
 .coach-card-text { margin-top: 10px; color: #d0d0d0; }
@@ -2207,7 +2208,6 @@ input[type="checkbox"]:checked::after {
 .coach-kind { font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .06em; }
 .coach-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: auto; }
 .coach-msg-title { font-weight: 700; font-size: 15px; margin-top: 4px; }
-.coach-msg-preview { font-size: 13px; color: var(--text-dim); margin-top: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .coach-body { font-size: 14px; line-height: 1.5; margin-top: 6px; color: var(--text); }
 .coach-body p { margin: 0 0 8px; }
 .coach-body > :last-child { margin-bottom: 0; }
@@ -2249,9 +2249,49 @@ input[type="checkbox"]:checked::after {
 .coach-btn.accept.chosen { background: var(--green); color: #000; border-color: var(--green); }
 .coach-btn.reject.chosen { background: var(--red); color: #000; border-color: var(--red); }
 .coach-btn.accept:not(.chosen) { border-color: rgba(74, 222, 128, 0.5); }
-.coach-back { background: none; border: 0; color: var(--text-dim); font: inherit; font-size: 14px; padding: 4px 0; cursor: pointer; }
-.coach-page-title { margin: 6px 0 14px; font-size: 22px; }
 .coach-empty { color: var(--text-dim); font-size: 14px; line-height: 1.5; }
+
+/* Chat con el entrenador */
+.coach-ask { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 50px; margin-top: 16px; padding: 0 6px 0 16px; border: 1px solid rgba(var(--accent-rgb), 0.45); border-radius: 25px; background: rgba(0, 0, 0, 0.45); color: #b4b4b4; font: inherit; text-align: left; cursor: pointer; }
+.coach-ask.is-new { color: var(--text); font-weight: 700; }
+.coach-ask .chat-ring { margin-right: 8px; }
+.chat-send { display: flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #0a0a0a; cursor: pointer; }
+.chat-send:disabled { background: #3a3a3a; color: #8d8d8d; }
+.chat-ring { flex: none; box-sizing: border-box; width: 24px; height: 24px; border: 4px solid #444; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+.chat { position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; background: var(--bg); font-size: 15.5px; line-height: 1.45; }
+.chat-head { display: flex; align-items: center; gap: 6px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px 8px; border-bottom: 1px solid var(--border); }
+.chat-head h2 { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.2; }
+.chat-head small { font-size: 13px; color: #a3a3a3; }
+.chat-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; }
+.chat-thread { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
+.chat-thread > * { flex: none; }
+.chat .coach-msg { margin: 0; padding: 13px 14px; border-radius: 16px; }
+.chat .coach-msg:not(.is-proposal) { border-color: rgba(var(--accent-rgb), 0.4); background: linear-gradient(160deg, rgba(var(--accent-rgb), 0.14), var(--surface) 160px); }
+.chat .coach-msg-meta { font-size: 13px; color: #a8a8a8; text-transform: none; }
+.chat .coach-kind { color: var(--accent); letter-spacing: 0; text-transform: none; }
+.chat .is-proposal .coach-kind { color: var(--yellow); }
+.chat .coach-msg-title { font-size: 15.5px; }
+.chat .coach-body { font-size: 15px; }
+.chat-thread:not(:has(.chat-hello)) > :first-child { margin-top: auto; }
+.chat-day { align-self: center; margin-top: 4px; font-size: 13px; color: #8d8d8d; }
+.chat-me { align-self: flex-end; max-width: 82%; box-sizing: border-box; padding: 11px 15px; border-radius: 20px 20px 6px 20px; background: var(--accent); color: #0a0a0a; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-coach { align-self: flex-start; max-width: 90%; box-sizing: border-box; padding: 13px 16px; border-radius: 20px 20px 20px 6px; background: var(--surface-2); overflow-wrap: anywhere; }
+.chat-coach p { margin: 0 0 8px; }
+.chat-coach .coach-body { margin: 0; font-size: 15.5px; }
+.chat-thinking { display: flex; align-items: center; gap: 12px; }
+.chat-thinking small { display: block; font-size: 13px; color: #a3a3a3; }
+.chat-link { min-height: 32px; padding: 0; border: 0; background: none; color: #b4b4b4; font: inherit; text-decoration: underline; cursor: pointer; }
+.chat-saved { align-self: flex-start; display: flex; align-items: center; gap: 10px; max-width: 90%; box-sizing: border-box; padding: 8px 14px; border: 1px dashed #4a4a4a; border-radius: 14px; font-size: 14px; color: #c4c4c4; }
+.chat-saved small { display: block; font-size: 13px; font-weight: 700; color: var(--text); }
+.chat-saved > span { flex: 1; }
+.chat-saved svg { flex: none; color: var(--green); }
+.chat-hello { margin-top: 10px; }
+.chat-hello h3 { margin: 0 0 8px; font-size: 24px; font-weight: 800; line-height: 1.2; }
+.chat-hello p { margin: 0 0 18px; color: #b8b8b8; }
+.chat-hello button { display: block; width: 100%; margin-top: 10px; padding: 14px 16px; border: 0; border-radius: 16px; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.chat-write { display: flex; align-items: flex-end; gap: 8px; margin: 10px 12px calc(12px + env(safe-area-inset-bottom)); padding: 6px 6px 6px 18px; border-radius: 25px; background: var(--surface-2); }
+.chat-write textarea { flex: 1; min-width: 0; max-height: 130px; padding: 8px 0; border: 0; outline: none; resize: none; background: none; color: var(--text); font: inherit; font-size: 16px; line-height: 22px; }
+.chat-write textarea::placeholder { color: #9a9a9a; }
 
 /* ── Entreno completado ─────────────────────────────────────────────── */
 .done-page { padding-bottom: 40px; }

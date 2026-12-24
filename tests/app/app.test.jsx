@@ -441,3 +441,17 @@ describe('Inicio', () => {
     expect(document.querySelector('.profile')).toBeTruthy();
   });
 });
+
+describe('chat con el entrenador', () => {
+  it('se entra desde Inicio, ocupa la pantalla y el atrás del móvil vuelve', async () => {
+    db.tables.coach_messages = [{ id: 1, user_id: 'u1', kind: 'info', title: 'Hola', body: 'Texto.', created_at: '2026-01-05T08:00:00Z', read_at: 'x' }];
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pregúntame lo que quieras' }, soon));
+    screen.getByLabelText('Mensaje para tu entrenador');
+    expect(document.querySelector('.app-header')).toBeNull();
+    expect(document.querySelector('.tab-bar')).toBeNull();
+    act(() => { pressBack(); });
+    await screen.findByRole('button', { name: 'Pregúntame lo que quieras' }, soon);
+    expect(document.querySelector('.tab-bar')).not.toBeNull();
+  });
+});

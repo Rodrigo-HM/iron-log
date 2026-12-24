@@ -13,7 +13,8 @@ import { RoutinesView } from './views/RoutinesView';
 import { LoginView } from './views/LoginView';
 import { SpotifyMiniPlayer } from './components/SpotifyMiniPlayer';
 import { UpdateBanner } from './components/UpdateBanner';
-import { CoachCard, CoachView, useCoachMessages } from './components/Coach';
+import { CoachCard, useCoachMessages } from './components/Coach';
+import { CoachView, useCoachChat } from './components/CoachChat';
 import { deloadWeek } from './domain/deload';
 import { DiaryTodoCard } from './components/DiaryTodo';
 import { handleAuthCallback } from './adapters/spotify';
@@ -108,6 +109,8 @@ function Main({ user }) {
   const [spotifyEnabled, setSpotifyEnabledState] = useState(() => isOn('spotify'));
   const { toast, showToast, hideToast } = useToast();
   const coach = useCoachMessages();
+  const coachChat = useCoachChat(coach.refresh);
+  const [coachStart, setCoachStart] = useState('read');
   const deload = deloadWeek(coach.messages); // semana de descarga aceptada, o null
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
@@ -372,6 +375,10 @@ function Main({ user }) {
   // Entrenando no hay barra: se sale con «← Atrás» o con el atrás del móvil, y el entreno sigue.
   const inSession = tab === 'session' && sessionDayIndex !== null && !!activeRoutine;
   useBack(inSession, handleBackFromSession);
+  const inCoach = tab === 'coach';
+  const handleOpenCoach = (start) => { setCoachStart(start); setTab('coach'); rememberScreen('coach'); };
+  const handleBackFromCoach = () => { setTab('home'); rememberScreen('home'); };
+  useBack(inCoach, handleBackFromCoach);
 
   if (loading || !watchRead) return <Loading />;
 
@@ -417,18 +424,20 @@ function Main({ user }) {
       >
         <UpdateBanner showToast={showToast} />
         <DiaryTodoCard sessions={sessions} showToast={showToast} onSaved={() => refreshSessions().catch(() => {})} />
-        <CoachCard messages={coach.messages} onOpen={() => { setTab('coach'); rememberScreen('coach'); }} />
+        <CoachCard messages={coach.messages} chat={coachChat.chat} onOpen={handleOpenCoach} />
       </HomeView>
     );
-  } else if (tab === 'coach') {
+  } else if (inCoach) {
     currentView = (
       <CoachView
         messages={coach.messages}
         setMessages={coach.setMessages}
         refresh={coach.refresh}
+        chat={coachChat}
+        start={coachStart}
         data={{ sessions, routine: activeRoutine, bodyWeight: parseFloat(String(settings.bodyWeight ?? '').replace(',', '.')) || 0 }}
         showToast={showToast}
-        onBack={() => { setTab('home'); rememberScreen('home'); }}
+        onBack={handleBackFromCoach}
       />
     );
   } else if (tab === 'history') {
@@ -460,10 +469,10 @@ function Main({ user }) {
 
   return (
     <>
-      <Header />
+      {!inCoach && <Header />}
       {currentView}
       {inSession && spotifyEnabled && <SpotifyMiniPlayer />}
-      {!inSession && (
+      {!inSession && !inCoach && (
         <TabBar active={tab} onChange={handleTabChange}>
           <WorkoutDisc
             days={activeRoutine?.days ?? []}

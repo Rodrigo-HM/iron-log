@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { CoachCard, CoachView, useCoachMessages } from '../../src/components/Coach';
+import { CoachCard, useCoachMessages } from '../../src/components/Coach';
+import { CoachView } from '../../src/components/CoachChat';
 import { deloadWeek } from '../../src/domain/deload';
 import { db, resetDb } from '../fakes/supabase';
 import { isoDaysAgo, ROUTINE, same, session } from '../fakes/training';
@@ -10,12 +11,13 @@ vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
 
 const msg = (over) => ({ kind: 'info', title: 'Hola', body: 'Texto.', status: null, read_at: '2026-01-01', created_at: '2026-01-05T08:00:00Z', ref_date: null, proposal_ref: null, response_note: null, responded_at: null, applied_note: null, ...over });
 const PROPOSAL = msg({ kind: 'proposal', title: 'Subir el descanso', status: 'pending', proposal_ref: 'x-1' });
+const NO_CHAT = { chat: null };
 let toast, card;
 
 function Screen() {
   const coach = useCoachMessages();
-  if (card) return <CoachCard messages={coach.messages} onOpen={card} />;
-  return coach.messages.length || db.empty ? <CoachView {...coach} data={{ sessions: SESSIONS, routine: ROUTINE, bodyWeight: 80 }} showToast={toast} onBack={() => {}} /> : null;
+  if (card) return <CoachCard messages={coach.messages} chat={null} onOpen={card} />;
+  return coach.messages.length || db.empty ? <CoachView {...coach} chat={NO_CHAT} start="read" data={{ sessions: SESSIONS, routine: ROUTINE, bodyWeight: 80 }} showToast={toast} onBack={() => {}} /> : null;
 }
 const SESSIONS = [session(isoDaysAgo(3), 0, { 'Press inclinado': same(3, 60, 9, 'hard') })];
 const open = async (...messages) => { resetDb({ coach_messages: messages }); localStorage.clear(); const v = render(<Screen />); await act(async () => {}); return v; };
@@ -27,7 +29,7 @@ beforeEach(() => { toast = vi.fn(); card = null; db.empty = false; });
 describe('propuestas', () => {
   it('aceptar con un comentario lo guarda y lo deja dicho', async () => {
     await open(PROPOSAL);
-    screen.getByText('Esperan tu respuesta');
+    screen.getByText('Pendiente de tu respuesta');
     fireEvent.change(screen.getByPlaceholderText(/Comentario/), { target: { value: '  mejor 90 s ' } });
     await click('Aceptar');
     expect(row()).toMatchObject({ status: 'accepted', response_note: 'mejor 90 s' });
@@ -75,13 +77,15 @@ describe('mensajes', () => {
     await waitFor(() => expect(document.querySelectorAll('.coach-dot')).toHaveLength(0));
   });
 
-  it('solo sale abierto el último; los demás, plegados con su primera frase', async () => {
+  it('como en un chat: el último abajo y abierto; los demás, plegados', async () => {
     await open(msg({ title: 'Nuevo', created_at: '2026-01-06' }), msg({ title: 'Viejo', body: '### Press\n60×8 @9 · 60×7 @10\n- **Sube** el descanso' }));
     const items = [...document.querySelectorAll('.coach-msg-toggle')];
-    expect(items.map(b => b.getAttribute('aria-expanded'))).toEqual(['true', 'false']);
-    expect(items[1].querySelector('.coach-msg-preview').textContent).toBe('Sube el descanso');
-    fireEvent.click(items[1]);
-    expect(items[1].getAttribute('aria-expanded')).toBe('true');
+    expect(items.map(b => b.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+    expect(items.map(b => b.querySelector('.coach-msg-title').textContent)).toEqual(['Viejo', 'Nuevo']);
+    expect(document.body.textContent).not.toContain('Sube el descanso');
+    fireEvent.click(items[0]);
+    expect(items[0].getAttribute('aria-expanded')).toBe('true');
+    expect(document.body.textContent).toContain('Sube el descanso');
   });
 
   it('las series salen como fichas con su esfuerzo; el resto, como texto', async () => {
@@ -124,8 +128,8 @@ describe('tarjeta de Inicio', () => {
     expect(b.textContent).toContain('2 nuevos');
     expect(b.textContent).toContain('2 propuestas esperan');
     expect(b.querySelector('.coach-msg-title').textContent).toBe('Último');
-    fireEvent.click(b);
-    expect(card).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Leer y responder/ }));
+    expect(card).toHaveBeenCalledWith('read');
   });
   it('enseña la primera frase y el primer consejo del último', async () => {
     card = vi.fn();
