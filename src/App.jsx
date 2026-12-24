@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { Header } from './components/Header';
 import { TabBar } from './components/TabBar';
+import { WorkoutDisc } from './components/WorkoutDisc';
+import { useBack } from './hooks/useBack';
 import { Toast, useToast } from './components/Toast';
 import { HomeView } from './views/HomeView';
 import { SessionView } from './views/SessionView';
@@ -306,19 +308,17 @@ function Main({ user }) {
   };
 
   const handleTabChange = (newTab) => {
-    let dayIdx = null;
-    if (newTab === 'session') {
-      const active = loadActiveSession();
-      if (active?.session?.exercises?.length && active.dayIndex != null) {
-        dayIdx = active.dayIndex;
-      } else {
-        const totalDays = activeRoutine?.days?.length ?? 0;
-        dayIdx = getNextWorkoutDayIndex(sessions, totalDays);
-      }
-    }
-    setSessionDayIndex(dayIdx);
+    setSessionDayIndex(null);
     setTab(newTab);
-    rememberScreen(newTab, dayIdx);
+    rememberScreen(newTab);
+  };
+
+  // El disco de la barra: el entreno en curso o, si no hay, el que toca.
+  const nextDayIndex = getNextWorkoutDayIndex(sessions, activeRoutine?.days?.length ?? 0);
+  const handleOpenNext = () => {
+    if (!activeRoutine?.days?.length) { handleTabChange('routines'); return; }
+    const active = loadActiveSession();
+    handleOpenWorkout(active?.session?.exercises?.length && active.dayIndex != null ? active.dayIndex : nextDayIndex);
   };
 
   const handleOpenWorkout = (dayIndex) => {
@@ -366,10 +366,14 @@ function Main({ user }) {
     rememberScreen('home');
   };
 
+  // Entrenando no hay barra: se sale con «← Atrás» o con el atrás del móvil, y el entreno sigue.
+  const inSession = tab === 'session' && sessionDayIndex !== null && !!activeRoutine;
+  useBack(inSession, handleBackFromSession);
+
   if (loading || !watchRead) return <Loading />;
 
   let currentView;
-  if (tab === 'session' && sessionDayIndex !== null && activeRoutine) {
+  if (inSession) {
     const day = activeRoutine.days[sessionDayIndex];
     const today = new Date().toISOString().split('T')[0];
     const saved = sessions.find(
@@ -381,8 +385,11 @@ function Main({ user }) {
     const existingSession = again ? undefined : saved;
     currentView = (
       <SessionView
-        key={sessionKey}
+        key={`${sessionKey}-${sessionDayIndex}`}
         day={day}
+        days={activeRoutine.days}
+        nextDayIndex={nextDayIndex}
+        onPickDay={handleOpenWorkout}
         dayIndex={sessionDayIndex}
         sessions={sessions}
         settings={settings}
@@ -457,8 +464,17 @@ function Main({ user }) {
     <>
       <Header />
       {currentView}
-      {tab === 'session' && sessionDayIndex !== null && spotifyEnabled && <SpotifyMiniPlayer />}
-      <TabBar active={tab} onChange={handleTabChange} />
+      {inSession && spotifyEnabled && <SpotifyMiniPlayer />}
+      {!inSession && (
+        <TabBar active={tab} onChange={handleTabChange}>
+          <WorkoutDisc
+            day={activeRoutine?.days?.[nextDayIndex]}
+            dayIndex={nextDayIndex}
+            trainedToday={sessions.some(s => s.date === new Date().toISOString().split('T')[0])}
+            onClick={handleOpenNext}
+          />
+        </TabBar>
+      )}
       <Toast message={toast.message} show={toast.show} onHide={hideToast} />
     </>
   );

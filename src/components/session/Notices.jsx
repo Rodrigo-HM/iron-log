@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import { fmtKg } from '../../domain/target';
-import { lastSummary } from '../../domain/session';
+import { lastSummary, restLabel } from '../../domain/session';
 
 export function ExerciseTarget({ exDef, deloadSets }) {
   const label = exDef.scheme === 'topback'
-    ? `Top ${exDef.topReps[0]}-${exDef.topReps[1]} · Back ${exDef.backReps[0]}-${exDef.backReps[1]} × ${exDef.backSets} · Descanso ${Math.round((exDef.restBetweenSets ?? 150) / 60)}min`
-    : `${deloadSets ?? exDef.sets ?? '?'} × ${exDef.reps[0]}-${exDef.reps[1]} reps · Descanso ${Math.round((exDef.restBetweenSets ?? 120) / 60)}min`;
+    ? `Top ${exDef.topReps[0]}-${exDef.topReps[1]} · Back ${exDef.backReps[0]}-${exDef.backReps[1]} × ${exDef.backSets} · Descanso ${restLabel(exDef.restBetweenSets ?? 150)}`
+    : `${deloadSets ?? exDef.sets ?? '?'} × ${exDef.reps[0]}-${exDef.reps[1]} reps · Descanso ${restLabel(exDef.restBetweenSets ?? 120)}`;
   return <div className="exercise-target">{label}</div>;
 }
 

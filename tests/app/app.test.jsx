@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
 import { startTheme } from '../../src/adapters/theme';
+import { adjustRest, cancelRest, getRest } from '../../src/adapters/restTimer';
 import { db, resetDb } from '../fakes/supabase';
-import { phone, resetPhone, watchSends } from '../fakes/capacitor';
+import { phone, pressBack, resetPhone, watchSends } from '../fakes/capacitor';
 import { isoDaysAgo, ROUTINE, same, session } from '../fakes/training';
 
 vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
+vi.mock('@capacitor/app', () => import('../fakes/capacitor'));
 vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
 // La canción y las gráficas no se prueban aquí (jsdom no dibuja).
 vi.mock('../../src/components/SpotifyMiniPlayer', () => ({ SpotifyMiniPlayer: () => null }));
@@ -28,7 +30,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => [] }));
   window.scrollTo = () => {};
   Element.prototype.scrollIntoView = () => {};
-  return () => vi.unstubAllGlobals();
+  return async () => { await cancelRest(); vi.unstubAllGlobals(); };
 });
 
 const soon = { timeout: 4000 };
@@ -139,7 +141,7 @@ describe('pantallas', () => {
   it('se abren todas sin fallar', async () => {
     await open();
     expect(await screen.findByText('Empuje', {}, soon)).toBeTruthy();
-    for (const name of ['Progreso', 'Rutinas', 'Perfil', 'Inicio', 'Hoy']) {
+    for (const name of ['Progreso', 'Rutinas', 'Perfil', 'Inicio', 'Entrenar']) {
       tab(name);
       expect(document.body.textContent.length, name).toBeGreaterThan(100);
     }
@@ -151,5 +153,136 @@ describe('pantallas', () => {
     render(<App />);
     expect(await screen.findByPlaceholderText('Email', {}, soon)).toBeTruthy();
     expect(button('Entrar')).toBeTruthy();
+  });
+});
+
+describe('el disco del centro', () => {
+  const disc = () => document.querySelector('.tab-disc');
+  const bar = () => document.querySelector('.tab-bar');
+  const saved = () => JSON.parse(localStorage.getItem('iron_log_active_session'));
+  // Un entreno del móvil con la primera serie hecha y el descanso en marcha.
+  const training = async () => {
+    await open();
+    fireEvent.click(disc());
+    fireEvent.click(button('Iniciar entrenamiento'));
+    const cells = () => document.querySelectorAll('.exercise-card')[0].querySelectorAll('.set-block')[0];
+    for (const [i, v] of [[0, '100'], [1, '7']]) {
+      const cell = () => cells().querySelectorAll('.set-input')[i];
+      fireEvent.click(cell());
+      fireEvent.change(cell(), { target: { value: v } });
+      fireEvent.blur(cell());
+    }
+    fireEvent.click(within(cells()).getByText(/Justo/));
+    fireEvent.click(cells().querySelector('.set-done-btn'));
+  };
+
+  it('lleva grabado el entreno que toca y lo abre; dentro no hay barra', async () => {
+    await open();
+    expect(disc().textContent).toMatch(/Pierna.*Entrenar/);
+    fireEvent.click(disc());
+    expect(title()).toBe('Pierna');
+    expect(bar()).toBeNull();
+    fireEvent.click(button('← Atrás'));
+    expect(bar()).toBeTruthy();
+  });
+
+  it('al salir descansando enseña la cuenta atrás en cualquier pantalla y vuelve al entreno', async () => {
+    await training();
+    fireEvent.click(button('← Atrás'));
+    expect(disc().textContent).toMatch(/[23]:\d\d.*Descanso/);
+    tab('Perfil');
+    expect(disc().textContent).toMatch(/Descanso/);
+    fireEvent.click(disc());
+    expect(title()).toBe('Pierna');
+    expect(document.querySelector('.rest-timer')).toBeTruthy();
+  });
+
+  it('sin descanso, la serie que toca', async () => {
+    await training();
+    fireEvent.click(button('Saltar'));
+    fireEvent.click(button('← Atrás'));
+    await waitFor(() => expect(disc().textContent).toMatch(/2\/3.*Te toca/), soon);
+  });
+
+  it('un descanso saltado desde fuera (la notificación) no vuelve al entrar', async () => {
+    await training();
+    fireEvent.click(button('← Atrás'));
+    await act(async () => { await adjustRest(-600); });
+    await waitFor(() => expect(disc().textContent).toMatch(/Te toca/), soon);
+    fireEvent.click(disc());
+    expect(document.querySelector('.rest-timer')).toBeNull();
+  });
+
+  it('si se suma tiempo desde fuera, al entrar se conserva', async () => {
+    await training();
+    fireEvent.click(button('← Atrás'));
+    const before = getRest().endAt;
+    await act(async () => { await adjustRest(30); });
+    fireEvent.click(disc());
+    expect(getRest().endAt).toBe(before + 30000);
+    await waitFor(() => expect(saved().timer.endAt).toBe(before + 30000), soon);
+  });
+
+  it('ya entrenado hoy: apagado, con el siguiente', async () => {
+    db.tables.sessions.push({ id: 'x', user_id: 'u1', date: TODAY, workout_id: 1, exercises: HISTORY[1].exercises });
+    await open();
+    await waitFor(() => expect(disc().textContent).toMatch(/Tirón.*Siguiente/), soon);
+    expect(disc().className).toMatch(/off/);
+  });
+
+  it('sin rutina activa, lleva a Rutinas', async () => {
+    db.tables.routines = [];
+    await open();
+    fireEvent.click(await waitFor(disc, soon));
+    expect(document.body.textContent).toMatch(/Mis rutinas/i);
+    expect(bar()).toBeTruthy();
+  });
+
+  it('el atrás del móvil sale del entreno sin perderlo; con un panel abierto, solo cierra el panel', async () => {
+    await training();
+    fireEvent.click(button('Ajustes del entreno'));
+    act(() => pressBack());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(title()).toBe('Pierna');
+    act(() => pressBack());
+    expect(title()).toBeNull();
+    expect(saved().session.exercises[0].sets[0]).toMatchObject({ kg: '100', reps: '7' });
+    act(() => pressBack()); // en Inicio no hace nada
+    expect(disc().textContent).toMatch(/Descanso/);
+  });
+
+  it('el atrás del móvil cierra «¿Descartar sesión?» sin descartar', async () => {
+    await training();
+    fireEvent.click(button('Descartar sesión'));
+    act(() => pressBack());
+    expect(document.querySelector('.deload-modal')).toBeNull();
+    expect(title()).toBe('Pierna');
+  });
+});
+
+describe('elegir otro entreno sin salir de la pantalla', () => {
+  const pick = () => screen.queryByRole('button', { name: /cambiar de entreno/ });
+
+  it('antes de empezar, el nombre abre los demás días y se cambia al tocar uno', async () => {
+    await open();
+    fireEvent.click(document.querySelector('.tab-disc'));
+    fireEvent.click(pick());
+    const days = within(screen.getByRole('dialog')).getAllByRole('radio');
+    expect(days.map(d => d.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+    expect(days.map(d => d.textContent)).toEqual([expect.stringMatching(/Empuje/), expect.stringMatching(/Pierna.*Te toca/), expect.stringMatching(/Tirón/)]);
+    fireEvent.click(days[2]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(title()).toBe('Tirón');
+    expect(document.querySelectorAll('.exercise-card')[0].textContent).toMatch(/Remo/);
+    fireEvent.click(button('Iniciar entrenamiento'));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('iron_log_active_session')).dayIndex).toBe(2), soon);
+  });
+
+  it('empezado ya no se puede cambiar', async () => {
+    await open();
+    fireEvent.click(document.querySelector('.tab-disc'));
+    fireEvent.click(button('Iniciar entrenamiento'));
+    expect(pick()).toBeNull();
+    expect(title()).toBe('Pierna');
   });
 });

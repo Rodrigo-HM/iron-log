@@ -404,6 +404,13 @@ export function loadActiveSession() {
   }
 }
 
+/** El descanso del entreno en curso ha acabado (o se ha saltado) con su pantalla cerrada. */
+export function endSavedRest() {
+  const saved = loadActiveSession();
+  if (!saved?.timer) return;
+  try { localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify({ ...saved, timer: null })); } catch {}
+}
+
 export function clearActiveSession() {
   try {
     localStorage.removeItem(ACTIVE_SESSION_KEY);

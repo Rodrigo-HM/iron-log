@@ -98,3 +98,21 @@ describe('textos', () => {
     expect(S.nextSetBody(null)).toBe('');
   });
 });
+
+describe('volver al entreno', () => {
+  const T = 1_800_000_000_000;
+  it('el tiempo que se ha estado en otra pantalla también cuenta', () => {
+    expect(S.resumedElapsed({ elapsed: 600, savedAt: T - 90_000 }, T)).toBe(690);
+  });
+  it('sin saber cuándo se salió, o con el reloj del móvil cambiado, se queda como estaba', () => {
+    expect(S.resumedElapsed({ elapsed: 600 }, T)).toBe(600);
+    expect(S.resumedElapsed({ elapsed: 600, savedAt: T + 5000 }, T)).toBe(600);
+    expect(S.resumedElapsed({}, T)).toBe(0);
+  });
+});
+
+describe('descanso de un ejercicio, escrito', () => {
+  it('minutos justos, con segundos o solo segundos', () => {
+    expect([180, 135, 150, 90, 45].map(S.restLabel)).toEqual(['3min', '2:15', '2:30', '1:30', '45s']);
+  });
+});

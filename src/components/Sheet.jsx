@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useBack } from '../hooks/useBack';
 import { useSheet } from '../hooks/useSheet';
 
 /** Panel que sube desde abajo. Tocar fuera, Escape o arrastrarlo hacia abajo cierran con `onClose`; el botón grande, con `onDone`. */
 export function Sheet({ title, sub, children, onClose, onDone = onClose, done = 'Listo' }) {
   const { panel, head } = useSheet(onClose);
+  useBack(true, onClose);
   useEffect(() => {
     const before = document.activeElement;
     panel.current?.focus();

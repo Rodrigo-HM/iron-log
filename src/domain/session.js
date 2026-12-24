@@ -173,3 +173,16 @@ export function nextSetBody(next) {
     .filter(Boolean).join(' · ');
 }
 
+
+/** Descanso de un ejercicio: "3min", "2:15", "45s". */
+export function restLabel(seconds) {
+  const min = Math.floor(seconds / 60), s = seconds % 60;
+  if (!min) return `${s}s`;
+  return s ? `${min}:${String(s).padStart(2, '0')}` : `${min}min`;
+}
+
+/** Duración al volver a un entreno en curso: fuera de su pantalla el tiempo sigue. */
+export function resumedElapsed(saved, now) {
+  const away = saved.savedAt ? Math.max(0, Math.floor((now - saved.savedAt) / 1000)) : 0;
+  return (saved.elapsed ?? 0) + away;
+}
