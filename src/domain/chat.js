@@ -4,6 +4,7 @@
 const MINUTE = 60000;
 const LATE = 4 * MINUTE;      // suele tardar medio minuto: a partir de aquí, algo ha fallado
 const GIVE_UP = 15 * MINUTE;
+export const MAX_LENGTH = 1000; // el mismo límite que la tabla
 
 const waited = (row, now) => now - Date.parse(row.asked_at);
 
@@ -28,6 +29,9 @@ export function chatBrief(chat, now) {
 
 /** La propuesta que salió de esa pregunta, o null. */
 export const chatProposal = (row, messages) => messages.find(m => m.proposal_ref === `chat-${row.id}`) ?? null;
+
+/** Lo escrito más lo dictado. */
+export const addText = (...parts) => parts.map(p => p.trim()).filter(Boolean).join(' ').slice(0, MAX_LENGTH);
 
 const localDay = (iso) => {
   const d = new Date(iso);

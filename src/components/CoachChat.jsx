@@ -10,7 +10,8 @@ import {
   respondCoachProposal,
   retryCoachChat,
 } from '../adapters/storage';
-import { chatState, nextCheck, timeline } from '../domain/chat';
+import { canDictate, dictate, stopDictation } from '../adapters/voice';
+import { addText, chatState, MAX_LENGTH, nextCheck, timeline } from '../domain/chat';
 import { Body, fmtDate, Message } from './Coach';
 import { Icon } from './Icon';
 
@@ -103,29 +104,49 @@ function Exchange({ row, proposal, onRetry, onForget, onRespond }) {
   );
 }
 
-function Composer({ text, onText, onSend, field, focus }) {
+function Composer({ text, onText, onSend, field, focus, showToast }) {
   const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const latest = useRef(text);
+  latest.current = text;
+  const dictation = useRef(null);
+  useEffect(() => stopDictation, []);
+  const talk = () => {
+    setListening(true);
+    dictation.current = dictate(said => { latest.current = addText(text, said); onText(latest.current); })
+      .catch(err => showToast?.(err?.message ?? 'No se ha podido escuchar'))
+      .finally(() => setListening(false));
+  };
   useEffect(() => {
     const el = field.current;
     el.style.height = 'auto';
     if (el.scrollHeight) el.style.height = `${el.scrollHeight}px`;
-  }, [text, field]);
+    if (listening) el.scrollTop = el.scrollHeight;
+  }, [text, field, listening]);
   const send = async () => {
     setBusy(true);
-    try { await onSend(text.trim()); } finally { setBusy(false); }
+    stopDictation();
+    await dictation.current;
+    try { await onSend(latest.current.trim()); } finally { setBusy(false); }
   };
   return (
     <div className="chat-write">
       <textarea
         ref={field}
         rows={1}
-        maxLength={1000}
+        maxLength={MAX_LENGTH}
+        readOnly={listening}
         value={text}
         autoFocus={focus}
         aria-label="Mensaje para tu entrenador"
-        placeholder="Pregunta o cuenta algo"
+        placeholder={listening ? 'Te escucho…' : 'Pregunta o cuenta algo'}
         onChange={e => onText(e.target.value)}
       />
+      {canDictate() && (
+        <button className={`chat-mic${listening ? ' is-on' : ''}`} aria-label={listening ? 'Parar de dictar' : 'Dictar'} onClick={listening ? stopDictation : talk}>
+          <Icon name={listening ? 'stop' : 'mic'} />
+        </button>
+      )}
       <button className="chat-send" aria-label="Enviar" disabled={busy || !text.trim()} onClick={send}><Icon name="send" /></button>
     </div>
   );
@@ -224,7 +245,7 @@ export function CoachView({ messages, setMessages, refresh, chat: { chat, ask, r
           </div>
         )}
       </div>
-      {chat && <Composer text={text} onText={setText} onSend={send} field={field} focus={start === 'ask'} />}
+      {chat && <Composer text={text} onText={setText} onSend={send} field={field} focus={start === 'ask'} showToast={showToast} />}
     </div>
   );
 }

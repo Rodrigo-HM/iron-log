@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { CoachCard, useCoachMessages } from '../../src/components/Coach';
 import { CoachView, useCoachChat } from '../../src/components/CoachChat';
 import { LOCAL_COPIES } from '../../src/adapters/storage';
+import { mumble, phone, resetPhone, say } from '../fakes/capacitor';
 import { db, resetDb, supabase, USER } from '../fakes/supabase';
 
 vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
@@ -37,6 +38,7 @@ const reply = (i, over) => Object.assign(rows()[i], { status: 'answered', answer
 const later = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 
 beforeEach(() => {
+  resetPhone();
   toast = vi.fn();
   opened = vi.fn();
   vi.useFakeTimers({ now: Date.now() });
@@ -103,6 +105,82 @@ describe('preguntar', () => {
       screen.getByText('Mirando tus entrenos…');
       v.unmount();
     }
+  });
+});
+
+describe('dictar', () => {
+  const hear = async (fn, text) => { act(() => fn(text)); await settle(); };
+
+  it('se ve lo que va entendiendo, sigue tras cada pausa y no se envía solo', async () => {
+    await open();
+    write('Hoy');
+    await click('Dictar');
+    await hear(mumble, 'me ha');
+    expect(field().value).toBe('Hoy me ha');
+    await hear(say, 'me ha molestado');
+    await hear(mumble, 'la rodilla');
+    expect(field().value).toBe('Hoy me ha molestado la rodilla');
+    await hear(say, 'la rodilla');
+    await click('Parar de dictar');
+    expect(phone.hearing).toBeNull();
+    screen.getByRole('button', { name: 'Dictar' });
+    expect(field().value).toBe('Hoy me ha molestado la rodilla');
+    expect(rows()).toEqual([]);
+  });
+
+  it('con dos silencios seguidos deja de escuchar', async () => {
+    await open();
+    await click('Dictar');
+    await hear(say, '');
+    screen.getByRole('button', { name: 'Parar de dictar' });
+    await hear(say, '');
+    screen.getByRole('button', { name: 'Dictar' });
+    expect(phone.hearing).toBeNull();
+  });
+
+  it('se puede enviar sin parar antes', async () => {
+    await open();
+    await click('Dictar');
+    await hear(say, '¿Qué hago hoy?');
+    await click('Enviar');
+    expect(rows()[0].question).toBe('¿Qué hago hoy?');
+    expect(field().value).toBe('');
+    expect(phone.hearing).toBeNull();
+  });
+
+  it('sin permiso lo explica y conserva lo escrito', async () => {
+    await open();
+    write('Hoy');
+    await click('Dictar');
+    await act(async () => { phone.hearing.fail(new Error('Permite el micrófono para dictar')); });
+    await settle();
+    expect(toast).toHaveBeenCalledWith('Permite el micrófono para dictar');
+    expect(field().value).toBe('Hoy');
+    screen.getByRole('button', { name: 'Dictar' });
+  });
+
+  it('si se sale de la app deja de escuchar', async () => {
+    await open();
+    await click('Dictar');
+    await act(async () => { phone.hearing.done({ text: 'Hoy', end: true }); });
+    await settle();
+    expect(phone.hearing).toBeNull();
+    expect(field().value).toBe('Hoy');
+    screen.getByRole('button', { name: 'Dictar' });
+  });
+
+  it('al salir de la pantalla el micro se apaga', async () => {
+    const v = await open();
+    await click('Dictar');
+    v.unmount();
+    await settle();
+    expect(phone.hearing).toBeNull();
+  });
+
+  it('en la web no sale: el teclado ya tiene el suyo', async () => {
+    resetPhone({ native: false });
+    await open();
+    expect(screen.queryByRole('button', { name: 'Dictar' })).toBeNull();
   });
 });
 

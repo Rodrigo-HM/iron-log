@@ -52,6 +52,7 @@ src/
   adapters/    lo de fuera, un archivo por cada cosa
     supabase.js (cliente) · auth.js (cuenta) · storage.js (entrenos, rutinas, ajustes, diario, mensajes)
     account.js (de quién es lo guardado en este móvil: al cambiar de cuenta se borran las copias y lo que falte por subir espera a su dueño)
+    voice.js (dictar con el reconocimiento de voz del móvil, VoicePlugin.java) ·
     backup.js (exportar e importar) · saveFile.js (guardar un archivo en Descargas)
     preferences.js (interruptores, color y última pantalla, solo en este móvil) · theme.js (pinta el color)
     watch.js · restTimer.js · restNotification.js · webPush.js · spotify.js · updater.js · nativeAuth.js
