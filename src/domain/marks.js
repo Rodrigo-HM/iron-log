@@ -7,6 +7,7 @@
 //
 // Solo informa: el objetivo de una marca no cambia el peso del día (target.js).
 
+import { EXERCISE_LIBRARY } from './exercise-library';
 import { exercisePoints, sameMachine, usesBodyweight } from './progress';
 
 export const MAX_REPS = 12;
@@ -48,11 +49,25 @@ export function bestMark(sessions, name, { bodyWeight = 0 } = {}) {
   return best && { ...best, kg: round(best.kg) };
 }
 
-/** Ejercicios que se pueden elegir: los de la rutina y luego los demás, del más reciente al más antiguo. */
+/**
+ * Ejercicios que se pueden elegir: primero los compuestos (los básicos también)
+ * y luego los aislados; dentro, los que más entrenos llevan (`times`). A igual
+ * número, antes los de la rutina y los más recientes.
+ */
 export function markOptions(sessions, routine, opts) {
-  const planned = (routine?.days ?? []).flatMap(d => (d.exercises ?? []).map(e => e.name));
-  const done = [...(sessions ?? [])].sort((a, b) => b.date.localeCompare(a.date)).flatMap(s => (s.exercises ?? []).map(e => e.name));
-  return [...new Set([...planned, ...done])].map(name => ({ name, ...bestMark(sessions, name, opts) })).filter(m => m.date);
+  const planned = (routine?.days ?? []).flatMap(d => d.exercises ?? []);
+  const recent = [...(sessions ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+  const done = recent.flatMap(s => s.exercises ?? []);
+  const known = [...planned, ...done, ...EXERCISE_LIBRARY];
+  return [...new Set([...planned, ...done].map(e => e.name))]
+    .map(name => ({
+      name,
+      ...bestMark(sessions, name, opts),
+      compound: ['basic', 'compound'].includes(known.find(e => e.name === name && e.type)?.type),
+      times: recent.filter(s => s.exercises?.some(e => e.name === name)).length,
+    }))
+    .filter(m => m.date)
+    .sort((a, b) => b.compound - a.compound || b.times - a.times);
 }
 
 const shownKg = (kg) => round(kg, kg < 20 ? 0.5 : 1);

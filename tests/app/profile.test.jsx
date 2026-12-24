@@ -76,6 +76,11 @@ describe('perfil: tus marcas', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(button(/^Press inclinado/).textContent).toMatch(/Objetivo 100 kg/);
   });
+  it('para elegir, los compuestos van arriba con sus entrenos', async () => {
+    await open(undefined, [session(isoDaysAgo(1), 0, { 'Press inclinado': [[75, 6]] }), { ...session(isoDaysAgo(2), 0, { 'Curl polea': [[30, 10]] }) }]);
+    fireEvent.click(button('Elegir'));
+    expect(screen.getByRole('dialog').textContent).toMatch(/Compuestos.*Press inclinado.*1 entreno.*Aislados.*Curl polea/);
+  });
   it('sin entrenos no hay nada que elegir, y lo dice', async () => {
     await open(undefined, []);
     fireEvent.click(button('Elegir'));

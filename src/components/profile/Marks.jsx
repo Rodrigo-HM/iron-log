@@ -6,6 +6,7 @@ import { EXERCISE_LIBRARY } from '../../domain/exercise-library';
 import { fmtKg } from '../../domain/target';
 import { Icon } from '../Icon';
 import { Sheet } from '../Sheet';
+import { Group } from '../settings/fields';
 import { Wheel, range } from '../Wheel';
 import { LoadPicture } from './LoadPicture';
 
@@ -19,19 +20,23 @@ function Picker({ options, marks, onSave, onClose }) {
     : [...list, { name: o.name, goal: suggestGoal(o.kg) }]);
   return (
     <Sheet title="Elige tus marcas" sub="Las que quieres ver en tu perfil" onClose={onClose} onDone={() => { onSave(list); onClose(); }}>
-      {options.length ? (
-        <div className="set-group-box">
-          {options.map(o => {
-            const on = list.some(m => m.name === o.name);
-            return (
-              <button key={o.name} className="line" role="checkbox" aria-checked={on} onClick={() => toggle(o)}>
-                <span className="line-label">{o.name}<small>Mejor serie: {setText(o)}</small></span>
-                <span className={`dot-check ${on ? 'on' : ''}`}><Icon name="check" size={17} /></span>
-              </button>
-            );
-          })}
-        </div>
-      ) : <p className="line-note">Cuando guardes un entreno, aquí saldrán tus ejercicios.</p>}
+      {[['Compuestos', true], ['Aislados', false]].map(([label, compound]) => {
+        const group = options.filter(o => o.compound === compound);
+        return group.length > 0 && (
+          <Group key={label} title={label}>
+            {group.map(o => {
+              const on = list.some(m => m.name === o.name);
+              return (
+                <button key={o.name} className="line" role="checkbox" aria-checked={on} onClick={() => toggle(o)}>
+                  <span className="line-label">{o.name}<small>{o.times} {o.times === 1 ? 'entreno' : 'entrenos'} · Mejor serie: {setText(o)}</small></span>
+                  <span className={`dot-check ${on ? 'on' : ''}`}><Icon name="check" size={17} /></span>
+                </button>
+              );
+            })}
+          </Group>
+        );
+      })}
+      {!options.length && <p className="line-note">Cuando guardes un entreno, aquí saldrán tus ejercicios.</p>}
     </Sheet>
   );
 }

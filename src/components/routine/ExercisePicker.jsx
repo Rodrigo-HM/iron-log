@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { searchExercises } from '../../domain/exercise-library';
+import { useSheet } from '../../hooks/useSheet';
 
 const LOAD_LABEL = { bar: 'Barra', dumbbell: 'Mancuernas', machine: 'Máquina' };
 
 /** Hoja para elegir un ejercicio de la biblioteca o añadir uno propio. */
 export function ExercisePicker({ onSelect, onCancel }) {
   const [query, setQuery] = useState('');
+  const { panel, head } = useSheet(onCancel);
   const results = searchExercises(query);
 
   const sections = [
@@ -16,7 +18,8 @@ export function ExercisePicker({ onSelect, onCancel }) {
 
   return (
     <div className="picker-overlay" onClick={onCancel}>
-      <div className="picker-sheet" onClick={e => e.stopPropagation()}>
+      <div className="picker-sheet" ref={panel} onClick={e => e.stopPropagation()}>
+        <div className="sheet-head" {...head}><div className="sheet-grip" /></div>
         <div className="picker-header">
           <input
             className="picker-search"

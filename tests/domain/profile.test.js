@@ -41,9 +41,24 @@ describe('tu marca en un ejercicio', () => {
     const old = session('2026-01-05', 3, { 'Press inclinado': [[90, 8]] });
     expect(bestMark([old, press('2026-06-08', [[60, 8]])], 'Press inclinado').set.kg).toBe(60);
   });
-  it('se pueden elegir los que tienen marca: primero los de la rutina', () => {
-    const list = [session('2026-06-01', 0, { 'Curl antiguo': [[20, 10]], 'Press inclinado': [[60, 8]], 'Curl polea': [[30, 15]] })];
-    expect(markOptions(list, ROUTINE).map(m => m.name)).toEqual(['Press inclinado', 'Curl antiguo']);
+  it('se pueden elegir los que tienen marca: primero los compuestos y, dentro, los que más has hecho', () => {
+    const day = (n, exercises) => session(`2026-06-0${n}`, 0, exercises);
+    const list = [
+      day(1, { 'Press banca': [[60, 8]], 'Remo con barra': [[60, 8]], 'Curl polea': [[30, 10]] }),
+      day(2, { 'Press inclinado': [[60, 8]], 'Remo con barra': [[60, 8]], 'Curl polea': [[30, 10]] }),
+      day(3, { 'Curl polea': [[30, 10]], 'Elevaciones de prueba': [[10, 15]] }),
+    ];
+    expect(markOptions(list, ROUTINE).map(m => [m.name, m.compound, m.times])).toEqual([
+      ['Remo con barra', true, 2],
+      ['Press inclinado', true, 1], // empate: antes el que está en la rutina
+      ['Press banca', true, 1],
+      ['Curl polea', false, 3],
+    ]);
+  });
+  it('sin rutina, compuesto o aislado sale del entreno o de la biblioteca', () => {
+    const entry = (name, type) => ({ name, type, sets: [{ kg: '20', reps: '8' }] });
+    const list = [{ date: '2026-06-01', workoutId: 0, exercises: [entry('Raro aislado', 'iso'), entry('Curl polea'), entry('Raro compuesto', 'basic'), entry('Press banca')] }];
+    expect(markOptions(list, null).map(m => m.name)).toEqual(['Raro compuesto', 'Press banca', 'Raro aislado', 'Curl polea']);
   });
 });
 

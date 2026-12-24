@@ -56,7 +56,7 @@ src/
     components/session/   piezas de la pantalla del entreno (tarjeta, serie, descanso, notas, avisos)
     components/profile/   piezas de Perfil (año, marcas, dibujo de la barra, peso)
     components/settings/  piezas de Ajustes (Perfil → engranaje) y el panel del engranaje del entreno (workout.jsx es común)
-    components/Sheet.jsx · Wheel.jsx   panel que sube desde abajo y rueda para elegir números
+    components/Sheet.jsx · Wheel.jsx   panel que sube desde abajo (hooks/useSheet.js: se cierra arrastrando y el fondo no se mueve) y rueda para elegir números
     components/routine/   piezas del editor de rutinas (día, ejercicio, campos, biblioteca)
 android/       app del móvil (app) y del reloj (wear)
 tests/         domain · adapters · app (la app entera) · fakes (Supabase y Android de mentira)
