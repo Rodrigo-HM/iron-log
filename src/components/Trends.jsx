@@ -11,8 +11,9 @@ export const TREND = {
   down: { label: 'Bajan',   arrow: '↘', empty: 'Ninguno baja. Bien.' },
 };
 
-function Sparkline({ points, status }) {
+export function Sparkline({ points, status }) {
   const pts = points.slice(-10);
+  if (!pts.length) return null;
   const W = 64, H = 26, P = 4;
   const ys = pts.map(p => p.score);
   const min = Math.min(...ys), max = Math.max(...ys);

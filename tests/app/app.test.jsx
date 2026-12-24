@@ -495,11 +495,23 @@ describe('el atrás del móvil', () => {
   it('del detalle de un ejercicio a la lista de Progreso', async () => {
     await open();
     tab('Progreso');
-    fireEvent.click(screen.getByText('Sentadilla', { selector: '.exercise-list-name' }));
-    expect(document.querySelector('.exercise-list-name')).toBeNull();
+    fireEvent.click(screen.getByText('Sentadilla', { selector: '.trend-name' }));
+    expect(document.querySelector('.trend-name')).toBeNull();
     back();
-    expect(document.querySelector('.exercise-list-name')).not.toBeNull();
+    expect(document.querySelector('.trend-name')).not.toBeNull();
     expect(where()).toContain('Progreso');
+  });
+
+  it('buscando un ejercicio, primero cierra la búsqueda', async () => {
+    await open();
+    tab('Progreso');
+    fireEvent.focus(screen.getByLabelText('Buscar ejercicio o músculo'));
+    expect(document.querySelector('.month')).toBeNull();
+    back();
+    expect(document.querySelector('.month')).not.toBeNull();
+    expect(where()).toContain('Progreso');
+    back();
+    expect(where()).toContain('Inicio');
   });
 
   it('editando una rutina cierra el buscador, luego el editor, y pregunta si hay cambios', async () => {

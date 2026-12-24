@@ -64,6 +64,7 @@ src/
     components/CoachChat.jsx   pantalla «Tu entrenador»: sus mensajes y el chat, en una sola conversación. Tabla coach_chat (supabase/coach_chat.sql); contesta el repo entrenador. Sin esa tabla no sale dónde escribir
     components/Trends.jsx   cómo va cada ejercicio (avanzan, igual, bajan): lo usan Inicio y Progreso
     components/session/   piezas de la pantalla del entreno (tarjeta, serie, descanso, notas, avisos)
+    components/progress/  piezas de Progreso: el mes (la raya de cada día sale de sessionChanges y verdict, en progress.js; la comparación es la del informe semanal), las filas y el detalle de un ejercicio
     components/profile/   piezas de Perfil (año, marcas, dibujo de la barra, peso y su gráfica, que se arrastra)
     components/settings/  piezas de Ajustes (Perfil → engranaje) y el panel del engranaje del entreno (workout.jsx es común)
     components/Sheet.jsx · Wheel.jsx   panel que sube desde abajo (hooks/useSheet.js: se cierra arrastrando y el fondo no se mueve) y rueda para elegir números

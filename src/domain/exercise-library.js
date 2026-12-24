@@ -123,10 +123,12 @@ const TYPE_ORDER = { basic: 0, compound: 1, iso: 2 };
 /** Para comparar nombres: sin tildes ni mayúsculas. */
 export const plain = (text) => (text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
+/** Si `text` tiene todas las palabras de `query`, en cualquier orden y sin mirar tildes. */
+export const hasWords = (query, text) => plain(query).split(/\s+/).every(w => plain(text).includes(w));
+
 /** Los que tienen todas las palabras en el nombre o en el músculo, en cualquier orden. */
 export function searchExercises(query) {
-  const words = plain(query).split(/\s+/).filter(Boolean);
   return EXERCISE_LIBRARY
-    .filter(e => words.every(w => plain(`${e.name} ${e.muscle}`).includes(w)))
+    .filter(e => hasWords(query, `${e.name} ${e.muscle}`))
     .sort((a, b) => TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || a.name.localeCompare(b.name));
 }
