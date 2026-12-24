@@ -53,7 +53,7 @@ describe('perfil: tus marcas', () => {
     fireEvent.click(button('Elegir'));
     fireEvent.click(sheet().getByRole('checkbox', { name: /Press inclinado/ }));
     done();
-    expect(button(/^Press inclinado/).textContent).toMatch(/Objetivo 100 kg.*90/); // 75 × 6 → 90
+    expect(button(/^Press inclinado/).textContent).toMatch(/90 de 100 kg/); // 75 × 6 → 90
     await waitFor(() => expect(saved().marks).toEqual([{ name: 'Press inclinado', goal: 100 }]));
   });
   it('tocarla explica el cálculo y deja cambiar el objetivo o quitarla', async () => {
@@ -62,7 +62,7 @@ describe('perfil: tus marcas', () => {
     expect(sheet().getByText(/75 kg × 6/)).toBeTruthy();
     fireEvent.click(sheet().getByRole('option', { name: '90 kg' }));
     done();
-    expect(button(/^Press inclinado/).textContent).toMatch(/Objetivo conseguido/);
+    expect(button(/^Press inclinado/).textContent).toMatch(/90 kg · conseguido/);
     await waitFor(() => expect(saved().marks[0].goal).toBe(90));
     fireEvent.click(button(/^Press inclinado/));
     fireEvent.click(sheet().getByRole('button', { name: 'Quitar de tus marcas' }));
@@ -74,12 +74,26 @@ describe('perfil: tus marcas', () => {
     fireEvent.click(button(/^Press inclinado/));
     fireEvent.click(sheet().getByRole('option', { name: '90 kg' }));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    expect(button(/^Press inclinado/).textContent).toMatch(/Objetivo 100 kg/);
+    expect(button(/^Press inclinado/).textContent).toMatch(/de 100 kg/);
   });
   it('para elegir, los compuestos van arriba con sus entrenos', async () => {
     await open(undefined, [session(isoDaysAgo(1), 0, { 'Press inclinado': [[75, 6]] }), { ...session(isoDaysAgo(2), 0, { 'Curl polea': [[30, 10]] }) }]);
     fireEvent.click(button('Elegir'));
     expect(screen.getByRole('dialog').textContent).toMatch(/Compuestos.*Press inclinado.*1 entreno.*Aislados.*Curl polea/);
+  });
+  it('se ven las 5 primeras; las demás, al tocar «Ver las 7»', async () => {
+    const names = Array.from({ length: 7 }, (_, i) => `Ejercicio ${i + 1}`);
+    await open({ marks: names.map(name => ({ name, goal: 100 })) }, [session(isoDaysAgo(1), 0, Object.fromEntries(names.map(n => [n, [[60, 8]]])))]);
+    const shown = () => screen.getAllByRole('button', { name: /^Ejercicio/ }).length;
+    expect(shown()).toBe(5);
+    fireEvent.click(button('Ver las 7'));
+    expect(shown()).toBe(7);
+    fireEvent.click(button('Ver menos'));
+    expect(shown()).toBe(5);
+  });
+  it('con 5 o menos no sale el botón', async () => {
+    await open({ marks: [{ name: 'Press inclinado', goal: 100 }] });
+    expect(screen.queryByRole('button', { name: /^Ver / })).toBeNull();
   });
   it('sin entrenos no hay nada que elegir, y lo dice', async () => {
     await open(undefined, []);
