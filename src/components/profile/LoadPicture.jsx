@@ -1,4 +1,4 @@
-import { PLATES } from '../../domain/plates';
+import { PLATES, platesInOrder } from '../../domain/plates';
 
 const COLOR = Object.fromEntries(PLATES.map(p => [p.kg, p.color]));
 // Ancho y alto con que se dibuja cada disco.
@@ -15,8 +15,7 @@ function Plate({ kg, x, w, missing }) {
 }
 
 /** Discos en fila desde `x` hacia un lado (`dir` 1 o -1); si no caben en `room`, se estrechan. */
-function Side({ have, missing, x, dir = 1, room, scale = 1 }) {
-  const list = [...have.map(kg => ({ kg })), ...missing.map(kg => ({ kg, missing: true }))];
+function Side({ list, x, dir = 1, room, scale = 1 }) {
   const full = list.reduce((t, p) => t + SIZE[p.kg][0] * scale + GAP, 0);
   const k = Math.min(1, room / full);
   let at = x;
@@ -46,20 +45,21 @@ function Stack({ share }) {
 }
 
 /** Dibujo de una marca (domain/plates.js): discos puestos y, en hueco, los que faltan. */
-export function LoadPicture({ picture: { kind, have, missing }, share, width = W }) {
+export function LoadPicture({ picture, share, width = W }) {
+  const { kind } = picture, list = platesInOrder(picture);
   let body;
   if (kind === 'stack') body = <Stack share={share} />;
   else if (kind === 'belt') {
-    const full = [...have, ...missing].reduce((t, kg) => t + SIZE[kg][0] * 1.3 + GAP, 0), x = MID + 40 - Math.min(full, 100) / 2;
-    body = <><Metal x={x - 13} w={Math.min(full, 100) + 26} h={5} /><Side have={have} missing={missing} x={x} room={100} scale={1.3} /></>;
+    const full = list.reduce((t, p) => t + SIZE[p.kg][0] * 1.3 + GAP, 0), x = MID + 40 - Math.min(full, 100) / 2;
+    body = <><Metal x={x - 13} w={Math.min(full, 100) + 26} h={5} /><Side list={list} x={x} room={100} scale={1.3} /></>;
   } else {
     const short = kind === 'dumbbell';
     body = (
       <>
         {short ? <Metal x={22} w={84} h={7} /> : <><Metal x={1} w={126} h={4} /><Metal x={4} w={42} h={7} /><Metal x={82} w={42} h={7} /></>}
         <Metal x={short ? 43 : 46} w={3} h={13} /><Metal x={short ? 82 : 79} w={3} h={13} />
-        <Side have={have} missing={missing} x={short ? 41.5 : 44.5} dir={-1} room={41} />
-        <Side have={have} missing={missing} x={short ? 86.5 : 83.5} room={41} />
+        <Side list={list} x={short ? 41.5 : 44.5} dir={-1} room={41} />
+        <Side list={list} x={short ? 86.5 : 83.5} room={41} />
       </>
     );
   }

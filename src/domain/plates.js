@@ -29,8 +29,8 @@ function kindOf({ name = '', loadType, stack }) {
 }
 
 /**
- * { kind, have, missing }: discos puestos y los que faltan, de dentro afuera y
- * por lado ('belt': todos juntos). 'stack' es una pila de placas, sin discos.
+ * { kind, have, missing }: discos puestos y los que faltan, por lado
+ * ('belt': todos juntos). 'stack' es una pila de placas, sin discos.
  */
 export function loadPicture(exDef, kg, goal) {
   const kind = kindOf(exDef);
@@ -42,3 +42,7 @@ export function loadPicture(exDef, kg, goal) {
   const have = down(side(kg), kind === 'dumbbell' ? 1 : 2.5);
   return kg >= goal ? { kind, have: split(Math.max(have, target)), missing: [] } : { kind, have: split(have), missing: split(Math.max(0, target - have)) };
 }
+
+/** Los discos de un lado como se cargan en el gimnasio: [{ kg, missing }], el más grande dentro. */
+export const platesInOrder = ({ have, missing }) =>
+  [...have.map(kg => ({ kg, missing: false })), ...missing.map(kg => ({ kg, missing: true }))].sort((a, b) => b.kg - a.kg);
