@@ -82,7 +82,7 @@ export function Weight({ settings, today, onChange }) {
       </div>
       {months.length > 0
         ? <button className="weight-plot" aria-label="Apuntar o corregir un peso" onClick={() => setOpen('log')}><Chart months={months} goal={weightGoal} /><small>Media de cada mes</small></button>
-        : <p className="mark-empty">Apunta tu peso de vez en cuando y aquí verás la media de cada mes.</p>}
+        : <p className="mark-empty weight-empty">Apunta tu peso de vez en cuando y aquí verás la media de cada mes.</p>}
       <div className="facts">
         <button onClick={() => setOpen('height')}><small>Altura</small> {settings.height ? `${settings.height} cm` : 'Poner'}</button>
         <button onClick={() => setOpen('goal')}><small>Objetivo de peso</small> {weightGoal ? `${fmtKg(weightGoal)} kg` : 'Poner'}</button>

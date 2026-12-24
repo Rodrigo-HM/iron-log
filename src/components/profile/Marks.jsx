@@ -19,7 +19,7 @@ function Picker({ options, marks, onSave, onClose }) {
     ? list.filter(m => m.name !== o.name)
     : [...list, { name: o.name, goal: suggestGoal(o.kg) }]);
   return (
-    <Sheet title="Elige tus marcas" sub="Las que quieres ver en tu perfil" onClose={onClose} onDone={() => { onSave(list); onClose(); }}>
+    <Sheet title="Elige tus marcas" sub="Verás lo que levantarías a una repetición, calculado con tu mejor serie" onClose={onClose} onDone={() => { onSave(list); onClose(); }}>
       {[['Compuestos', true], ['Aislados', false]].map(([label, compound]) => {
         const group = options.filter(o => o.compound === compound);
         return group.length > 0 && (
@@ -56,9 +56,12 @@ function Goal({ mark, best, picture, onSave, onRemove, onClose }) {
   );
 }
 
+const FIRST = 5; // las que se ven sin tocar «Ver las …»
+
 /** Tus marcas: lo que levantarías a una repetición frente al objetivo que pones tú. */
 export function Marks({ sessions, routine, bodyWeight, marks, onChange }) {
   const [open, setOpen] = useState(null); // 'pick' o el nombre de una marca
+  const [all, setAll] = useState(false);
   const options = useMemo(() => markOptions(sessions, routine, { bodyWeight }), [sessions, routine, bodyWeight]);
   const defs = [...(routine?.days ?? []).flatMap(d => d.exercises ?? []), ...EXERCISE_LIBRARY];
   const defOf = (name) => defs.find(e => e.name === name)
@@ -68,22 +71,28 @@ export function Marks({ sessions, routine, bodyWeight, marks, onChange }) {
   return (
     <section>
       <div className="profile-title">
-        <h2>Tus marcas</h2>
+        <h2>Tus marcas <small>a una repetición</small></h2>
         <button onClick={() => setOpen('pick')}>Elegir</button>
       </div>
-      {marks.length > 0 && <p className="profile-note">Lo que levantarías a una repetición, calculado con tus mejores series.</p>}
-      {rows.map(({ mark, best }) => {
-        if (!best) return <p key={mark.name} className="mark-empty"><b>{mark.name}</b> Aún no hay series de 12 reps o menos</p>;
-        const { shown, share, done } = markView(best, mark.goal);
-        return (
-          <button key={mark.name} className="mark" onClick={() => setOpen(mark.name)}>
-            <span className="mark-name">{mark.name}<small className={done ? 'done' : ''}>{done ? 'Objetivo conseguido' : `Objetivo ${fmtKg(mark.goal)} kg`}</small></span>
-            <span className="mark-kg"><b>{usesBodyweight(mark.name) ? '+' : ''}{fmtKg(shown)}</b> kg</span>
-            <LoadPicture picture={loadPicture(defOf(mark.name), shown, mark.goal)} share={share} width={120} />
-          </button>
-        );
-      })}
-      {!marks.length && <p className="mark-empty">Elige los ejercicios que quieres seguir y ponles un objetivo.</p>}
+      <div className="marks">
+        {(all ? rows : rows.slice(0, FIRST)).map(({ mark, best }) => {
+          if (!best) return <p key={mark.name} className="mark-empty"><b>{mark.name}</b> Aún no hay series de 12 reps o menos</p>;
+          const { shown, share, done } = markView(best, mark.goal);
+          return (
+            <button key={mark.name} className="mark" onClick={() => setOpen(mark.name)}>
+              <span className="mark-name">
+                {mark.name}
+                <span className="mark-kg">
+                  <b>{usesBodyweight(mark.name) ? '+' : ''}{fmtKg(shown)}</b> {done ? <em>kg · conseguido</em> : `de ${fmtKg(mark.goal)} kg`}
+                </span>
+              </span>
+              <LoadPicture picture={loadPicture(defOf(mark.name), shown, mark.goal)} share={share} width={132} />
+            </button>
+          );
+        })}
+        {rows.length > FIRST && <button className="marks-more" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver las ${rows.length}`}</button>}
+        {!marks.length && <p className="mark-empty">Elige los ejercicios que quieres seguir y ponles un objetivo.</p>}
+      </div>
 
       {open === 'pick' && <Picker options={options} marks={marks} onSave={onChange} onClose={() => setOpen(null)} />}
       {editing && (

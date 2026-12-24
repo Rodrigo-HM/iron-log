@@ -15,20 +15,45 @@ export const NATIVE_REDIRECT = 'com.rodrigohm.ironlog://login-callback';
 
 const isNative = () => Capacitor.isNativePlatform();
 
-export async function signInWithGoogle() {
+/** Abre Google. `email`: con qué cuenta (la de la invitación), para que salga ya elegida. */
+export async function signInWithGoogle(email) {
+  const hint = email ? { queryParams: { login_hint: email } } : {};
   if (!isNative()) {
     return supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin }
+      options: { redirectTo: window.location.origin, ...hint }
     });
   }
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: NATIVE_REDIRECT, skipBrowserRedirect: true }
+    options: { redirectTo: NATIVE_REDIRECT, skipBrowserRedirect: true, ...hint }
   });
   if (error) return { error };
   await Browser.open({ url: data.url });
   return { error: null };
+}
+
+// La base de datos no deja crear una cuenta sin invitación y Supabase solo dice que
+// no ha podido guardar el usuario.
+function errorIn(params) {
+  if (!params.get('error') && !params.get('error_description')) return null;
+  return /saving new user|unexpected_failure|signup/i.test(params.toString().replace(/\+/g, ' '))
+    ? 'Ese correo no tiene cuenta ni invitación. Para crearla abre tu enlace de invitación y entra con el correo que pongas allí.'
+    : 'No se ha completado el acceso con Google. Prueba otra vez.';
+}
+
+let listener = null;
+let missed = null; // error que llegó antes de pintar la pantalla de entrar
+const report = (message) => { if (listener) listener(message); else missed = message; };
+
+/** Avisa si se vuelve de Google sin haber podido entrar. Devuelve cómo dejar de escuchar. */
+export function onLoginError(fn) {
+  listener = fn;
+  const inPage = isNative() ? null : errorIn(new URLSearchParams(window.location.search));
+  if (inPage) window.history.replaceState(null, '', window.location.pathname);
+  if (inPage ?? missed) fn(inPage ?? missed);
+  missed = null;
+  return () => { listener = null; };
 }
 
 const HANDLED_KEY = 'iron_log_handled_login_url';
@@ -48,8 +73,10 @@ async function handleCallback(url) {
   try { await Browser.close(); } catch {}
   const query = url.includes('?') ? url.split('?')[1].split('#')[0] : '';
   // Solo con código (PKCE): una sesión que venga ya hecha en el enlace no se acepta.
-  const code = new URLSearchParams(query).get('code');
+  const params = new URLSearchParams(query);
+  const code = params.get('code');
   if (code) await supabase.auth.exchangeCodeForSession(code);
+  else if (errorIn(params)) report(errorIn(params));
 }
 
 export function initNativeAuth() {
