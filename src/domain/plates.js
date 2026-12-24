@@ -22,6 +22,8 @@ function split(kg) {
 function kindOf({ name = '', loadType, stack }) {
   if (usesBodyweight(name)) return 'belt';
   if (loadType === 'dumbbell') return 'dumbbell';
+  // Smith: se apuntan solo los discos, sin la barra (pesa distinto en cada gimnasio).
+  if (/smith|multipower/i.test(name)) return 'machine';
   if (loadType !== 'machine') return 'bar';
   return stack === 'lb' || /polea|cable|jal[oó]n|cruce/i.test(name) ? 'stack' : 'machine';
 }
