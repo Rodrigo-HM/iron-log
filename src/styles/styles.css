@@ -985,6 +985,7 @@ button { font-family: inherit; }
 .spark circle { fill: var(--c); }
 
 /* Detalle del ejercicio */
+.exercise-heading { margin: 0 0 14px; font-family: 'Bebas Neue', sans-serif; font-size: 34px; font-weight: 400; letter-spacing: 0.02em; line-height: 1.05; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .chip {
   background: var(--surface);
