@@ -2602,6 +2602,13 @@ button.line:disabled { opacity: 0.55; }
 .sheet-done { flex-shrink: 0; width: 100%; height: 52px; border: none; border-radius: 16px; background: var(--accent); color: #000; font-size: 17px; font-weight: 800; cursor: pointer; }
 .sheet-remove { width: 100%; height: 48px; margin-top: 10px; background: none; border: none; color: #ff6b6b; font-size: 15px; font-weight: 600; cursor: pointer; }
 
+.guide-card {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-bottom: 14px; padding: 6px 12px 6px 6px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-dim); font: inherit; cursor: pointer;
+}
+.guide-card-pics { display: flex; gap: 2px; overflow: hidden; border-radius: 8px; }
+.guide-card-pics img { display: block; width: 76px; height: 76px; }
+.guide-card-text { flex: 1; padding-left: 6px; color: var(--text); font-size: 15px; font-weight: 600; text-align: left; }
 .guide-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; overflow: hidden; border-radius: 16px; }
 .guide-pics img { display: block; width: 100%; height: auto; }
 .guide-steps, .guide-checks { margin: 18px 0 0; padding-left: 22px; font-size: 15px; line-height: 1.45; }

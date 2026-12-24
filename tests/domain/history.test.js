@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exercisePoints, exerciseTrend, routineTrends, sessionPoint } from '../../src/domain/progress';
+import { exercisePoints, exerciseTrend, joinRenamed, routineTrends, sessionPoint } from '../../src/domain/progress';
 import { groupOf, weekReport } from '../../src/domain/week';
 import { DEFAULT_INCREMENT, getExerciseHistory, getLastWorkoutDate, getNextWorkoutDayIndex, WORKOUTS } from '../../src/domain/workouts';
 import { EXERCISE_LIBRARY, searchExercises } from '../../src/domain/exercise-library';
@@ -106,5 +106,24 @@ describe('importar de JEFIT', () => {
   });
   it('dice claro si el archivo no es de JEFIT', () => {
     expect(() => parseJefitCSV('hola', null)).toThrow(/Jefit/);
+  });
+});
+
+describe('un ejercicio con dos nombres', () => {
+  const old = session('2026-04-01', 1, { Dominadas: [[5, 8]] });
+  const now = session('2026-06-01', 2, { 'Dominadas lastradas': [[10, 8]] });
+  const names = (list) => list.flatMap(s => s.exercises.map(e => e.name));
+
+  it('se junta con el nombre que usa ahora, sin tocar lo guardado', () => {
+    const list = [old, now];
+    expect(names(joinRenamed(list))).toEqual(['Dominadas lastradas', 'Dominadas lastradas']);
+    expect(names(list)).toEqual(['Dominadas', 'Dominadas lastradas']);
+  });
+  it('quien solo usa uno de los dos lo sigue viendo igual', () => {
+    expect(names(joinRenamed([old]))).toEqual(['Dominadas']);
+  });
+  it('si los dos están en su rutina, son ejercicios distintos', () => {
+    const routine = { days: [{ exercises: [{ name: 'Dominadas' }, { name: 'Dominadas lastradas' }] }] };
+    expect(names(joinRenamed([old, now], routine))).toEqual(['Dominadas', 'Dominadas lastradas']);
   });
 });
