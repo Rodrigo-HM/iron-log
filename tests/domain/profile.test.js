@@ -100,6 +100,9 @@ describe('los discos de la barra', () => {
   it('cada tipo de ejercicio, con lo suyo', () => {
     expect(loadPicture({ name: 'Press mancuernas', loadType: 'dumbbell' }, 22, 26)).toEqual({ kind: 'dumbbell', have: [10, 1], missing: [2] });
     expect(loadPicture({ name: 'Dominadas lastradas', loadType: 'bar' }, 15, 20)).toEqual({ kind: 'belt', have: [15], missing: [5] });
+    // En la Smith se apuntan solo los discos: su barra pesa distinto en cada gimnasio.
+    expect(loadPicture({ name: 'Press inclinado Smith', loadType: 'bar' }, 60, 80)).toEqual({ kind: 'machine', have: [25, 5], missing: [10] });
+    expect(loadPicture({ name: 'Press multipower', loadType: 'bar' }, 60, 60)).toEqual({ kind: 'machine', have: [25, 5], missing: [] });
     expect(loadPicture({ name: 'Hack squat', loadType: 'machine' }, 100, 140)).toEqual({ kind: 'machine', have: [25, 25], missing: [20] });
     expect(loadPicture({ name: 'Press hombro máquina', loadType: 'machine', stack: 'lb' }, 60, 80).kind).toBe('stack');
     expect(loadPicture({ name: 'Jalón al pecho', loadType: 'machine' }, 60, 80).kind).toBe('stack');
