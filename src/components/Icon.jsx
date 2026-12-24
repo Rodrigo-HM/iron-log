@@ -10,6 +10,7 @@ const PATHS = {
   stop: 'M7 7h10v10H7z',
   send: 'M12 19V5m0 0l-6 6m6-6l6 6',
   info: 'M12 11v5m0-8.500v.010M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+  search: 'M20 20l-4-4M18 11a7 7 0 11-14 0 7 7 0 0114 0z',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
 };
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { exercisePoints, exerciseTrend, joinRenamed, routineTrends, sessionPoint, trendsBy } from '../../src/domain/progress';
-import { groupOf, thisWeek, weekReport } from '../../src/domain/week';
+import { exercisePoints, exerciseTrend, formerExercises, joinRenamed, routineTrends, sessionChanges, sessionPoint, trendsBy, verdict } from '../../src/domain/progress';
+import { groupOf, monthCalendar, thisWeek, weekReport } from '../../src/domain/week';
 import { DEFAULT_INCREMENT, getExerciseHistory, getLastWorkoutDate, getNextWorkoutDayIndex, WORKOUTS } from '../../src/domain/workouts';
-import { EXERCISE_LIBRARY, searchExercises } from '../../src/domain/exercise-library';
+import { EXERCISE_LIBRARY, hasWords, searchExercises } from '../../src/domain/exercise-library';
 import { fmtTons, funComparison, sessionsVolume } from '../../src/domain/fun';
 import { parseJefitCSV } from '../../src/domain/jefit-import';
 import { ROUTINE, same, session, sets } from '../fakes/training';
@@ -101,6 +101,77 @@ describe('informe de la semana', () => {
   });
   it('agrupa por músculo', () => {
     expect(['Elevaciones laterales', 'Peso muerto rumano', 'Aductor máquina', 'Abductores'].map(groupOf)).toEqual(['Hombro lateral', 'Femoral', 'Aductores', 'Glúteo']);
+  });
+});
+
+describe('cómo fue un entreno', () => {
+  const before = session('2026-06-01', 0, { A: same(3, 60, 8), B: same(3, 20, 10), C: same(3, 40, 10), D: same(3, 100, 8) });
+  const now = session('2026-06-08', 0, { A: same(3, 62.5, 8), B: same(3, 20, 10), C: same(3, 40, 7), D: same(3, 150, 8), E: same(3, 10, 10) });
+  const list = [now, before, session('2026-06-05', 1, { A: same(3, 90, 8) })];
+
+  it('cada ejercicio, frente a la última vez de ese mismo día de la rutina', () => {
+    const changes = sessionChanges(now, list);
+    expect(changes.map(c => [c.name, c.status])).toEqual([['A', 'up'], ['B', 'same'], ['C', 'down'], ['D', null], ['E', null]]); // D es otra máquina; E, nuevo
+    expect(changes[0]).toMatchObject({ before: { kg: 60 }, now: { kg: 62.5 } });
+  });
+  it('en descarga no se compara', () => {
+    expect(sessionChanges({ ...now, isDeload: true }, list).every(c => c.status === null)).toBe(true);
+  });
+  it('en conjunto: mejor o peor solo si la diferencia llega a un cuarto de los ejercicios', () => {
+    const of = (up, same, down) => verdict([...Array(up).fill('up'), ...Array(same).fill('same'), ...Array(down).fill('down')]);
+    expect([of(3, 4, 0), of(2, 4, 0), of(4, 1, 1)]).toEqual(['up', 'up', 'up']);
+    expect([of(1, 5, 0), of(2, 3, 1), of(3, 0, 3), of(0, 5, 1)]).toEqual(['same', 'same', 'same', 'same']);
+    expect([of(0, 4, 3), of(1, 2, 3)]).toEqual(['down', 'down']);
+    expect([verdict([]), verdict([null, 'new'])]).toEqual([null, null]); // nada con qué comparar
+    expect(verdict(['up', null, 'new', 'new', 'new'])).toBe('up'); // los que no se comparan no cuentan
+  });
+});
+
+describe('el mes de Progreso', () => {
+  const day = (date, workoutId, kg = 60, extra) => session(date, workoutId, { X: same(1, kg, 8) }, extra);
+  const list = [day('2026-06-29', 0), day('2026-07-01', 1), day('2026-07-03', 2), day('2026-07-06', 0, 65), day('2026-07-06', 1, 40, { isDeload: true }), day('2026-07-07', 2, 50, { isDeload: true })];
+  const july = (extra) => monthCalendar(list, ROUTINE, { month: '2026-07', goal: 3, today: '2026-07-08', ...extra });
+
+  it('semanas enteras de lunes a domingo, con lo hecho y lo que se quería hacer', () => {
+    const m = july();
+    expect(m.weeks).toHaveLength(5);
+    expect(m.weeks[0].days.map(d => d.number)).toEqual([29, 30, 1, 2, 3, 4, 5]);
+    expect(m.weeks[0].days.map(d => d.inMonth)).toEqual([false, false, true, true, true, true, true]);
+    expect(m.weeks[0].days[0].names).toEqual(['Empuje']);
+    expect(m.weeks.map(w => w.done)).toEqual([3, 3, null, null, null]); // las que no han llegado, sin cuenta
+    expect(m.goal).toBe(3);
+    expect(m.trainings).toBe(5); // el 29 de junio no es de julio
+  });
+  it('cómo fue cada día, y las descargas aparte', () => {
+    const [, week] = july().weeks;
+    expect(week.days[0]).toMatchObject({ names: ['Empuje', 'Pierna'], verdict: 'up', deload: false });
+    expect(week.days[1]).toMatchObject({ names: ['Tirón'], verdict: null, deload: true });
+    expect(week.days[2]).toMatchObject({ names: [], verdict: null, deload: false, today: true });
+  });
+  it('antes del primer entreno no cuenta semanas a cero, pero una vacía entre medias sí', () => {
+    expect(monthCalendar(list, ROUTINE, { month: '2026-06', goal: 3, today: '2026-07-08' }).weeks.map(w => w.done)).toEqual([null, null, null, null, 3]);
+    expect(monthCalendar(list, ROUTINE, { month: '2026-07', goal: 3, today: '2026-07-20' }).weeks.map(w => w.done)).toEqual([3, 3, 0, 0, null]);
+  });
+  it('sin entrenos ni rutina también sale', () => {
+    const m = monthCalendar([], null, { month: '2026-02', goal: 4, today: '2026-02-10' });
+    expect(m.weeks).toHaveLength(5);
+    expect(m.trainings).toBe(0);
+  });
+});
+
+describe('los que ya no hace', () => {
+  it('fuera de la rutina, del más reciente al más antiguo, con sus sesiones', () => {
+    const list = [session('2026-05-01', 0, { Prensa: same(3, 100, 10) }), session('2026-04-01', 0, { Remo: same(3, 50, 10), 'Press inclinado': same(3, 50, 10) }), session('2026-04-08', 1, { Remo: same(3, 55, 10) })];
+    const former = formerExercises(list, ROUTINE);
+    expect(former.map(f => [f.name, f.points.length])).toEqual([['Prensa', 1], ['Remo', 2]]);
+    expect(former[1].points.map(p => p.kg)).toEqual([50, 55]);
+    expect(formerExercises(list, null)).toHaveLength(3);
+  });
+  it('se busca por palabras sueltas y sin tildes', () => {
+    expect(hasWords('jalon', 'Jalón al pecho')).toBe(true);
+    expect(hasWords('pecho jalón', 'Jalón al pecho')).toBe(true);
+    expect(hasWords('jalón pierna', 'Jalón al pecho')).toBe(false);
+    expect(hasWords('  ', 'Lo que sea')).toBe(true);
   });
 });
 

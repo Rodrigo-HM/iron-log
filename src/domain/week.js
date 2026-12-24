@@ -5,7 +5,7 @@
 // entrenador (scripts/config.json, "musculos"): cada serie cuenta para uno.
 
 import { fmtKg, workingSets } from './target';
-import { exercisePoints, UP_PCT, DOWN_PCT } from './progress';
+import { sessionChanges, verdict } from './progress';
 import { getNextWorkoutDayIndex } from './workouts';
 
 const GROUPS = [
@@ -71,6 +71,31 @@ export function thisWeek(sessions, routine, { goal, today }) {
 }
 
 /**
+ * El calendario de Progreso. `month`: 'AAAA-MM'. Semanas enteras, con los días del
+ * mes de al lado que hagan falta; cada día, lo entrenado y cómo fue (`verdict`).
+ * `done`: entrenos de la semana, o null si aún no ha llegado o es de antes de empezar.
+ */
+export function monthCalendar(sessions, routine, { month, goal, today, bodyWeight = 0 }) {
+  const first = (sessions ?? []).reduce((min, s) => (min && min < s.date ? min : s.date), null);
+  const weeks = [];
+  for (let monday = mondayOf(`${month}-01`); monday.slice(0, 7) <= month; monday = addDays(monday, 7)) {
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(monday, i);
+      const done = (sessions ?? []).filter(s => s.date === date);
+      return {
+        date, number: at(date).getDate(), today: date === today, inMonth: date.startsWith(month),
+        sessions: done, names: done.map(nameIn(routine)),
+        deload: done.length > 0 && done.every(s => s.isDeload),
+        verdict: verdict(done.flatMap(s => sessionChanges(s, sessions, { bodyWeight })).map(c => c.status)),
+      };
+    });
+    const counts = first && monday <= today && days[6].date >= first;
+    weeks.push({ days, done: counts ? days.reduce((n, d) => n + d.sessions.length, 0) : null });
+  }
+  return { weeks, goal, trainings: (sessions ?? []).filter(s => s.date.startsWith(month)).length };
+}
+
+/**
  * Semana que resume un informe con fecha `refDate`: la de lunes a domingo
  * anterior. null si no hay ningún entreno guardado de esa semana.
  */
@@ -92,22 +117,11 @@ export function weekReport(sessions, routine, refDate, { bodyWeight = 0 } = {}) 
   // Cada ejercicio frente a la última vez en ese mismo día de la rutina.
   const rows = [];
   for (const s of inWeek) {
-    if (s.isDeload) continue;
-    for (const ex of s.exercises ?? []) {
-      const points = exercisePoints(sessions, ex.name, { dayIndex: s.workoutId, bodyWeight });
-      const i = points.findIndex(p => p.date === s.date);
-      const b = points[i], a = points[i - 1];
-      if (!a || !b) continue;
-      // Más de un 25 % de golpe es otra máquina, no progreso (como en progress.js).
-      if (Math.abs(b.load - a.load) > 3 && (b.load > a.load * 1.25 || b.load < a.load * 0.8)) continue;
-      const pct = (b.score / a.score - 1) * 100;
-      const before = sessions.find(x => x.date === a.date && x.workoutId === s.workoutId && !x.isDeload)
-        ?.exercises.find(e => e.name === ex.name);
-      rows.push({
-        name: ex.name, day: dayName(s), pct,
-        status: pct >= UP_PCT ? 'up' : pct <= DOWN_PCT ? 'down' : 'same',
-        text: changeText(a, b, workingSets(before?.sets).work, workingSets(ex.sets).work),
-      });
+    const work = (x, name) => workingSets(x?.exercises.find(e => e.name === name)?.sets).work;
+    for (const { name, status, pct, before: a, now: b } of sessionChanges(s, sessions, { bodyWeight })) {
+      if (!status) continue;
+      const last = sessions.find(x => x.date === a.date && x.workoutId === s.workoutId && !x.isDeload);
+      rows.push({ name, day: dayName(s), pct, status, text: changeText(a, b, work(last, name), work(s, name)) });
     }
   }
   const by = (st) => rows.filter(r => r.status === st).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));

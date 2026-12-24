@@ -68,14 +68,13 @@ export function exercisePoints(sessions, name, { dayIndex = null, bodyWeight = 0
 }
 
 // Un cambio de más del 25 % (y de más de 3 kg) de una sesión a la siguiente es
-// otra máquina, no progreso: solo cuenta lo de después.
+// otra máquina, no progreso.
+const otherMachine = (a, b) => Math.abs(b.load - a.load) > 3 && (b.load > a.load * 1.25 || b.load < a.load * 0.8);
+
+/** Solo cuenta lo de después del último cambio de máquina. */
 export function sameMachine(points) {
   let i = points.length - 1;
-  while (i > 0) {
-    const a = points[i - 1].load, b = points[i].load;
-    if (Math.abs(b - a) > 3 && (b > a * 1.25 || b < a * 0.8)) break;
-    i--;
-  }
+  while (i > 0 && !otherMachine(points[i - 1], points[i])) i--;
   return points.slice(Math.max(0, i));
 }
 
@@ -97,8 +96,9 @@ const days = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
 export function exerciseTrend(allPoints, today = new Date().toISOString().slice(0, 10)) {
   const points = sameMachine(allPoints);
   const last = points[points.length - 1];
-  if (!last || points.length < MIN_SESSIONS || days(last.date, today) > OLD_DAYS) {
-    return { status: 'new', points, sessions: points.length };
+  const old = Boolean(last) && days(last.date, today) > OLD_DAYS;
+  if (!last || points.length < MIN_SESSIONS || old) {
+    return { status: 'new', old, points, sessions: points.length };
   }
   const change = ({ before, now }) => (now.score / before.score - 1) * 100;
   const middles = { before: middle(points.slice(-2 * WINDOW, -WINDOW)), now: middle(points.slice(-WINDOW)) };
@@ -128,3 +128,42 @@ export function routineTrends(sessions, routine, { bodyWeight = 0, today } = {})
 /** Los que están así, primero los que más cambian; si están igual, los que más sesiones llevan con el mismo peso. */
 export const trendsBy = (rows, status) => rows.filter(r => r.status === status)
   .sort((a, b) => (status === 'same' ? b.streak - a.streak : Math.abs(b.pct) - Math.abs(a.pct)));
+
+/**
+ * Cada ejercicio de un entreno frente a la última vez que se hizo ese día de la
+ * rutina. `status`: 'up' | 'same' | 'down', o null si no se puede comparar (la
+ * primera vez, otra máquina o una descarga).
+ */
+export function sessionChanges(session, sessions, { bodyWeight = 0 } = {}) {
+  return (session.exercises ?? []).map(({ name, sets }) => {
+    const { date, workoutId } = session;
+    const now = sessionPoint({ name, date, workoutId, sets }, bodyWeight);
+    const points = session.isDeload ? [] : exercisePoints(sessions, name, { dayIndex: workoutId, bodyWeight });
+    const before = points[points.findIndex(p => p.date === date) - 1];
+    if (!now || !before || otherMachine(before, now)) return { name, status: null, now };
+    const pct = (now.score / before.score - 1) * 100;
+    return { name, status: pct >= UP_PCT ? 'up' : pct <= DOWN_PCT ? 'down' : 'same', pct, before, now };
+  });
+}
+
+// Con 6 o 7 ejercicios, uno suelto no da color: hacen falta unos dos de diferencia.
+const CLEAR = 0.25;
+
+/** Varios ejercicios en una palabra: si suben claramente más de los que bajan, o al revés. null si no hay ninguno que comparar. */
+export function verdict(statuses) {
+  const n = (st) => statuses.filter(s => s === st).length;
+  const all = n('up') + n('same') + n('down');
+  if (!all) return null;
+  const lead = (n('up') - n('down')) / all;
+  return lead >= CLEAR ? 'up' : lead <= -CLEAR ? 'down' : 'same';
+}
+
+/** Los que ha hecho y no están en su rutina, del más reciente al más antiguo. */
+export function formerExercises(sessions, routine) {
+  const planned = new Set((routine?.days ?? []).flatMap(d => d.exercises ?? []).map(e => e.name));
+  const names = new Set(sessions.flatMap(s => s.exercises ?? []).map(e => e.name));
+  return [...names].filter(n => !planned.has(n))
+    .map(name => ({ name, points: exercisePoints(sessions, name) }))
+    .filter(e => e.points.length)
+    .sort((a, b) => b.points[b.points.length - 1].date.localeCompare(a.points[a.points.length - 1].date));
+}
