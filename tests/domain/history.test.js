@@ -48,6 +48,12 @@ describe('progreso', () => {
     expect(exerciseTrend(exercisePoints(run([60, 60, 60, 60, 60, 60]), 'Remo'), '2026-08-01').status).toBe('new');
     expect(trend(run([30, 30, 30, 60, 60, 60])).status).toBe('new');
   });
+  it('dominadas sin lastre y sin peso corporal apuntado: se comparan las reps', () => {
+    const list = [6, 6, 6, 10, 10, 10].map((reps, i) => session(`2026-05-0${i + 1}`, 0, { Dominadas: [[0, reps]] }));
+    const t = exerciseTrend(exercisePoints(list, 'Dominadas'), '2026-05-20');
+    expect(t.status).toBe('up');
+    expect(t.pct).toBeCloseTo(11.1, 1);
+  });
   it('en lastrados cuenta el peso corporal, y las descargas no salen', () => {
     expect(sessionPoint({ name: 'Dominadas lastradas', sets: sets([[10, 8]]) }, 80).load).toBe(90);
     expect(exercisePoints([session('2026-05-01', 0, { Remo: [[40, 8]] }, { isDeload: true })], 'Remo')).toEqual([]);

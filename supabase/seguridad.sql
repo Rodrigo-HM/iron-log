@@ -1,0 +1,38 @@
+-- ─── Seguridad y cuentas nuevas ───────────────────────────────────────────
+-- 1. Las cuentas nuevas empiezan sin peso (no cambia ningún peso guardado).
+-- 2. Repasa lo que podría dejar datos a la vista: todo debe decir BIEN.
+-- Se puede ejecutar varias veces.
+alter table public.settings
+  alter column body_weight drop default,
+  alter column body_weight drop not null;
+
+select 'Peso por defecto quitado' as comprobacion,
+  case when bool_and(column_default is null and is_nullable = 'YES') then 'BIEN' else 'MAL' end as resultado
+from information_schema.columns
+where table_schema = 'public' and table_name = 'settings' and column_name = 'body_weight'
+union all
+select 'Tablas sin protección por usuario (RLS)', coalesce('MAL: ' || string_agg(relname, ', '), 'BIEN')
+from pg_class
+where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity
+union all
+select 'Vistas que se saltan la protección', coalesce('MAL: ' || string_agg(relname, ', '), 'BIEN')
+from pg_class
+where relnamespace = 'public'::regnamespace
+  and (relkind = 'm' or (relkind = 'v' and not coalesce(reloptions::text ~* 'security_invoker=(true|on|1)', false)))
+  and (has_table_privilege('anon', oid, 'select') or has_table_privilege('authenticated', oid, 'select'))
+union all
+select 'Reglas abiertas a todo el mundo', coalesce('MAL: ' || string_agg(tablename || ' (' || policyname || ')', ', '), 'BIEN')
+from pg_policies
+where schemaname = 'public' and permissive = 'PERMISSIVE' and (btrim(qual, '() ') = 'true' or btrim(with_check, '() ') = 'true')
+union all
+-- Las del entrenador piden su token; cualquier otra con permisos de administrador sobra.
+select 'Funciones con permisos de administrador a la vista', coalesce('REVISAR: ' || string_agg(proname, ', '), 'BIEN')
+from pg_proc
+where pronamespace = 'public'::regnamespace and prosecdef and prorettype <> 'trigger'::regtype
+  and (has_function_privilege('anon', oid, 'execute') or has_function_privilege('authenticated', oid, 'execute'))
+  and proname not in ('coach_sessions', 'coach_post_message', 'coach_messages_list', 'coach_close_proposal',
+                      'coach_routines', 'coach_update_routine_days')
+union all
+select 'Funciones de administrador sin ruta fija', coalesce('REVISAR: ' || string_agg(proname, ', '), 'BIEN')
+from pg_proc
+where pronamespace = 'public'::regnamespace and prosecdef and coalesce(proconfig::text, '') not like '%search_path%';

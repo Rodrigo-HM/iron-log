@@ -98,6 +98,16 @@ export async function disablePush() {
   cancelRestPush();
 }
 
+/** Al cambiar de cuenta: este móvil deja de recibir avisos (el servidor quita solo la suscripción caducada). */
+export async function forgetPush() {
+  if (!pushEnabled()) return;
+  localStorage.removeItem(FLAG_KEY);
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    await (await reg?.pushManager.getSubscription())?.unsubscribe();
+  } catch {}
+}
+
 /** Al abrir la app: vuelve a guardar la suscripción (el navegador puede renovarla). */
 export async function refreshPushSubscription() {
   if (!pushEnabled() || !pushSupported() || Notification.permission !== 'granted') return;

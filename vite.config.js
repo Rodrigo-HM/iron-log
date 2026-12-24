@@ -41,6 +41,8 @@ export default defineConfig({
       },
     })
   ],
+  // Los navegadores de siempre (iPhone con iOS 14 en adelante), aunque Vite suba el suyo.
+  build: { target: ['es2020', 'safari14', 'chrome87', 'firefox78', 'edge88'] },
   server: {
     host: true,
     port: 5173

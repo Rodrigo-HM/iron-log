@@ -25,6 +25,13 @@ create table if not exists public.push_subscriptions (
   auth text not null,
   created_at timestamptz not null default now()
 );
+-- El servidor manda el aviso a esta dirección: solo se admiten las de los servicios
+-- push de Apple, Google, Mozilla y Microsoft. Sin esto, cualquiera con cuenta podría
+-- hacer que Supabase llamara a la web que quisiera.
+alter table public.push_subscriptions drop constraint if exists push_subscriptions_endpoint_ok;
+alter table public.push_subscriptions add constraint push_subscriptions_endpoint_ok check (
+  length(endpoint) < 1000 and length(p256dh) < 200 and length(auth) < 100
+  and endpoint ~ '^https://([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)/');
 alter table public.push_subscriptions enable row level security;
 drop policy if exists "push_subscriptions propias" on public.push_subscriptions;
 create policy "push_subscriptions propias" on public.push_subscriptions

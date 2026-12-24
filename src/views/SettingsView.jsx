@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { signOut } from '../adapters/auth';
+import { hasUnsent } from '../adapters/storage';
 import { themeById } from '../domain/themes';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
@@ -22,8 +23,17 @@ const PHASES = [
 export function SettingsView({ sessions, routines, settings, activeRoutine, theme, onThemeChange, onSettingsChange, onDataChange, onBack, showToast }) {
   const [open, setOpen] = useState(null); // panel abierto
   const [days, setDays] = useState(null);
+  const [leaving, setLeaving] = useState(false);
   const close = () => setOpen(null);
   const set = (part) => onSettingsChange({ ...settings, ...part });
+  const leave = async () => {
+    setLeaving(true);
+    const stay = await hasUnsent()
+      && !confirm('Hay un entreno o un diario sin subir. Se quedará guardado en este móvil y se subirá cuando vuelvas a entrar con esta cuenta. ¿Cerrar sesión?');
+    if (!stay && await signOut()) return;
+    if (!stay) showToast('Sin conexión: no se ha cerrado la sesión');
+    setLeaving(false);
+  };
   const spotify = useSpotifySettings();
   const color = themeById(theme);
 
@@ -57,7 +67,7 @@ export function SettingsView({ sessions, routines, settings, activeRoutine, them
         <DataSettings sessions={sessions} routines={routines} activeRoutine={activeRoutine} onDataChange={onDataChange} showToast={showToast} />
         <AppUpdate showToast={showToast} />
       </Group>
-      <Group><Row plain danger label="Cerrar sesión" onClick={() => signOut()} /></Group>
+      <Group><Row plain danger label={leaving ? 'Cerrando sesión…' : 'Cerrar sesión'} onClick={leave} disabled={leaving} /></Group>
 
       {open === 'phase' && (
         <Sheet title="Fase" onClose={close}>

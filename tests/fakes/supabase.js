@@ -2,12 +2,21 @@
 // Uso: vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
 
 export const USER = { id: 'u1', email: 'prueba@example.com' };
+export const OTHER = { id: 'u2', email: 'otra@example.com' };
 // `fail(tabla, acción, datos)`: true para que falle solo esa consulta.
 export const db = { tables: {}, offline: false, fail: null, user: USER };
 let ids = 0;
+let listeners = [];
+
+/** Entra otra persona (o nadie, con null) y la app se entera. */
+export function enter(user) {
+  db.user = user;
+  listeners.forEach(fn => fn(user ? 'SIGNED_IN' : 'SIGNED_OUT', user ? { user } : null));
+}
 
 export function resetDb(tables = {}) {
   ids = 0;
+  listeners = [];
   db.offline = false;
   db.fail = null;
   db.user = USER;
@@ -22,7 +31,8 @@ function query(name) {
   const run = () => {
     if (db.offline || db.fail?.(name, action, payload)) return { data: null, error: new Error('sin red') };
     const table = (db.tables[name] ??= []);
-    const hit = table.filter(r => filters.every(f => f(r)));
+    // Como en Supabase (RLS): cada cuenta solo ve y toca lo suyo.
+    const hit = table.filter(r => r.user_id === db.user?.id && filters.every(f => f(r)));
     let data = hit;
     if (action === 'insert') {
       data = [payload].flat().map(r => ({ id: `${name}-${++ids}`, ...structuredClone(r) }));
@@ -62,7 +72,14 @@ export const supabase = {
   auth: {
     getUser: async () => ({ data: { user: db.user } }),
     getSession: async () => ({ data: { session: db.user ? { user: db.user } : null } }),
-    onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-    signOut: async () => {},
+    onAuthStateChange: (fn) => {
+      listeners.push(fn);
+      return { data: { subscription: { unsubscribe() { listeners = listeners.filter(f => f !== fn); } } } };
+    },
+    signOut: async () => {
+      if (db.offline) return { error: new Error('sin red') };
+      enter(null);
+      return { error: null };
+    },
   },
 };

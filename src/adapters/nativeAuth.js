@@ -47,19 +47,9 @@ async function handleCallback(url) {
   localStorage.setItem(HANDLED_KEY, url);
   try { await Browser.close(); } catch {}
   const query = url.includes('?') ? url.split('?')[1].split('#')[0] : '';
-  const hash = url.includes('#') ? url.split('#')[1] : '';
-  const q = new URLSearchParams(query);
-  const h = new URLSearchParams(hash);
-  const code = q.get('code');
-  if (code) {
-    await supabase.auth.exchangeCodeForSession(code);
-    return;
-  }
-  const access_token = h.get('access_token');
-  const refresh_token = h.get('refresh_token');
-  if (access_token && refresh_token) {
-    await supabase.auth.setSession({ access_token, refresh_token });
-  }
+  // Solo con código (PKCE): una sesión que venga ya hecha en el enlace no se acepta.
+  const code = new URLSearchParams(query).get('code');
+  if (code) await supabase.auth.exchangeCodeForSession(code);
 }
 
 export function initNativeAuth() {

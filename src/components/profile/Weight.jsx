@@ -4,6 +4,7 @@ import { fmtKg } from '../../domain/target';
 import { Sheet } from '../Sheet';
 import { Wheel, range } from '../Wheel';
 
+const START = 75; // por dónde empieza la rueda si aún no hay peso
 const one = (kg) => kg.toLocaleString('es-ES', { maximumFractionDigits: 1 });
 const TOP = 30, BOTTOM = 140, LEFT = 22, RIGHT = 328;
 
@@ -66,6 +67,7 @@ export function Weight({ settings, today, onChange }) {
   const [open, setOpen] = useState(null);
   const { weights = [], weightGoal = null } = settings.profile ?? {};
   const now = currentWeight(weights, settings.bodyWeight);
+  const start = now.kg ?? START;
   const months = monthlyWeight(weights, today);
   const close = () => setOpen(null);
   const setProfile = (part, rest) => onChange({ ...settings, ...rest, profile: { ...settings.profile, ...part } });
@@ -75,7 +77,7 @@ export function Weight({ settings, today, onChange }) {
     <section>
       <div className="profile-title"><h2>Tu peso</h2></div>
       <div className="weight-now">
-        <button onClick={() => setOpen('log')}><b>{one(now.kg)}</b> kg{when}</button>
+        <button onClick={() => setOpen('log')}>{now.kg ? <><b>{one(now.kg)}</b> kg{when}</> : 'Sin apuntar'}</button>
         <button className="pill" onClick={() => setOpen('log')}>Apuntar peso</button>
       </div>
       {months.length > 0
@@ -87,7 +89,7 @@ export function Weight({ settings, today, onChange }) {
       </div>
 
       {open === 'log' && (
-        <LogSheet weights={weights} now={now.kg} today={today} onClose={close}
+        <LogSheet weights={weights} now={start} today={today} onClose={close}
           onSave={(date, kg) => setWeights(logWeight(weights, date, kg))}
           onRemove={date => setWeights(weights.filter(w => w.date !== date))} />
       )}
@@ -95,7 +97,7 @@ export function Weight({ settings, today, onChange }) {
         <ValueSheet title="Altura" values={range(120, 220)} start={settings.height || 170} format={v => `${v} cm`} onSave={height => onChange({ ...settings, height })} onClose={close} />
       )}
       {open === 'goal' && (
-        <ValueSheet title="Objetivo de peso" sub="Lo pones tú; sale como línea en la gráfica" values={range(40, 200, 0.5)} start={weightGoal ?? Math.round(now.kg * 2) / 2}
+        <ValueSheet title="Objetivo de peso" sub="Lo pones tú; sale como línea en la gráfica" values={range(40, 200, 0.5)} start={weightGoal ?? Math.round(start * 2) / 2}
           format={v => `${fmtKg(v)} kg`} onSave={v => setProfile({ weightGoal: v })} onClear={weightGoal ? () => setProfile({ weightGoal: null }) : null} onClose={close} />
       )}
     </section>
