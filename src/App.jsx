@@ -6,7 +6,7 @@ import { Toast, useToast } from './components/Toast';
 import { HomeView } from './views/HomeView';
 import { SessionView } from './views/SessionView';
 import { HistoryView } from './views/HistoryView';
-import { SettingsView } from './views/SettingsView';
+import { ProfileView } from './views/ProfileView';
 import { RoutinesView } from './views/RoutinesView';
 import { LoginView } from './views/LoginView';
 import { SpotifyMiniPlayer } from './components/SpotifyMiniPlayer';
@@ -390,6 +390,7 @@ export default function App() {
         deload={deload}
         onSave={(s, err, o) => handleSaveSession(s && again ? mergeSaved(saved, s) : s, err, o)}
         onBack={handleBackFromSession}
+        showToast={showToast}
       />
     );
   } else if (tab === 'home') {
@@ -438,7 +439,7 @@ export default function App() {
     );
   } else if (tab === 'settings') {
     currentView = (
-      <SettingsView
+      <ProfileView
         sessions={sessions}
         routines={routines}
         settings={settings}

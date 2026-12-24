@@ -1,50 +1,48 @@
-import { useCallback } from 'react';
-import { useDragInput } from '../../hooks/useDragInput';
+import { Icon } from '../Icon';
 
-export function SectionLabel({ children, first }) {
-  return <div className="section-label" style={first ? undefined : { marginTop: 28 }}>{children}</div>;
-}
-
-export function SettingRow({ label, hint, children }) {
+export function Group({ title, children }) {
   return (
-    <div className="setting-row">
-      {hint ? (
-        <div>
-          <div className="setting-label">{label}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>{hint}</div>
-        </div>
-      ) : <div className="setting-label">{label}</div>}
-      {children}
-    </div>
+    <section className="set-group">
+      {title && <h2 className="set-group-title">{title}</h2>}
+      <div className="set-group-box">{children}</div>
+    </section>
   );
 }
 
-export function Toggle({ on, onClick, label, disabled }) {
+/** Fila que se toca: abre un panel (con `value` a la derecha) o hace algo (`plain`, sin flecha). */
+export function Row({ label, hint, value, swatch, icon, plain, danger, onClick, disabled }) {
   return (
-    <button className={`toggle-switch ${on ? 'on' : ''}`} onClick={onClick} aria-label={label} disabled={disabled}>
-      <span className="toggle-knob" />
+    <button className={`line ${danger ? 'danger' : ''}`} onClick={onClick} disabled={disabled}>
+      {icon && <Icon name={icon} />}
+      <span className="line-label">{label}{hint && <small>{hint}</small>}</span>
+      {swatch && <span className="line-swatch" style={{ background: swatch }} />}
+      {value != null && <span className="line-value">{value}</span>}
+      {!plain && <span className="line-next"><Icon name="next" size={18} /></span>}
     </button>
   );
 }
 
-/** Número que se escribe o se arrastra, con su unidad. */
-export function NumberSetting({ label, unit, value, onChange, step = 1, min = 0, placeholder }) {
-  const handleChange = useCallback((v) => onChange(parseFloat(v) || 0), [onChange]);
-  const drag = useDragInput({ value: String(value), onChange: handleChange, step, min });
+export function SwitchRow({ label, hint, on, onClick, disabled }) {
   return (
-    <SettingRow label={label}>
-      <div className="setting-input-unit">
-        <input
-          type="number"
-          className="setting-input"
-          value={value || ''}
-          onChange={e => handleChange(e.target.value)}
-          placeholder={placeholder}
-          style={{ touchAction: 'none' }}
-          {...drag}
-        />
-        <span className="setting-unit">{unit}</span>
-      </div>
-    </SettingRow>
+    <div className="line">
+      <span className="line-label">{label}{hint && <small>{hint}</small>}</span>
+      <button className={`toggle-switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={onClick} disabled={disabled}>
+        <span className="toggle-knob" />
+      </button>
+    </div>
+  );
+}
+
+/** Una opción entre varias: { id, label, hint }. */
+export function Choices({ options, value, onChange, label }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="set-group-box">
+      {options.map(o => (
+        <button key={o.id} className="line" role="radio" aria-checked={o.id === value} onClick={() => onChange(o.id)}>
+          <span className="line-label">{o.label}{o.hint && <small>{o.hint}</small>}</span>
+          <span className={`dot-check ${o.id === value ? 'on' : ''}`}><Icon name="check" size={17} /></span>
+        </button>
+      ))}
+    </div>
   );
 }

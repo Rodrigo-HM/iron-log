@@ -118,7 +118,9 @@ describe('Ajustes → Personalización', () => {
   it('elegir un color cambia la app, el reloj y la notificación, y se recuerda', async () => {
     const app = await open();
     await waitFor(() => expect(phone.menu?.accent).toBe('#ff4500'), soon);
-    tab('Más');
+    tab('Perfil');
+    fireEvent.click(button('Ajustes'));
+    fireEvent.click(button(/^Color/));
     expect(screen.getAllByRole('radio')).toHaveLength(6);
     expect(screen.getByRole('radio', { name: /Naranja/ }).getAttribute('aria-checked')).toBe('true');
     fireEvent.click(screen.getByRole('radio', { name: /Turquesa/ }));
@@ -128,7 +130,8 @@ describe('Ajustes → Personalización', () => {
     await waitFor(() => expect(phone.menu.accent).toBe('#0e9aa0'), soon); // sin salir de Ajustes
     app.unmount();
     render(<App />);
-    fireEvent.click(await screen.findByRole('radio', { name: /Turquesa/, checked: true }, soon));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ajustes' }, soon));
+    expect(button(/^Color/).textContent).toMatch(/Turquesa/);
   });
 });
 
@@ -136,7 +139,7 @@ describe('pantallas', () => {
   it('se abren todas sin fallar', async () => {
     await open();
     expect(await screen.findByText('Empuje', {}, soon)).toBeTruthy();
-    for (const name of ['Progreso', 'Rutinas', 'Más', 'Inicio', 'Hoy']) {
+    for (const name of ['Progreso', 'Rutinas', 'Perfil', 'Inicio', 'Hoy']) {
       tab(name);
       expect(document.body.textContent.length, name).toBeGreaterThan(100);
     }

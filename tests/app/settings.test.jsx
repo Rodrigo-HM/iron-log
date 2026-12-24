@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
 import { isOn } from '../../src/adapters/preferences';
 import { db, resetDb } from '../fakes/supabase';
@@ -27,58 +27,75 @@ beforeEach(() => {
 });
 
 const button = (name) => screen.getByRole('button', { name });
-const value = (label) => screen.getByText(label).closest('.setting-row').querySelector('.setting-value, input, select');
+const row_ = (name) => button(new RegExp(`^${name}`));
+const sheet = () => within(screen.getByRole('dialog'));
+const done = () => fireEvent.click(sheet().getByRole('button', { name: /^(Listo|Cerrar)$/ }));
+const inCopies = (name) => { if (!screen.queryByRole('dialog')) fireEvent.click(row_('Copia de seguridad')); return sheet().getByRole('button', { name }); };
 const toast = (text) => waitFor(() => expect(document.querySelector('.toast').textContent).toMatch(text));
-const count = () => value('Sesiones registradas').textContent;
+const count = () => { const n = inCopies(/Guardar una copia/) && sheet().getByText(/entrenos? guardados?/).textContent; done(); return n.match(/^\d+/)[0]; };
 async function open() {
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Más' }));
-  await waitFor(() => { expect(count()).toBe('2'); expect(value('Peso corporal').value).toBe('80'); });
+  fireEvent.click(await screen.findByRole('button', { name: 'Perfil' }));
+  await screen.findByRole('button', { name: /80 kg/ });
+  fireEvent.click(button('Ajustes'));
+  await waitFor(() => expect(count()).toBe('2'));
 }
-const choose = (name, content) => act(async () => {
+const choose = (name, content) => (inCopies(/Recuperar una copia/), act(async () => {
   const file = new File([typeof content === 'string' ? content : JSON.stringify(content)], name);
   file.text ??= async () => (typeof content === 'string' ? content : JSON.stringify(content));
   fireEvent.change(document.querySelector('input[type=file]'), { target: { files: [file] } });
-});
+}));
 
-describe('perfil', () => {
-  it('lo que se cambia queda guardado', async () => {
+describe('tu plan', () => {
+  it('fase y días por semana se eligen en un panel y quedan guardados', async () => {
     await open();
-    fireEvent.change(value('Peso corporal'), { target: { value: '81.5' } });
-    fireEvent.change(value('Fase actual'), { target: { value: 'maintenance' } });
-    fireEvent.change(value('Objetivo semanal'), { target: { value: '9' } });
-    await waitFor(() => expect(db.tables.settings[0]).toMatchObject({ body_weight: 81.5, phase: 'maintenance', weekly_goal: 7, height: 170 }));
+    expect(row_('Fase').textContent).toMatch(/Definición/);
+    fireEvent.click(row_('Fase'));
+    fireEvent.click(sheet().getByRole('radio', { name: /Mantenimiento/ }));
+    done();
+    expect(row_('Fase').textContent).toMatch(/Mantenimiento/);
+    fireEvent.click(row_('Días por semana'));
+    fireEvent.click(sheet().getByRole('option', { name: '5' }));
+    done();
+    await waitFor(() => expect(db.tables.settings[0]).toMatchObject({ phase: 'maintenance', weekly_goal: 5, height: 170 }));
+    expect(screen.queryByText(/inicio definición/i)).toBeNull();
   });
   it('sin red avisa de que no se ha guardado', async () => {
     await open();
     db.offline = true;
-    fireEvent.change(value('Fase actual'), { target: { value: 'bulk' } });
+    fireEvent.click(row_('Fase'));
+    fireEvent.click(sheet().getByRole('radio', { name: /Volumen/ }));
     await toast(/no se ha guardado/);
-    fireEvent.click(button('Guardar'));
-    await act(async () => {});
-    await toast(/no se ha guardado/);
-    db.offline = false;
-    fireEvent.click(button('Guardar'));
-    await toast(/Ajustes guardados/);
-    expect(db.tables.settings[0].phase).toBe('bulk');
+  });
+  it('se vuelve al perfil', async () => {
+    await open();
+    fireEvent.click(button('Volver al perfil'));
+    expect(screen.getByRole('heading', { name: 'Perfil' })).toBeTruthy();
   });
 });
 
 describe('durante el entreno', () => {
-  it.each([['objetivo del programa', 'targets'], ['avisos en directo', 'live'], ['series de aproximación', 'warmup'], ['mini-player', 'spotify']])('activar %s se apaga, se enciende y se recuerda', async (label, key) => {
+  it.each([['Objetivo del programa', 'targets'], ['Avisos en directo', 'live'], ['Series de aproximación', 'warmup'], ['Mini-player Spotify', 'spotify']])('%s se apaga, se enciende y se recuerda', async (label, key) => {
     await open();
-    const toggle = button(`Activar ${label}`), before = isOn(key);
+    if (key === 'spotify') fireEvent.click(row_('Spotify'));
+    const toggle = screen.getByRole('switch', { name: label }), before = isOn(key);
+    const state = () => [isOn(key), toggle.getAttribute('aria-checked') === 'true'];
     fireEvent.click(toggle);
-    expect([isOn(key), toggle.classList.contains('on')]).toEqual([!before, !before]);
+    expect(state()).toEqual([!before, !before]);
     fireEvent.click(toggle);
-    expect([isOn(key), toggle.classList.contains('on')]).toEqual([before, before]);
+    expect(state()).toEqual([before, before]);
+  });
+  it('las reglas de los pesos se pueden leer', async () => {
+    await open();
+    fireEvent.click(row_('Cómo decide la app los pesos'));
+    expect(sheet().getByText(/Peso de trabajo/)).toBeTruthy();
   });
 });
 
 describe('copia de seguridad', () => {
   it('en Android se guarda en Descargas y dice dónde', async () => {
     await open();
-    fireEvent.click(button('Exportar datos (JSON)'));
+    fireEvent.click(inCopies(/Guardar una copia/));
     await toast(/Descargas/);
     expect(phone.files).toHaveLength(1);
     expect(phone.files[0].name).toMatch(/^iron-log-\d{4}-\d\d-\d\d\.json$/);
@@ -87,7 +104,7 @@ describe('copia de seguridad', () => {
   it('si no se puede exportar, lo dice', async () => {
     await open();
     db.offline = true;
-    fireEvent.click(button('Exportar datos (JSON)'));
+    fireEvent.click(inCopies(/Guardar una copia/));
     await toast(/No se ha podido exportar/);
     expect(phone.files).toEqual([]);
   });
@@ -97,7 +114,8 @@ describe('copia de seguridad', () => {
     await toast(/Copia restaurada/);
     expect(confirm.mock.calls[0][0]).toMatch(/1 entreno y 1 rutina.*2 entrenos y 1 rutina/);
     expect(count()).toBe('1');
-    expect(value('Peso corporal').value).toBe('75');
+    fireEvent.click(button('Volver al perfil'));
+    expect(button(/75 kg/)).toBeTruthy();
     expect(db.tables.routines.map(r => r.name)).toEqual(['Vieja']);
   });
   it('decir que no lo deja todo igual', async () => {
@@ -105,7 +123,7 @@ describe('copia de seguridad', () => {
     await open();
     await choose('copia.json', { sessions: [day('2026-05-01')] });
     expect(count()).toBe('2');
-    expect(button('Importar datos (CSV Jefit o JSON)').disabled).toBe(false);
+    expect(inCopies(/Recuperar una copia/).disabled).toBe(false);
   });
   it('un archivo que no es una copia ni siquiera pregunta', async () => {
     await open();
@@ -126,7 +144,7 @@ describe('copia de seguridad', () => {
 });
 
 describe('borrar los entrenos', () => {
-  const ask = () => fireEvent.click(button('Borrar todos los entrenos'));
+  const ask = () => fireEvent.click(inCopies(/Borrar todos los entrenos/));
   it('pide confirmación; cancelar no borra', async () => {
     await open();
     ask();

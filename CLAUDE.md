@@ -24,7 +24,8 @@ App PWA de tracking de gimnasio. Diseñada para usarse desde el móvil añadida 
 ```sql
 -- sessions: workoutId = dayIndex (0-based) dentro de la rutina activa
 -- routines: days es un array JSONB de { name, focus, exercises: [...] }
--- settings: body_weight, phase, cut_start, active_routine_id
+-- settings: body_weight, height, phase, weekly_goal, profile (jsonb: { weights: [{ date, kg }], weightGoal, marks: [{ name, goal }] };
+--   supabase/profile.sql). cut_start y active_routine_id ya no los usa la app
 ```
 
 ## Arquitectura (hexagonal, sin pasarse)
@@ -41,6 +42,7 @@ src/
     routine.js       editar la rutina: tipos, reps, series, qué se puede guardar
     watchBrain.js · watchSteps.js         entreno del reloj (también con la app cerrada: dist/watch-brain.js)
     backup.js        copias: qué archivo vale, qué se pregunta y qué se añade, cambia o borra
+    marks.js · plates.js · profile.js     Perfil: tus marcas (1RM estimado, Epley), los discos de la barra, el año y el peso
     checkin.js       preguntas del diario y ejercicio principal
     machine.js · workouts.js · exercise-library.js · fun.js · jefit-import.js
     themes.js        colores de la app: el único sitio donde se definen
@@ -52,7 +54,9 @@ src/
   hooks/       gestos para los campos de peso y reps
   components/ · views/ · App.jsx     pantallas: piden a domain y adapters, no deciden reglas
     components/session/   piezas de la pantalla del entreno (tarjeta, serie, descanso, notas, avisos)
-    components/settings/  piezas de Ajustes (perfil, datos, actualización, entreno, avisos)
+    components/profile/   piezas de Perfil (año, marcas, dibujo de la barra, peso)
+    components/settings/  piezas de Ajustes (Perfil → engranaje) y el panel del engranaje del entreno (workout.jsx es común)
+    components/Sheet.jsx · Wheel.jsx   panel que sube desde abajo y rueda para elegir números
     components/routine/   piezas del editor de rutinas (día, ejercicio, campos, biblioteca)
 android/       app del móvil (app) y del reloj (wear)
 tests/         domain · adapters · app (la app entera) · fakes (Supabase y Android de mentira)

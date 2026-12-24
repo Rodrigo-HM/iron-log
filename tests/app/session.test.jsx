@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { SessionView } from '../../src/views/SessionView';
 import { cancelRest } from '../../src/adapters/restTimer';
-import { setOn } from '../../src/adapters/preferences';
+import { isOn, setOn } from '../../src/adapters/preferences';
 import { resetDb } from '../fakes/supabase';
 import { resetPhone } from '../fakes/capacitor';
 import { CURL, isoDaysAgo, PRESS, ROW, same, session } from '../fakes/training';
@@ -43,6 +43,22 @@ const doSet = (ex, si, kg, reps, how = 'Justo') => { write(ex, si, 0, kg); write
 const saved = () => JSON.parse(localStorage.getItem('iron_log_active_session'));
 const savedEx = (i) => saved().session.exercises[i];
 const goal = (ex) => card(ex).querySelector('.exercise-goal');
+
+describe('ajustes desde el entreno', () => {
+  it('solo salen los del entreno y cambian al momento, sin perder lo apuntado', () => {
+    start();
+    doSet(0, 0, 60, 9);
+    expect(goal(0)).toBeTruthy();
+    click('Ajustes del entreno');
+    const panel = within(screen.getByRole('dialog'));
+    expect(panel.getAllByRole('switch').map(x => x.getAttribute('aria-label'))).toEqual(['Objetivo del programa', 'Avisos en directo', 'Series de aproximación', 'Mini-player Spotify']);
+    fireEvent.click(panel.getByRole('switch', { name: 'Objetivo del programa' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Listo' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect([goal(0), isOn('targets')]).toEqual([null, false]);
+    expect(shown(0, 0)).toEqual(['60', '9']);
+  });
+});
 
 describe('apuntar series', () => {
   it('antes de empezar no se puede escribir; el objetivo sale en gris', () => {

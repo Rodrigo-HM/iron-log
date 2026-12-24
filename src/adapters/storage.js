@@ -267,10 +267,10 @@ export const DEFAULT_SETTINGS = {
   bodyWeight: 87,
   height: 0,
   phase: 'bulk',
-  cutStart: '2026-05-15',
-  weeklyGoal: 4
+  weeklyGoal: 4,
+  profile: {} // { weights: [{ date, kg }], weightGoal, marks: [{ name, goal }] }
 };
-const SETTING_COLUMNS = { bodyWeight: 'body_weight', height: 'height', phase: 'phase', cutStart: 'cut_start', weeklyGoal: 'weekly_goal' };
+const SETTING_COLUMNS = { bodyWeight: 'body_weight', height: 'height', phase: 'phase', weeklyGoal: 'weekly_goal', profile: 'profile' };
 
 export async function getSettings() {
   const { data: { user } } = await supabase.auth.getUser();

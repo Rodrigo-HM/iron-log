@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { canSelfUpdate, checkForUpdate, installUpdate } from '../../adapters/updater';
-import { SectionLabel, SettingRow } from './fields';
+import { Sheet } from '../Sheet';
+import { Row } from './fields';
 
 export function AppUpdate({ showToast }) {
+  const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState(null);
   const [state, setState] = useState(null); // null | 'checking' | número (descargando %) | { latest, available }
 
@@ -37,21 +39,20 @@ export function AppUpdate({ showToast }) {
     setState({ latest, available: true });
   };
 
-  const button = { width: 'auto', padding: '8px 14px' };
-  const busy = state === 'checking' ? 'Buscando…' : typeof state === 'number' ? `${state} %` : null;
+  const busy = state === 'checking' ? 'Buscando…' : typeof state === 'number' ? `Descargando… ${state} %` : null;
+  const name = current?.versionName ?? '—';
   return (
     <>
-      <SectionLabel>App</SectionLabel>
-      <div className="setting-card">
-        <SettingRow
-          label="Versión instalada"
-          hint={`${current ? `${current.versionName} (${current.versionCode})` : '—'}${latest ? ` · nueva: compilación ${latest.versionCode}` : ''}`}
-        >
-          {latest
-            ? <button className="primary-btn" style={button} onClick={handleInstall}>Actualizar</button>
-            : <button className="secondary-btn" style={button} onClick={handleCheck} disabled={!!busy}>{busy ?? 'Buscar'}</button>}
-        </SettingRow>
-      </div>
+      <Row label="Versión" value={latest ? 'Hay una nueva' : name} onClick={() => setOpen(true)} />
+      {open && (
+        <Sheet title={`Iron Log ${name}`} sub={latest && `Nueva: compilación ${latest.versionCode}`} done="Cerrar" onClose={() => setOpen(false)}>
+          <div className="set-group-box">
+            {latest
+              ? <Row plain icon="down" label="Actualizar" onClick={handleInstall} />
+              : <Row plain icon="down" label={busy ?? 'Buscar versión nueva'} onClick={handleCheck} disabled={!!busy} />}
+          </div>
+        </Sheet>
+      )}
     </>
   );
 }
