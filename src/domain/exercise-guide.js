@@ -1,10 +1,10 @@
 // Cómo se hace cada ejercicio de la biblioteca: los pasos y qué comprobar.
-// Textos propios. `image`: dibujos de RepDB en public/exercises (los baja scripts/dibujos.mjs);
-// si el de RepDB no existe o enseña mal el recorrido, la ficha va solo con texto.
+// Textos propios. `image`: dibujos en public/exercises (los pone scripts/dibujos.mjs), de RepDB
+// o, con `own`, nuestros (ids «own-», scripts/dibujos-propios.mjs). Sin uno bueno, solo texto.
 
 import { plain } from './exercise-library';
 
-const g = (image, steps, checks) => ({ ...(image ? { image } : {}), steps, checks });
+const g = (image, steps, checks) => ({ ...(image ? { image, own: image.startsWith('own-') } : {}), steps, checks });
 
 export const GUIDES = {
   // Pecho
@@ -23,7 +23,7 @@ export const GUIDES = {
     'Junta las escápulas, gira la barra para soltarla y baja con control hasta el pecho.',
     'Empuja hasta estirar los brazos.',
   ], ['Topes de seguridad puestos justo por debajo del pecho.', 'Antebrazos verticales abajo.']),
-  'Press banca máquina': g(null, [
+  'Press banca máquina': g('own-machine-chest-press', [
     'Ajusta el asiento para que las asas queden a media altura del pecho.',
     'Con la espalda apoyada y las escápulas juntas, empuja hasta estirar los brazos.',
     'Vuelve con control hasta notar que el pecho se estira.',
@@ -43,7 +43,7 @@ export const GUIDES = {
     'Baja la barra con control hasta la parte alta del pecho.',
     'Empuja hasta estirar los brazos.',
   ], ['Escápulas juntas toda la serie.', 'El glúteo no se despega del banco.']),
-  'Press inclinado máquina': g(null, [
+  'Press inclinado máquina': g('own-machine-incline-press', [
     'Ajusta el asiento para que las asas queden a la altura de la parte alta del pecho.',
     'Con la espalda apoyada y las escápulas juntas, empuja hacia arriba hasta estirar los brazos.',
     'Vuelve con control hasta notar que el pecho se estira.',
@@ -150,7 +150,7 @@ export const GUIDES = {
     'Tira con los codos separados del cuerpo, juntando las escápulas.',
     'Vuelve con control hasta estirar los brazos.',
   ], ['El pecho no se separa del apoyo.', 'Los hombros no suben hacia las orejas.']),
-  'Remo vertical agarre cerrado': g(null, [
+  'Remo vertical agarre cerrado': g('own-chest-supported-row', [
     'Ajusta el asiento y el apoyo del pecho, y agarra las asas juntas.',
     'Tira llevando los codos hacia atrás, pegados al cuerpo.',
     'Vuelve con control hasta estirar los brazos.',
@@ -237,7 +237,7 @@ export const GUIDES = {
     'Sube los brazos al frente hasta la altura de los hombros.',
     'Baja con control.',
   ], ['Sin impulso con el tronco.', 'Codos algo doblados y fijos.']),
-  'Pájaros máquina': g(null, [
+  'Pájaros máquina': g('own-machine-reverse-fly', [
     'Siéntate de cara al respaldo, con las asas a la altura de los hombros.',
     'Abre los brazos hacia atrás con los codos algo doblados y fijos.',
     'Vuelve con control sin que las placas lleguen a apoyarse.',
@@ -289,7 +289,7 @@ export const GUIDES = {
     'Sube las mancuernas doblando los codos.',
     'Baja con control hasta estirar los brazos.',
   ], ['Los hombros no se adelantan al subir.', 'La espalda sigue apoyada.']),
-  'Curl Bayesian polea': g(null, [
+  'Curl Bayesian polea': g('own-bayesian-curl', [
     'De espaldas a la polea baja, da un paso adelante y deja que el cable lleve el brazo hacia atrás.',
     'Sube doblando el codo, con el brazo por detrás del cuerpo.',
     'Baja con control hasta estirar el brazo.',
@@ -326,7 +326,7 @@ export const GUIDES = {
   ], ['Los codos no se adelantan.', 'El tronco no se echa hacia atrás.']),
 
   // Tríceps
-  'Extensión tríceps V-bar': g(null, [
+  'Extensión tríceps V-bar': g('own-v-bar-pushdown', [
     'De pie frente a la polea alta, con los codos pegados al cuerpo y las manos a la altura del pecho.',
     'Empuja hacia abajo hasta estirar los brazos.',
     'Sube con control sin mover los codos.',
@@ -463,7 +463,7 @@ export const GUIDES = {
     'Baja los talones hasta notar que el gemelo se estira y para un momento.',
     'Sube todo lo que puedas.',
   ], ['Las rodillas no se doblan para ayudar.', 'Abajo no hay rebote.']),
-  'Gemelo máquina': g(null, [
+  'Gemelo máquina': g('own-calf-press', [
     'En la prensa o en la máquina de gemelo, apoya solo la punta de los pies, con las rodillas casi estiradas.',
     'Deja que los talones cedan hasta notar que el gemelo se estira y para un momento.',
     'Empuja con la punta todo lo que puedas.',

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { HistoryView } from '../../src/views/HistoryView';
 import { isoDaysAgo, same, session } from '../fakes/training';
 
@@ -47,6 +47,15 @@ describe('detalle de un ejercicio', () => {
     expect(button.querySelectorAll('img')).toHaveLength(2);
     fireEvent.click(button);
     expect(within(screen.getByRole('dialog', { name: 'Hack squat' })).getAllByRole('listitem').length).toBeGreaterThan(2);
+  });
+
+  it('un dibujo nuestro no se cita como de RepDB', () => {
+    open([...weeks('Hack squat', 1, 1, 80), ...weeks('Press inclinado máquina', 1, 1, 25)]);
+    const credit = (name) => { enter(name); fireEvent.click(screen.getByRole('button', { name: /Cómo se hace/ })); return document.querySelector('.guide-credit').textContent; };
+    expect(credit('Press inclinado máquina')).not.toMatch(/RepDB/);
+    cleanup();
+    open(weeks('Hack squat', 1, 1, 80));
+    expect(credit('Hack squat')).toMatch(/RepDB/);
   });
 
   it('uno propio, sin ficha, no lo enseña', () => {
