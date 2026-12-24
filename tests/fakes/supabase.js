@@ -3,7 +3,7 @@
 
 export const USER = { id: 'u1', email: 'prueba@example.com' };
 export const OTHER = { id: 'u2', email: 'otra@example.com' };
-// `fail(tabla, acción, datos)`: true para que falle solo esa consulta.
+// `fail(tabla, acción, datos)`: true para que falle solo esa consulta (o el error que da).
 // `rpc`: las funciones de la base de datos, { nombre: (args) => dato }.
 export const db = { tables: {}, offline: false, fail: null, user: USER, rpc: {}, logins: [] };
 let ids = 0;
@@ -28,17 +28,23 @@ export function resetDb(tables = {}) {
 }
 resetDb();
 
+// Lo que pone la base de datos al crear la fila.
+const DEFAULTS = {
+  coach_chat: () => ({ status: 'waiting', answer: null, note: null, read_at: null, created_at: new Date().toISOString(), asked_at: new Date().toISOString() }),
+};
+
 function query(name) {
   const filters = [];
   let action = 'select', payload = null, one = null, order = null, limit = Infinity;
   const run = () => {
-    if (db.offline || db.fail?.(name, action, payload)) return { data: null, error: new Error('sin red') };
+    const bad = db.offline || db.fail?.(name, action, payload);
+    if (bad) return { data: null, error: bad === true ? new Error('sin red') : bad };
     const table = (db.tables[name] ??= []);
     // Como en Supabase (RLS): cada cuenta solo ve y toca lo suyo.
     const hit = table.filter(r => r.user_id === db.user?.id && filters.every(f => f(r)));
     let data = hit;
     if (action === 'insert') {
-      data = [payload].flat().map(r => ({ id: `${name}-${++ids}`, ...structuredClone(r) }));
+      data = [payload].flat().map(r => ({ id: `${name}-${++ids}`, ...DEFAULTS[name]?.(), ...structuredClone(r) }));
       table.push(...data);
     } else if (action === 'update') hit.forEach(r => Object.assign(r, structuredClone(payload)));
     else if (action === 'delete') db.tables[name] = table.filter(r => !hit.includes(r));

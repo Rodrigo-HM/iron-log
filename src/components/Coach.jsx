@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  cacheCoachMessages,
   getCoachMessages,
   loadCachedCoachMessages,
-  markCoachMessagesRead,
-  respondCoachProposal,
 } from '../adapters/storage';
+import { chatBrief } from '../domain/chat';
 import { digest, LIGHT_RE, parseSets, weeklySections } from '../domain/coach';
 import { weekReport } from '../domain/week';
 import { Icon } from './Icon';
@@ -16,7 +14,7 @@ import { WeekCharts, WeekDays, DeloadLight } from './WeekReport';
 // el informe del lunes y sus propuestas. Las propuestas se aceptan o rechazan
 // desde la app; la siguiente tarea del entrenador aplica las aceptadas.
 
-const KIND_LABEL = { session: 'Entreno', weekly: 'Informe semanal', proposal: 'Propuesta', info: 'Aviso' };
+const KIND_LABEL = { session: 'Comentario', weekly: 'Informe semanal', proposal: 'Propuesta', info: 'Aviso' };
 const STATUS_LABEL = {
   pending: 'Pendiente de tu respuesta',
   accepted: 'Aceptada · se aplicará en la próxima revisión',
@@ -25,7 +23,7 @@ const STATUS_LABEL = {
   expired: 'Caducada',
 };
 
-function fmtDate(iso) {
+export function fmtDate(iso) {
   if (!iso) return '';
   const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
   return d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -55,7 +53,7 @@ function SetChips({ sets }) {
   );
 }
 
-function Body({ text }) {
+export function Body({ text }) {
   const blocks = [];
   let list = null;
   let section = null;
@@ -119,12 +117,6 @@ function WeeklyBody({ msg, data }) {
   );
 }
 
-// Primera frase del mensaje, sin títulos ni filas de series.
-function preview(body) {
-  const line = (body ?? '').split('\n').find(l => l.trim() && !/^#/.test(l) && !LIGHT_RE.test(l) && !parseSets(l));
-  return line?.replace(/\*\*/g, '').replace(/^\s*[-•]\s+/, '') ?? '';
-}
-
 function Proposal({ msg, onRespond }) {
   const [note, setNote] = useState(msg.response_note ?? '');
   const [busy, setBusy] = useState(false);
@@ -160,10 +152,9 @@ function Proposal({ msg, onRespond }) {
   );
 }
 
-function Message({ msg, onRespond, data, collapsible, startOpen = true }) {
+export function Message({ msg, onRespond, data, collapsible, latest, startOpen = true }) {
   const [open, setOpen] = useState(startOpen);
   const unread = !msg.read_at;
-  const summary = preview(msg.body);
   const head = (
     <>
       <div className="coach-msg-meta">
@@ -173,11 +164,10 @@ function Message({ msg, onRespond, data, collapsible, startOpen = true }) {
         {collapsible && <span className="coach-chevron">{open ? '▴' : '▾'}</span>}
       </div>
       <div className="coach-msg-title">{msg.title}</div>
-      {!open && summary && <div className="coach-msg-preview">{summary}</div>}
     </>
   );
   return (
-    <div className={`coach-msg${unread ? ' unread' : ''}${msg.kind === 'proposal' ? ' is-proposal' : ''}`}>
+    <div className={`coach-msg${unread ? ' unread' : ''}${msg.kind === 'proposal' ? ' is-proposal' : ''}${latest ? ' is-latest' : ''}`}>
       {collapsible
         ? <button className="coach-msg-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>{head}</button>
         : head}
@@ -201,75 +191,42 @@ export function useCoachMessages() {
   return { messages, setMessages, refresh };
 }
 
-/** Tarjeta en Inicio: lo importante del último mensaje y las propuestas pendientes. */
-export function CoachCard({ messages, onOpen }) {
+const ASK = { thinking: 'Mirando tus entrenos…', new: 'Te ha contestado', idle: 'Pregúntame lo que quieras' };
+
+/**
+ * Tarjeta en Inicio: lo importante del último mensaje, las propuestas pendientes
+ * y, si la cuenta tiene chat, por dónde preguntar. `onOpen` dice a qué se entra.
+ */
+export function CoachCard({ messages, chat, onOpen }) {
   if (!messages.length) return null;
   const pending = messages.filter(m => m.kind === 'proposal' && m.status === 'pending');
   const unread = messages.filter(m => !m.read_at).length;
   const latest = messages[0];
   const { lead, point } = digest(latest);
+  const brief = chatBrief(chat ?? [], Date.now()) ?? 'idle';
   return (
-    <button className="home-card coach-card" onClick={onOpen}>
-      <span className="coach-card-head">
-        <span>Tu entrenador · {fmtDate(latest.ref_date ?? latest.created_at)}</span>
-        {unread > 0 && <span className="coach-badge">{unread} nuevo{unread > 1 ? 's' : ''}</span>}
-      </span>
-      <span className="coach-msg-title">{latest.title}</span>
-      {lead && <span className="coach-card-text">{lead}</span>}
-      {point && <span className="coach-card-point"><span><strong>{point.title}.</strong> {point.text}</span></span>}
-      {pending.length > 0 && (
-        <span className="coach-card-pending">
-          {pending.length === 1 ? '1 propuesta espera tu respuesta' : `${pending.length} propuestas esperan tu respuesta`}
+    <div className="home-card coach-card">
+      <button className="coach-card-open" onClick={() => onOpen('read')}>
+        <span className="coach-card-head">
+          <span>Tu entrenador · {fmtDate(latest.ref_date ?? latest.created_at)}</span>
+          {unread > 0 && <span className="coach-badge">{unread} nuevo{unread > 1 ? 's' : ''}</span>}
         </span>
+        <span className="coach-msg-title">{latest.title}</span>
+        {lead && <span className="coach-card-text">{lead}</span>}
+        {point && <span className="coach-card-point"><span><strong>{point.title}.</strong> {point.text}</span></span>}
+        {pending.length > 0 && (
+          <span className="coach-card-pending">
+            {pending.length === 1 ? '1 propuesta espera tu respuesta' : `${pending.length} propuestas esperan tu respuesta`}
+          </span>
+        )}
+        <span className="coach-card-more">{pending.length > 0 ? 'Leer y responder' : 'Leer entero'} <Icon name="next" size={16} /></span>
+      </button>
+      {chat && (
+        <button className={`coach-ask is-${brief}`} onClick={() => onOpen(brief === 'idle' ? 'ask' : 'chat')}>
+          <span>{ASK[brief]}</span>
+          {brief === 'thinking' ? <i className="chat-ring" /> : <i className="chat-send"><Icon name={brief === 'new' ? 'next' : 'send'} /></i>}
+        </button>
       )}
-      <span className="coach-card-more">{pending.length > 0 ? 'Leer y responder' : 'Leer entero'} <Icon name="next" size={16} /></span>
-    </button>
-  );
-}
-
-/** Pantalla con todos los mensajes. Al abrirla se marcan como leídos. */
-export function CoachView({ messages, setMessages, refresh, data, onBack, showToast }) {
-  useEffect(() => {
-    const ids = messages.filter(m => !m.read_at).map(m => m.id);
-    if (!ids.length) return;
-    markCoachMessagesRead(ids)
-      .then(() => setMessages(prev => prev.map(m => (ids.includes(m.id) ? { ...m, read_at: new Date().toISOString() } : m))))
-      .catch(() => {});
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const handleRespond = async (id, status, note) => {
-    try {
-      await respondCoachProposal(id, status, note);
-      setMessages(prev => {
-        // Con la fecha y guardado en el móvil: una descarga aceptada vale ya y también sin red.
-        const next = prev.map(m => (m.id === id
-          ? { ...m, status, response_note: note || null, responded_at: m.status === status ? m.responded_at : new Date().toISOString() }
-          : m));
-        cacheCoachMessages(next);
-        return next;
-      });
-      showToast?.(status === 'accepted' ? 'Aceptada: el entrenador la aplicará ✓' : 'Rechazada ✓');
-    } catch (err) {
-      showToast?.('No se pudo guardar: ' + (err?.message ?? 'sin conexión'));
-      refresh();
-    }
-  };
-
-  const pending = messages.filter(m => m.kind === 'proposal' && m.status === 'pending');
-  const rest = messages.filter(m => !(m.kind === 'proposal' && m.status === 'pending'));
-
-  return (
-    <div className="page coach-page">
-      <button className="coach-back" onClick={onBack}>← Inicio</button>
-      <h2 className="coach-page-title">Tu entrenador</h2>
-      {!messages.length && (
-        <div className="coach-empty">Aún no hay mensajes. El entrenador escribe cada noche de lunes a viernes, después de tu entreno, y los lunes deja el informe de la semana.</div>
-      )}
-      {pending.length > 0 && <div className="section-label">Esperan tu respuesta</div>}
-      {pending.map(m => <Message key={m.id} msg={m} onRespond={handleRespond} />)}
-      {rest.length > 0 && pending.length > 0 && <div className="section-label" style={{ marginTop: 18 }}>Mensajes</div>}
-      {rest.map((m, i) => <Message key={m.id} msg={m} data={data} onRespond={handleRespond} collapsible startOpen={i === 0 || !m.read_at} />)}
     </div>
   );
 }

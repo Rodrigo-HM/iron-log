@@ -464,6 +464,45 @@ export async function respondCoachProposal(id, status, note) {
   if (error) throw error;
 }
 
+// El chat (tabla coach_chat): una fila por pregunta, con su respuesta.
+const COACH_CHAT_KEY = 'iron_log_coach_chat';
+
+/** null: esta cuenta no tiene chat (o la tabla aún no existe). */
+export function loadCachedCoachChat() {
+  try { return JSON.parse(localStorage.getItem(COACH_CHAT_KEY) ?? 'null'); } catch { return null; }
+}
+export async function getCoachChat() {
+  const { data, error } = await supabase
+    .from('coach_chat')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(60);
+  if (error && !['42P01', 'PGRST205'].includes(error.code)) throw error;
+  const chat = error ? null : data;
+  try { localStorage.setItem(COACH_CHAT_KEY, JSON.stringify(chat)); } catch {}
+  return chat;
+}
+export async function askCoach(question) {
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data, error } = await supabase
+    .from('coach_chat')
+    .insert({ user_id: user.id, question })
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data;
+}
+async function updateCoachChat(ids, change) {
+  const { error } = await supabase.from('coach_chat').update(change).in('id', ids);
+  if (error) throw error;
+  return change;
+}
+export const retryCoachChat = (id) => updateCoachChat([id], { status: 'waiting', asked_at: new Date().toISOString() });
+export const forgetCoachNote = (id) => updateCoachChat([id], { note: null });
+export async function markCoachChatRead(ids) {
+  return (await updateCoachChat(ids, { read_at: new Date().toISOString() })).read_at;
+}
+
 // ───────────────────────────────────────────────────────────────────────────
 //   LO DE CADA CUENTA en este móvil (account.js)
 // ───────────────────────────────────────────────────────────────────────────
@@ -471,4 +510,4 @@ export async function respondCoachProposal(id, status, note) {
 /** Lo que aún no está en la cuenta: no se puede perder. */
 export const UNSENT = [PENDING_SESSIONS_KEY, PENDING_CHECKINS_KEY, DIARY_TODO_KEY, ACTIVE_SESSION_KEY];
 /** Copias de lo que ya está en la cuenta. */
-export const LOCAL_COPIES = [APP_CACHE_KEY, COACH_CACHE_KEY];
+export const LOCAL_COPIES = [APP_CACHE_KEY, COACH_CACHE_KEY, COACH_CHAT_KEY];

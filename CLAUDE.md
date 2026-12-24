@@ -16,7 +16,7 @@ App PWA de tracking de gimnasio. Diseñada para usarse desde el móvil añadida 
 ## Supabase
 - **Project URL:** `https://gjyfttaymjefvzulrbia.supabase.co`
 - **Región:** EU West (Ireland)
-- **Tablas:** `sessions`, `settings`, `routines`
+- **Tablas:** `sessions`, `settings`, `routines`, `coach_messages`, `coach_chat`
 - **Auth:** email/contraseña con RLS activado — cada usuario solo ve sus propios datos
 - **Keys:** en `src/adapters/supabase.js` (publishable key, segura para el frontend con RLS)
 
@@ -39,6 +39,7 @@ src/
     warmup.js · recovery.js · deload.js   aproximación, poco descanso, semana de descarga
     progress.js · week.js                 pantalla de Progreso, la semana en curso (Inicio) e informe semanal
     coach.js         leer los mensajes del entrenador: series, semáforo, apartados y resumen de Inicio
+    chat.js          chat con el entrenador: cómo va cada pregunta y el orden de la conversación
     session.js       cambios del entreno en curso, descanso, resumen y textos
     routine.js       editar la rutina: tipos, reps, series, qué se puede guardar
     watchBrain.js · watchSteps.js         entreno del reloj (también con la app cerrada: dist/watch-brain.js)
@@ -59,6 +60,7 @@ src/
   components/ · views/ · App.jsx     pantallas: piden a domain y adapters, no deciden reglas
     components/TabBar.jsx · WorkoutDisc.jsx   barra de abajo con el disco en el centro: abre el entreno que toca o vuelve al que está en marcha. Mantenerlo pulsado saca los demás días (DayList.jsx, la misma lista que el nombre del entreno). Entrenando no hay barra
     components/home/      piezas de Inicio (semana, cómo vas, peso); la del entrenador, en Coach.jsx
+    components/CoachChat.jsx   pantalla «Tu entrenador»: sus mensajes y el chat, en una sola conversación. Tabla coach_chat (supabase/coach_chat.sql); contesta el repo entrenador. Sin esa tabla no sale dónde escribir
     components/Trends.jsx   cómo va cada ejercicio (avanzan, igual, bajan): lo usan Inicio y Progreso
     components/session/   piezas de la pantalla del entreno (tarjeta, serie, descanso, notas, avisos)
     components/profile/   piezas de Perfil (año, marcas, dibujo de la barra, peso y su gráfica, que se arrastra)
