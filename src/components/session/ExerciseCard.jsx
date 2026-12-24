@@ -6,6 +6,8 @@ import { deloadTarget } from '../../domain/deload';
 import { kgMover } from '../../domain/machine';
 import { restAfter, setLabel } from '../../domain/watchSteps';
 import { adjustedSummary, isDone, nextSetInfo } from '../../domain/session';
+import { guideFor } from '../../domain/exercise-guide';
+import { ExerciseGuide } from '../ExerciseGuide';
 import { RestTimer } from './RestTimer';
 import { SetRow } from './SetRow';
 import { NoteField, PrevNote, SetupLine } from './Notes';
@@ -16,6 +18,9 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
     const firstIncomplete = exercise.sets.findIndex(s => !isDone(s));
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
   });
+
+  const [showGuide, setShowGuide] = useState(false);
+  const guide = guideFor(exercise.name);
 
   // Serie marcada desde el reloj: se pasa a la siguiente igual que con ✓.
   useEffect(() => {
@@ -87,7 +92,11 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
 
       {expanded && (
         <div className="exercise-body">
-          <ExerciseTarget exDef={exDef} deloadSets={isDeloadSession ? exercise.sets.length : undefined} />
+          <div className="exercise-top">
+            <ExerciseTarget exDef={exDef} deloadSets={isDeloadSession ? exercise.sets.length : undefined} />
+            {guide && <button className="guide-btn" onClick={() => setShowGuide(true)}>Cómo se hace</button>}
+          </div>
+          {showGuide && <ExerciseGuide name={exercise.name} guide={guide} onClose={() => setShowGuide(false)} />}
           <WarmupBox sets={warmups} done={!!exercise.warmupDone} onDone={onWarmupDone} />
           <GoalBox target={target} lastSession={lastSession} adjusted={started ? adjustedSummary(exercise, target, goalAt) : ''} />
           {setup && <SetupLine value={setup} onChange={onUpdateSetup} />}

@@ -9,17 +9,18 @@ import { exercisePoints, UP_PCT, DOWN_PCT } from './progress';
 
 const GROUPS = [
   [/laterales/i, 'Hombro lateral'],
-  [/p[aá]jaros/i, 'Hombro posterior'],
-  [/press (de )?hombro|press militar/i, 'Hombro frontal'],
+  [/p[aá]jaros|face pull/i, 'Hombro posterior'],
+  [/press (de )?hombro|press militar|press arnold|frontales/i, 'Hombro frontal'],
   [/press franc|tr[ií]ceps/i, 'Tríceps'],
-  [/press (inclinado|banca)|aperturas|fondos/i, 'Pecho'],
-  [/dominadas|remo|jal[oó]n/i, 'Espalda'],
+  [/press (inclinado|banca|declinado)|aperturas|fondos|cruce de poleas/i, 'Pecho'],
+  [/dominadas|remo|jal[oó]n|pull-?over|encogimientos|peso muerto(?! rumano)/i, 'Espalda'],
   [/femoral|rumano/i, 'Femoral'],
   [/curl/i, 'Bíceps'],
-  [/hack|cu[aá]driceps|sentadilla/i, 'Cuádriceps'],
   [/gemelo/i, 'Gemelo'],
+  [/hack|cu[aá]driceps|sentadilla|prensa|zancada/i, 'Cuádriceps'],
   [/abductor|hip thrust|gl[uú]teo/i, 'Glúteo'],
   [/aductor/i, 'Aductores'],
+  [/crunch|colgado/i, 'Abdomen'],
 ];
 export const groupOf = (name) => GROUPS.find(([re]) => re.test(name ?? ''))?.[1] ?? 'Otros';
 

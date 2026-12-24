@@ -110,3 +110,6 @@ registerRoute(
     plugins: [new ExpirationPlugin({ maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 })],
   })
 );
+
+// Dibujos de las fichas: no se bajan todos al instalar, solo los que se abren.
+registerRoute(/\/exercises\/.+\.webp$/, new CacheFirst({ cacheName: 'exercise-drawings' }));

@@ -243,3 +243,41 @@ describe('días', () => {
     expect(field('Series').value).toBe('5');
   });
 });
+
+describe('biblioteca', () => {
+  const search = async (text) => {
+    await edit(PRESS);
+    fireEvent.click(within(ex()).getByTitle('Elegir de la biblioteca'));
+    set(screen.getByPlaceholderText('Buscar ejercicio...'), text);
+  };
+
+  it('se puede ver cómo se hace antes de elegirlo, y elegirlo desde la ficha', async () => {
+    await search('hack');
+    click('Cómo se hace Hack squat');
+    expect(field('Carga').value).toBe('bar');
+    click('Elegir');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await save();
+    expect(storedEx()).toMatchObject({ name: 'Hack squat', loadType: 'machine' });
+  });
+
+  it('cerrar la ficha no elige nada y vuelve a la lista', async () => {
+    await search('hack');
+    click('Cómo se hace Hack squat');
+    fireEvent.click(document.querySelector('.sheet-back'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelectorAll('.picker-item')).toHaveLength(1);
+  });
+
+  it('deja añadir uno propio aunque salgan parecidos, pero no si ya existe con ese nombre', async () => {
+    await search('hack');
+    fireEvent.click(screen.getByText('+ Añadir «hack»'));
+    await save();
+    expect(storedEx().name).toBe('hack');
+  });
+
+  it('no ofrece crear uno que ya está', async () => {
+    await search('HACK SQUAT');
+    expect(screen.queryByText(/Añadir «/)).toBeNull();
+  });
+});

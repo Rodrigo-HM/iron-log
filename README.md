@@ -37,6 +37,10 @@ Está todo en [CLAUDE.md](CLAUDE.md): las reglas de los pesos van en `src/domain
 npm test
 ```
 
+## Créditos
+
+Los dibujos de las fichas (`public/exercises/`) son de RepDB: [Exercise data by RepDB (repdb.co)](https://repdb.co), con su [licencia gratuita](https://github.com/sergei-argutin/exercise-dataset/blob/main/LICENSE-DATA.md): se pueden usar dentro de la app, no redistribuir como base de datos ni usar con IA generativa. Los textos son propios.
+
 ## Despliegue en Vercel
 
 1. Crea cuenta en https://vercel.com (gratis).
