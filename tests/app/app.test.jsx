@@ -337,14 +337,40 @@ describe('Inicio', () => {
     expect(home().querySelector('.home-weight').textContent).toMatch(/79,4 kg.*Hoy/);
   });
 
-  it('atajos: cómo vas lleva a Progreso con lo que se ha tocado, y el peso, a Perfil', async () => {
-    db.tables.sessions = [60, 62.5, 65, 70, 72.5, 75].map((kg, i) => ({ id: `p${i}`, user_id: 'u1', date: isoDaysAgo(50 - i * 7), workout_id: 0, exercises: session('x', 0, { 'Press inclinado': same(3, 100 - kg, 8) }).exercises }));
+  // Una rutina de 5 ejercicios: 4 suben (cada uno más que el anterior) y 1 baja.
+  const progressing = () => {
+    const names = ['Uno', 'Dos', 'Tres', 'Cuatro', 'Baja'];
+    db.tables.routines[0].days = [{ name: 'Todo', exercises: names.map(name => ({ ...ROUTINE.days[0].exercises[0], name })) }];
+    db.tables.sessions = [0, 1, 2, 3, 4, 5].map(n => ({
+      id: `p${n}`, user_id: 'u1', date: isoDaysAgo(50 - n * 7), workout_id: 0,
+      exercises: session('x', 0, Object.fromEntries(names.map((name, i) => [name, same(3, 100 + n * (i === 4 ? -3 : i + 2), 8)]))).exercises,
+    }));
+  };
+  const rows = () => [...home().querySelectorAll('.trend-row')].map(r => r.querySelector('.trend-name').textContent);
+
+  it('cómo vas: los 3 primeros de cada, sin salir de Inicio', async () => {
+    progressing();
+    await open();
+    await waitFor(() => expect(rows()).toEqual(['Cuatro', 'Tres', 'Dos']), soon);
+    fireEvent.click(button(/1.*Bajan/));
+    expect(rows()).toEqual(['Baja']);
+    fireEvent.click(button(/0.*Igual/));
+    expect(rows()).toEqual([]);
+    expect(home().textContent).toMatch(/Ninguno está igual/);
+  });
+
+  it('atajos: «Ver todo» abre Progreso con lo elegido, un ejercicio abre el suyo, y el peso, Perfil', async () => {
+    progressing();
     await open();
     fireEvent.click(await screen.findByRole('button', { name: /1.*Bajan/ }, soon));
+    fireEvent.click(button('Ver todo'));
+    expect(home()).toBeNull();
     expect(document.querySelector('.trend-tab.down').getAttribute('aria-pressed')).toBe('true');
     tab('Inicio');
-    fireEvent.click(button('Ver todo'));
-    expect(document.querySelector('.trend-tab.up').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(button(/^Cuatro/));
+    expect(home()).toBeNull();
+    expect(document.querySelector('.trend-tab')).toBeNull(); // la ficha de ese ejercicio, no la lista
+    expect(document.body.textContent).toMatch(/Cuatro/);
     tab('Inicio');
     fireEvent.click(button(/Ver tu peso/));
     expect(document.querySelector('.profile')).toBeTruthy();

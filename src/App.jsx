@@ -115,7 +115,7 @@ function Main({ user }) {
   // Lo que hizo el reloj con la app cerrada se pasa aquí antes de enseñar nada
   // (ver "Entrenos empezados en el reloj", más abajo).
   const [watchRead, setWatchRead] = useState(false);
-  const [progressStatus, setProgressStatus] = useState('up'); // qué lista abre Progreso
+  const [progressStart, setProgressStart] = useState({}); // con qué lista o ejercicio se abre Progreso
   const [sessionKey, setSessionKey] = useState(0);
 
   useEffect(() => {
@@ -309,7 +309,7 @@ function Main({ user }) {
   };
 
   const handleTabChange = (newTab) => {
-    setProgressStatus('up');
+    setProgressStart({});
     window.scrollTo(0, 0);
     setSessionDayIndex(null);
     setTab(newTab);
@@ -412,7 +412,7 @@ function Main({ user }) {
         deload={deload}
         onSettingsChange={handleSettingsChange}
         onGoToRoutines={() => handleTabChange('routines')}
-        onOpenProgress={(status) => { handleTabChange('history'); setProgressStatus(status); }}
+        onOpenProgress={(start) => { handleTabChange('history'); setProgressStart(start); }}
         onOpenProfile={() => handleTabChange('settings')}
       >
         <UpdateBanner showToast={showToast} />
@@ -432,7 +432,7 @@ function Main({ user }) {
       />
     );
   } else if (tab === 'history') {
-    currentView = <HistoryView sessions={sessions} routine={activeRoutine} settings={settings} initialStatus={progressStatus} />;
+    currentView = <HistoryView sessions={sessions} routine={activeRoutine} settings={settings} start={progressStart} />;
   } else if (tab === 'routines') {
     currentView = (
       <RoutinesView

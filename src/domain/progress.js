@@ -113,3 +113,7 @@ export function routineTrends(sessions, routine, { bodyWeight = 0, today } = {})
   }));
   return rows.map(r => ({ ...r, repeated: seenDays.get(r.name) > 1 }));
 }
+
+/** Los que están así, primero los que más cambian; si están igual, los que más sesiones llevan con el mismo peso. */
+export const trendsBy = (rows, status) => rows.filter(r => r.status === status)
+  .sort((a, b) => (status === 'same' ? b.streak - a.streak : Math.abs(b.pct) - Math.abs(a.pct)));

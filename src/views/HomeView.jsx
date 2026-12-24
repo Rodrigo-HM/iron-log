@@ -1,4 +1,4 @@
-import { TrendCounts } from '../components/home/TrendCounts';
+import { TrendsCard } from '../components/home/TrendsCard';
 import { WeekCard } from '../components/home/WeekCard';
 import { WeightCard } from '../components/home/WeightCard';
 
@@ -17,7 +17,7 @@ export function HomeView({ sessions, settings, activeRoutine, deload, onSettings
       {activeRoutine?.days?.length ? (
         <>
           <WeekCard sessions={sessions} routine={activeRoutine} goal={settings.weeklyGoal || 4} today={today} />
-          <TrendCounts sessions={sessions} routine={activeRoutine} bodyWeight={settings.bodyWeight} onOpen={onOpenProgress} />
+          <TrendsCard sessions={sessions} routine={activeRoutine} bodyWeight={settings.bodyWeight} onOpen={onOpenProgress} />
         </>
       ) : (
         <div className="empty-state">

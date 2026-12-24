@@ -59,6 +59,7 @@ src/
   components/ · views/ · App.jsx     pantallas: piden a domain y adapters, no deciden reglas
     components/TabBar.jsx · WorkoutDisc.jsx   barra de abajo con el disco en el centro: abre el entreno que toca o vuelve al que está en marcha. Entrenando no hay barra
     components/home/      piezas de Inicio (semana, cómo vas, peso); la del entrenador, en Coach.jsx
+    components/Trends.jsx   cómo va cada ejercicio (avanzan, igual, bajan): lo usan Inicio y Progreso
     components/session/   piezas de la pantalla del entreno (tarjeta, serie, descanso, notas, avisos)
     components/profile/   piezas de Perfil (año, marcas, dibujo de la barra, peso y su gráfica, que se arrastra)
     components/settings/  piezas de Ajustes (Perfil → engranaje) y el panel del engranaje del entreno (workout.jsx es común)

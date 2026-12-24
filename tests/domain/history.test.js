@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exercisePoints, exerciseTrend, joinRenamed, routineTrends, sessionPoint } from '../../src/domain/progress';
+import { exercisePoints, exerciseTrend, joinRenamed, routineTrends, sessionPoint, trendsBy } from '../../src/domain/progress';
 import { groupOf, thisWeek, weekReport } from '../../src/domain/week';
 import { DEFAULT_INCREMENT, getExerciseHistory, getLastWorkoutDate, getNextWorkoutDayIndex, WORKOUTS } from '../../src/domain/workouts';
 import { EXERCISE_LIBRARY, searchExercises } from '../../src/domain/exercise-library';
@@ -57,6 +57,11 @@ describe('progreso', () => {
   it('en lastrados cuenta el peso corporal, y las descargas no salen', () => {
     expect(sessionPoint({ name: 'Dominadas lastradas', sets: sets([[10, 8]]) }, 80).load).toBe(90);
     expect(exercisePoints([session('2026-05-01', 0, { Remo: [[40, 8]] }, { isDeload: true })], 'Remo')).toEqual([]);
+  });
+  it('por estado: primero lo que más cambia; los iguales, por tiempo con el mismo peso', () => {
+    const rows = [['a', 'up', 3], ['b', 'up', 9], ['c', 'down', -4], ['d', 'down', -12], ['e', 'same', 0, 2], ['f', 'same', 1, 7], ['g', 'new']]
+      .map(([name, status, pct, streak]) => ({ name, status, pct, streak }));
+    expect(['up', 'down', 'same'].map(st => trendsBy(rows, st).map(r => r.name).join(''))).toEqual(['ba', 'dc', 'fe']);
   });
   it('una fila por ejercicio y día de la rutina', () => {
     expect(routineTrends([], ROUTINE).map(r => r.name)).toEqual(['Press inclinado', 'Curl polea', 'Sentadilla', 'Remo con barra']);
