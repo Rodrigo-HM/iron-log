@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { exercisePoints, exerciseTrend, joinRenamed, routineTrends, sessionPoint } from '../../src/domain/progress';
-import { groupOf, weekReport } from '../../src/domain/week';
+import { exercisePoints, exerciseTrend, joinRenamed, routineTrends, sessionPoint, trendsBy } from '../../src/domain/progress';
+import { groupOf, thisWeek, weekReport } from '../../src/domain/week';
 import { DEFAULT_INCREMENT, getExerciseHistory, getLastWorkoutDate, getNextWorkoutDayIndex, WORKOUTS } from '../../src/domain/workouts';
 import { EXERCISE_LIBRARY, searchExercises } from '../../src/domain/exercise-library';
 import { fmtTons, funComparison, sessionsVolume } from '../../src/domain/fun';
@@ -58,6 +58,11 @@ describe('progreso', () => {
     expect(sessionPoint({ name: 'Dominadas lastradas', sets: sets([[10, 8]]) }, 80).load).toBe(90);
     expect(exercisePoints([session('2026-05-01', 0, { Remo: [[40, 8]] }, { isDeload: true })], 'Remo')).toEqual([]);
   });
+  it('por estado: primero lo que más cambia; los iguales, por tiempo con el mismo peso', () => {
+    const rows = [['a', 'up', 3], ['b', 'up', 9], ['c', 'down', -4], ['d', 'down', -12], ['e', 'same', 0, 2], ['f', 'same', 1, 7], ['g', 'new']]
+      .map(([name, status, pct, streak]) => ({ name, status, pct, streak }));
+    expect(['up', 'down', 'same'].map(st => trendsBy(rows, st).map(r => r.name).join(''))).toEqual(['ba', 'dc', 'fe']);
+  });
   it('una fila por ejercicio y día de la rutina', () => {
     expect(routineTrends([], ROUTINE).map(r => r.name)).toEqual(['Press inclinado', 'Curl polea', 'Sentadilla', 'Remo con barra']);
   });
@@ -82,6 +87,36 @@ describe('informe de la semana', () => {
   });
   it('agrupa por músculo', () => {
     expect(['Elevaciones laterales', 'Peso muerto rumano', 'Aductor máquina', 'Abductores'].map(groupOf)).toEqual(['Hombro lateral', 'Femoral', 'Aductores', 'Glúteo']);
+  });
+});
+
+describe('la semana en curso', () => {
+  const day = (date, workoutId) => session(date, workoutId, { X: same(1, 60, 8) });
+  const list = [day('2026-06-07', 2), day('2026-06-08', 0), day('2026-06-10', 1)]; // domingo (la anterior), lunes y miércoles
+  const week = (sessions, today, goal = 4) => thisWeek(sessions, ROUTINE, { goal, today });
+
+  it('qué se hizo cada día, de lunes a domingo, y lo que toca hoy', () => {
+    const w = week(list, '2026-06-11');
+    expect(w.days.map(d => d.number)).toEqual([8, 9, 10, 11, 12, 13, 14]);
+    expect(w.days.map(d => d.names)).toEqual([['Empuje'], [], ['Pierna'], [], [], [], []]);
+    expect(w.days.findIndex(d => d.today)).toBe(3);
+    expect(w).toMatchObject({ done: 2, goal: 4, left: ['Tirón', 'Empuje'], next: 'Tirón' });
+  });
+  it('ya entrenado hoy, no toca otro', () => {
+    expect(week(list, '2026-06-10')).toMatchObject({ next: null, left: ['Tirón', 'Empuje'] });
+  });
+  it('objetivo cumplido: no queda nada, aunque se entrene de más', () => {
+    expect(week(list, '2026-06-11', 2)).toMatchObject({ done: 2, left: [], next: null });
+    expect(week(list, '2026-06-11', 1)).toMatchObject({ done: 2, left: [] });
+  });
+  it('dos entrenos el mismo día cuentan los dos', () => {
+    const w = week([...list, day('2026-06-10', 2)], '2026-06-11');
+    expect([w.done, w.days[2].names]).toEqual([3, ['Pierna', 'Tirón']]);
+  });
+  it('empezando de cero y al cambiar de mes', () => {
+    const w = week([], '2026-07-01', 3);
+    expect(w.days.map(d => d.number)).toEqual([29, 30, 1, 2, 3, 4, 5]);
+    expect(w).toMatchObject({ done: 0, left: ['Empuje', 'Pierna', 'Tirón'], next: 'Empuje' });
   });
 });
 

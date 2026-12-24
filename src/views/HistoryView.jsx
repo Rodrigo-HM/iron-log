@@ -3,9 +3,10 @@ import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Tooltip } from 'chart.js';
 import { getExerciseHistory } from '../domain/workouts';
 import { currentTheme } from '../adapters/theme';
-import { exercisePoints, joinRenamed, routineTrends } from '../domain/progress';
+import { exercisePoints, joinRenamed, routineTrends, trendsBy } from '../domain/progress';
 import { plain } from '../domain/exercise-library';
 import { fmtKg } from '../domain/target';
+import { fmtReps, TREND, TrendRow, TrendTabs } from '../components/Trends';
 import { GuideCard } from '../components/ExerciseGuide';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
@@ -149,38 +150,6 @@ const axisDate = (iso, points) => (points[0].date.slice(0, 4) === points[points.
   ? formatDate(iso)
   : `${MONTHS[Number(iso.slice(5, 7)) - 1].slice(0, 3).toLowerCase()} ${iso.slice(2, 4)}`);
 
-const fmtReps = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
-
-const STATUS = {
-  up:   { label: 'Avanzan', arrow: '↗', empty: 'Ninguno avanza ahora mismo.' },
-  same: { label: 'Igual',   arrow: '→', empty: 'Ninguno está igual.' },
-  down: { label: 'Bajan',   arrow: '↘', empty: 'Ninguno baja. Bien.' },
-};
-
-function Sparkline({ points, status }) {
-  const pts = points.slice(-10);
-  const W = 64, H = 26, P = 4;
-  const ys = pts.map(p => p.score);
-  const min = Math.min(...ys), max = Math.max(...ys);
-  // Con menos de un 6 % de diferencia no se estira la escala: si no, el ruido parece un cambio.
-  const span = Math.max(max - min, max * 0.06);
-  const mid = (max + min) / 2;
-  const x = (i) => P + (pts.length < 2 ? 0 : i * (W - 2 * P) / (pts.length - 1));
-  const y = (v) => H / 2 - (v - mid) / span * (H - 2 * P);
-  return (
-    <svg className={`spark ${status}`} width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
-      <polyline points={pts.map((p, i) => `${x(i).toFixed(1)},${y(p.score).toFixed(1)}`).join(' ')} />
-      <circle cx={x(pts.length - 1)} cy={y(ys[ys.length - 1])} r="3" />
-    </svg>
-  );
-}
-
-function trendText({ before, now }) {
-  const a = `${fmtKg(before.kg)} kg × ${fmtReps(before.reps)}`;
-  const b = `${fmtKg(now.kg)} kg × ${fmtReps(now.reps)}`;
-  return a === b ? `${b}, sin cambios` : `${a} → ${b}`;
-}
-
 function TrendSection({ sessions, routine, settings, status, onStatus, onSelect }) {
   const rows = useMemo(
     () => routineTrends(sessions, routine, { bodyWeight: parseFloat(settings?.bodyWeight) || 0 }),
@@ -188,44 +157,19 @@ function TrendSection({ sessions, routine, settings, status, onStatus, onSelect 
   );
   const known = rows.filter(r => r.status !== 'new');
   if (!known.length) return null;
-  const by = (st) => known.filter(r => r.status === st)
-    .sort((a, b) => st === 'same' ? b.streak - a.streak : Math.abs(b.pct) - Math.abs(a.pct));
-  const shown = by(status);
+  const shown = trendsBy(known, status);
   const fresh = rows.filter(r => r.status === 'new');
 
   return (
     <>
       <div className="section-label">Cómo vas en tu rutina</div>
-      <div className="trend-tabs">
-        {Object.entries(STATUS).map(([key, st]) => (
-          <button
-            key={key}
-            className={`trend-tab ${key} ${status === key ? 'active' : ''}`}
-            aria-pressed={status === key}
-            onClick={() => onStatus(key)}
-          >
-            <span className="trend-tab-count">{by(key).length}</span>
-            <span className="trend-tab-label">{st.arrow} {st.label}</span>
-          </button>
-        ))}
-      </div>
+      <TrendTabs rows={known} status={status} onStatus={onStatus} />
       <div className="trend-help">
         Peso y reps por serie: tus 3 últimas sesiones frente a las 3 anteriores.
         {status === 'same' && settings?.phase === 'cut' && ' En definición, mantener ya es buen resultado.'}
       </div>
-      {shown.length === 0 && <div className="trend-help">{STATUS[status].empty}</div>}
-      {shown.map(r => (
-        <button className="trend-row" key={`${r.dayIndex}-${r.name}`} onClick={() => onSelect(r)}>
-          <span className="trend-main">
-            <span className="trend-name">{r.name}</span>
-            <span className="trend-change">{trendText(r)}</span>
-            <span className="trend-meta">
-              {r.dayName}{r.streak >= 3 ? ` · ${r.streak} sesiones con ${fmtKg(r.points[r.points.length - 1].kg)} kg` : ''}
-            </span>
-          </span>
-          <Sparkline points={r.points} status={r.status} />
-        </button>
-      ))}
+      {shown.length === 0 && <div className="trend-help">{TREND[status].empty}</div>}
+      {shown.map(r => <TrendRow key={`${r.dayIndex}-${r.name}`} row={r} onClick={() => onSelect(r)} />)}
       {fresh.length > 0 && (
         <div className="trend-help trend-fresh">
           Aún con pocas sesiones: {fresh.map(r => r.name).join(', ')}.
@@ -370,9 +314,10 @@ function ExerciseRow({ name, info, onOpen }) {
   );
 }
 
-export function HistoryView({ sessions, routine, settings }) {
-  const [selected, setSelected] = useState(null); // { name, dayIndex }
-  const [status, setStatus] = useState('up');
+/** `start`: con qué lista o ejercicio se abre, si se llega desde un atajo de Inicio. */
+export function HistoryView({ sessions, routine, settings, start = {} }) {
+  const [selected, setSelected] = useState(start.exercise ?? null); // { name, dayIndex }
+  const [status, setStatus] = useState(start.status ?? 'up');
   const scrollRef = useRef(0);
   const open = (name, dayIndex = null) => { scrollRef.current = window.scrollY; setSelected({ name, dayIndex }); };
   // El detalle empieza arriba; al volver, la lista se queda donde estaba.

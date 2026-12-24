@@ -6,7 +6,9 @@ import {
   markCoachMessagesRead,
   respondCoachProposal,
 } from '../adapters/storage';
+import { digest, LIGHT_RE, parseSets, weeklySections } from '../domain/coach';
 import { weekReport } from '../domain/week';
+import { Icon } from './Icon';
 import { WeekCharts, WeekDays, DeloadLight } from './WeekReport';
 
 // ─── MENSAJES DEL ENTRENADOR ────────────────────────────────────────────────
@@ -33,15 +35,6 @@ function fmtDate(iso) {
 // El comentario del entreno añade una línea con las series ("12 @8 · 11 @10" o
 // "50×7 @9 · 41×8"), que se pinta como fichas con el color del esfuerzo, y una
 // última línea "Base: …" con el respaldo de los consejos.
-const SET_RE = /^(?:([\d,.]+)×)?(\d+)(?: @(\d+(?:\.\d+)?))?$/;
-const EFFORT_BY_RPE = { 7: ['easy', 'Fácil'], 8: ['good', 'Regular'], 9: ['hard', 'Justo'], 10: ['limit', 'Al límite'] };
-
-function parseSets(line) {
-  const parts = line.trim().split(' · ').map(p => SET_RE.exec(p));
-  if (parts.length < 2 || parts.some(p => !p)) return null;
-  return parts.map(([, kg, reps, rpe]) => ({ kg, reps, effort: EFFORT_BY_RPE[rpe] ?? null }));
-}
-
 function inline(text) {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith('**') && part.endsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : part
@@ -61,8 +54,6 @@ function SetChips({ sets }) {
     </div>
   );
 }
-
-const LIGHT_RE = /^Semáforo:\s*(verde|ámbar|rojo|sin datos)\b\s*[·:.–-]?\s*(.*)$/i;
 
 function Body({ text }) {
   const blocks = [];
@@ -113,12 +104,7 @@ function WeeklyBody({ msg, data }) {
       return weekReport(data?.sessions, data?.routine, msg.ref_date ?? msg.created_at, { bodyWeight: data?.bodyWeight ?? 0 });
     } catch { return null; }
   }, [msg.ref_date, msg.created_at, data?.sessions, data?.routine, data?.bodyWeight]);
-  // "**Título.** texto" abre apartado, igual que "### Título".
-  const text = (msg.body ?? '').split('\n').map(line => {
-    const m = /^\*\*([^*]+?)[.:]?\*\*[.:]?\s*(.*)$/.exec(line);
-    if (!m) return line;
-    return `### ${m[1]}${m[2] ? `\n${m[2][0].toUpperCase()}${m[2].slice(1)}` : ''}`;
-  }).join('\n');
+  const text = weeklySections(msg.body);
   if (!week) return <Body text={text} />;
   const first = text.search(/^### /m);
   const second = first < 0 ? -1 : text.indexOf('\n### ', first + 1);
@@ -174,10 +160,9 @@ function Proposal({ msg, onRespond }) {
   );
 }
 
-function Message({ msg, onRespond, data, compact, collapsible, startOpen = true }) {
+function Message({ msg, onRespond, data, collapsible, startOpen = true }) {
   const [open, setOpen] = useState(startOpen);
   const unread = !msg.read_at;
-  const showBody = !compact && open;
   const summary = preview(msg.body);
   const head = (
     <>
@@ -188,7 +173,7 @@ function Message({ msg, onRespond, data, compact, collapsible, startOpen = true 
         {collapsible && <span className="coach-chevron">{open ? '▴' : '▾'}</span>}
       </div>
       <div className="coach-msg-title">{msg.title}</div>
-      {!showBody && summary && <div className="coach-msg-preview">{summary}</div>}
+      {!open && summary && <div className="coach-msg-preview">{summary}</div>}
     </>
   );
   return (
@@ -196,8 +181,8 @@ function Message({ msg, onRespond, data, compact, collapsible, startOpen = true 
       {collapsible
         ? <button className="coach-msg-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>{head}</button>
         : head}
-      {showBody && (msg.kind === 'weekly' ? <WeeklyBody msg={msg} data={data} /> : <Body text={msg.body} />)}
-      {showBody && msg.kind === 'proposal' && <Proposal msg={msg} onRespond={onRespond} />}
+      {open && (msg.kind === 'weekly' ? <WeeklyBody msg={msg} data={data} /> : <Body text={msg.body} />)}
+      {open && msg.kind === 'proposal' && <Proposal msg={msg} onRespond={onRespond} />}
     </div>
   );
 }
@@ -216,24 +201,28 @@ export function useCoachMessages() {
   return { messages, setMessages, refresh };
 }
 
-/** Tarjeta en Inicio: el último mensaje y las propuestas pendientes. */
+/** Tarjeta en Inicio: lo importante del último mensaje y las propuestas pendientes. */
 export function CoachCard({ messages, onOpen }) {
   if (!messages.length) return null;
   const pending = messages.filter(m => m.kind === 'proposal' && m.status === 'pending');
   const unread = messages.filter(m => !m.read_at).length;
   const latest = messages[0];
+  const { lead, point } = digest(latest);
   return (
-    <button className="coach-card" onClick={onOpen}>
-      <div className="coach-card-head">
-        <span className="coach-card-title">Tu entrenador</span>
+    <button className="home-card coach-card" onClick={onOpen}>
+      <span className="coach-card-head">
+        <span>Tu entrenador · {fmtDate(latest.ref_date ?? latest.created_at)}</span>
         {unread > 0 && <span className="coach-badge">{unread} nuevo{unread > 1 ? 's' : ''}</span>}
-      </div>
-      <Message msg={latest} compact />
+      </span>
+      <span className="coach-msg-title">{latest.title}</span>
+      {lead && <span className="coach-card-text">{lead}</span>}
+      {point && <span className="coach-card-point"><span><strong>{point.title}.</strong> {point.text}</span></span>}
       {pending.length > 0 && (
-        <div className="coach-card-pending">
-          {pending.length === 1 ? '1 propuesta espera tu respuesta' : `${pending.length} propuestas esperan tu respuesta`} →
-        </div>
+        <span className="coach-card-pending">
+          {pending.length === 1 ? '1 propuesta espera tu respuesta' : `${pending.length} propuestas esperan tu respuesta`}
+        </span>
       )}
+      <span className="coach-card-more">{pending.length > 0 ? 'Leer y responder' : 'Leer entero'} <Icon name="next" size={16} /></span>
     </button>
   );
 }

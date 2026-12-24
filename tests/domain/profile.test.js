@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bestMark, markOptions, markView, oneRepMax, suggestGoal } from '../../src/domain/marks';
 import { loadPicture } from '../../src/domain/plates';
-import { currentWeight, logWeight, monthlyWeight, trainingYear } from '../../src/domain/profile';
+import { currentWeight, logWeight, monthlyWeight, trainingYear, withWeights } from '../../src/domain/profile';
 import { PRESS, ROUTINE, session } from '../fakes/training';
 
 const press = (date, list, extra) => session(date, 0, { 'Press inclinado': list }, extra);
@@ -151,6 +151,11 @@ describe('peso corporal', () => {
   it('el de ahora es el último por fecha; sin ninguno, el de Ajustes', () => {
     expect(currentWeight(logWeight(list, '2026-10-01', 81), 87)).toEqual({ kg: 78.6, date: '2026-12-01' });
     expect(currentWeight([], 87)).toEqual({ kg: 87, date: null });
+  });
+  it('al guardar la lista, el peso de Ajustes es el último y lo demás no se toca', () => {
+    const s = { phase: 'cut', bodyWeight: 87, profile: { marks: ['x'], weights: [] } };
+    expect(withWeights(s, list)).toEqual({ phase: 'cut', bodyWeight: 78.6, profile: { marks: ['x'], weights: list } });
+    expect(withWeights(s, [])).toMatchObject({ bodyWeight: 87 });
   });
   it('la media de cada mes, solo los meses con algún peso', () => {
     expect(monthlyWeight(list).slice(-2)).toEqual([{ month: '2026-11', label: 'Nov', kg: 79.5 }, { month: '2026-12', label: 'Dic', kg: 78.6 }]);

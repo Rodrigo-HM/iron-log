@@ -46,6 +46,11 @@ export function currentWeight(weights, fallback) {
   return last ? { kg: last.kg, date: last.date } : { kg: fallback, date: null };
 }
 
+/** Los ajustes con esa lista de pesos: el de ahora es el último. */
+export const withWeights = (settings, weights) => ({
+  ...settings, bodyWeight: currentWeight(weights, settings.bodyWeight).kg, profile: { ...settings.profile, weights },
+});
+
 /**
  * Peso medio de cada mes, del primero al último con algún peso. Los de en medio
  * sin ninguno van con `kg: null`. Con más de un año, enero y el primero dicen cuál.

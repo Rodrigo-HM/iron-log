@@ -6,6 +6,7 @@
 
 import { fmtKg, workingSets } from './target';
 import { exercisePoints, UP_PCT, DOWN_PCT } from './progress';
+import { getNextWorkoutDayIndex } from './workouts';
 
 const GROUPS = [
   [/laterales/i, 'Hombro lateral'],
@@ -44,6 +45,31 @@ function changeText(a, b, setsA, setsB) {
   return d === 0 ? 'mismas reps' : `${d > 0 ? '+' : '−'}${Math.abs(d)} ${Math.abs(d) === 1 ? 'rep' : 'reps'}`;
 }
 
+const nameIn = (routine) => (s) => routine?.days?.[s.workoutId]?.name ?? 'Entreno';
+
+/**
+ * La semana en curso, para Inicio: los nombres de lo entrenado cada día, cuántos
+ * van de `goal`, los que quedan en el orden de la rutina y el que toca hoy
+ * (`next`: null si ya se ha entrenado o no queda ninguno).
+ */
+export function thisWeek(sessions, routine, { goal, today }) {
+  const monday = mondayOf(today);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(monday, i);
+    const done = (sessions ?? []).filter(s => s.date === date);
+    return {
+      date, number: at(date).getDate(), today: date === today,
+      names: done.map(nameIn(routine)), deload: done.length > 0 && done.every(s => s.isDeload),
+    };
+  });
+  const done = days.reduce((n, d) => n + d.names.length, 0);
+  const total = routine.days.length;
+  const first = getNextWorkoutDayIndex(sessions, total);
+  const left = Array.from({ length: Math.max(0, goal - done) }, (_, i) => routine.days[(first + i) % total].name);
+  const trained = days.some(d => d.today && d.names.length);
+  return { days, done, goal, left, next: trained ? null : left[0] ?? null };
+}
+
 /**
  * Semana que resume un informe con fecha `refDate`: la de lunes a domingo
  * anterior. null si no hay ningún entreno guardado de esa semana.
@@ -56,7 +82,7 @@ export function weekReport(sessions, routine, refDate, { bodyWeight = 0 } = {}) 
     .sort((a, b) => a.date.localeCompare(b.date));
   if (!inWeek.length) return null;
 
-  const dayName = (s) => routine?.days?.[s.workoutId]?.name ?? 'Entreno';
+  const dayName = nameIn(routine);
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(from, i);
     const done = inWeek.filter(s => s.date === date);
