@@ -4,6 +4,11 @@ const FAR_PX = 90;    // arrastrado más de esto, se cierra
 const FAST = 0.25;    // px por ms: un gesto corto y rápido también
 const CLOSE_MS = 180;
 
+// La página, quieta mientras quede algún panel abierto (puede haber uno encima de otro).
+// Los dos elementos: con solo `body`, en el móvil la página seguía moviéndose.
+let opened = 0;
+const lockPage = (overflow) => [document.documentElement, document.body].forEach(p => { p.style.overflow = overflow; });
+
 /**
  * Lo común de los paneles que suben desde abajo: la página de detrás se queda
  * quieta y se cierran arrastrando la cabecera hacia abajo. `panel` es la ref
@@ -15,10 +20,8 @@ export function useSheet(onClose) {
   const timer = useRef(null);
 
   useEffect(() => {
-    // Los dos: con solo `body`, en el móvil la página seguía moviéndose.
-    const pages = [document.documentElement, document.body];
-    pages.forEach(p => { p.style.overflow = 'hidden'; });
-    return () => { pages.forEach(p => { p.style.overflow = ''; }); clearTimeout(timer.current); };
+    if (!opened++) lockPage('hidden');
+    return () => { if (!--opened) lockPage(''); clearTimeout(timer.current); };
   }, []);
 
   const place = (transform, transition) => Object.assign(panel.current.style, { transform, transition });

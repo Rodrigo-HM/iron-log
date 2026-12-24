@@ -60,6 +60,17 @@ describe('paneles que suben desde abajo', () => {
     view.unmount();
     expect([document.documentElement.style.overflow, document.body.style.overflow]).toEqual(['', '']);
   });
+  it('un panel encima de otro: el fondo sigue quieto hasta cerrar los dos', () => {
+    const Two = ({ top }) => <Sheet title="Abajo" onClose={() => {}}>{top && <Sheet title="Encima" onClose={() => {}} />}</Sheet>;
+    const lock = () => document.documentElement.style.overflow;
+    const view = render(<Two />);
+    view.rerender(<Two top />);
+    view.rerender(<Two />);
+    expect(lock()).toBe('hidden');
+    view.rerender(<Two top />);
+    view.unmount();
+    expect(lock()).toBe('');
+  });
   it('el de elegir ejercicio de la rutina se cierra igual', () => {
     const onCancel = vi.fn();
     const { container } = render(<ExercisePicker onSelect={() => {}} onCancel={onCancel} />);

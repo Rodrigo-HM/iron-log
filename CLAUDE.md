@@ -44,7 +44,7 @@ src/
     backup.js        copias: qué archivo vale, qué se pregunta y qué se añade, cambia o borra
     marks.js · plates.js · profile.js     Perfil: tus marcas (1RM estimado, Epley), los discos de la barra, el año y el peso
     checkin.js       preguntas del diario y ejercicio principal
-    machine.js · workouts.js · exercise-library.js · fun.js · jefit-import.js
+    machine.js · workouts.js · exercise-library.js · exercise-guide.js · fun.js · jefit-import.js
     themes.js        colores de la app: el único sitio donde se definen
   adapters/    lo de fuera, un archivo por cada cosa
     supabase.js (cliente) · auth.js (cuenta) · storage.js (entrenos, rutinas, ajustes, diario, mensajes)
@@ -112,8 +112,11 @@ Escala de esfuerzo (básicos y compuestos): 💪 Fácil · 😐 Regular · 😤 
 
 Los back offs se calculan automáticamente como % de reducción del top set según esfuerzo.
 
-## Pendiente / próximos pasos
-- **Biblioteca de ejercicios:** listado predefinido de ejercicios (con tipo y carga) para añadir al crear/editar una rutina sin escribir a mano
+## Biblioteca y fichas de ejercicios
+- `domain/exercise-library.js`: los ejercicios que salen al buscar (escritos a mano, con músculo, carga, series y reps). El buscador no mira tildes ni orden, y también busca por músculo.
+- `domain/exercise-guide.js`: la ficha de cada uno («Cómo se hace» en el entreno, ⓘ en el buscador). Textos propios; un ejercicio que no está en la biblioteca no tiene ficha.
+- Dibujos de RepDB en `public/exercises` (`node scripts/dibujos.mjs` baja los que falten). Hay que citarlos (README y ficha) y mirarlos antes: si uno enseña mal el recorrido, la ficha va sin dibujo.
+- **Al añadir un ejercicio:** biblioteca, ficha y, si hace falta, su músculo en `GROUPS` de `domain/week.js`. Las pruebas avisan de lo que falte.
 
 ## Convenciones
 - Español en la UI
