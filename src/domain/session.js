@@ -10,6 +10,19 @@ import { buildEmptySession, savedSession } from './watchBrain';
 
 export const isDone = (set) => set.kg !== '' && set.reps !== '';
 
+/** Peso y reps que se enseñan en gris mientras no se tocan: el objetivo de hoy o, sin él, lo de la última vez. */
+export const proposedSet = (goal, prev) => (goal ? { kg: goal.kg, reps: goal.reps } : { kg: prev?.kg, reps: prev?.reps });
+
+/** Lo que le falta a la serie y sale propuesto, para darlo por bueno: { kg?, reps? }. */
+export function acceptProposed(set, proposed) {
+  const out = {};
+  for (const key of ['kg', 'reps']) {
+    const n = parseFloat(proposed[key]);
+    if (set[key] === '' && Number.isFinite(n)) out[key] = String(n);
+  }
+  return out;
+}
+
 // ─── Cambios ─────────────────────────────────────────────────────────────
 
 const change = (session, exIdx, fn) => {

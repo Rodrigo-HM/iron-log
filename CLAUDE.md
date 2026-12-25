@@ -131,6 +131,8 @@ Incrementos por defecto: barra +2.5kg · mancuernas +2kg · máquina +5kg
 
 Escala de esfuerzo (básicos y compuestos): 💪 Fácil · 😐 Regular · 😤 Justo · 💀 Al límite
 
+Apuntar son dos toques: marcar el esfuerzo da por buenos el peso y las reps que salen en gris (`acceptProposed`, `domain/session.js`) y enciende el ✓. Sin esfuerzo no hay ✓, salvo en las back off. Si no hay nada propuesto, no se inventa.
+
 Los back offs se calculan automáticamente como % de reducción del top set según esfuerzo.
 
 ## Biblioteca y fichas de ejercicios

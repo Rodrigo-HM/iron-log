@@ -69,17 +69,57 @@ describe('apuntar series', () => {
     expect(goal(0).textContent).toContain('Última vez: 60 × 9 · 9 · 9');
   });
 
-  it('un toque acepta lo propuesto, y el ✓ no se activa hasta decir el esfuerzo', () => {
+  const ok = (ex, si) => row(ex, si).querySelector('.set-done-btn');
+
+  it('dos toques: el esfuerzo da por buenos el peso y las reps propuestos, y ✓', () => {
     start();
-    row(0, 0).querySelectorAll('.set-input').forEach(cell => {
-      fireEvent.touchStart(cell, { touches: [{ clientY: 100 }] });
-      fireEvent.touchEnd(cell);
-    });
-    const ok = () => row(0, 0).querySelector('.set-done-btn');
-    expect(ok().disabled).toBe(true);
+    expect(ok(0, 0).disabled).toBe(true); // sin esfuerzo no deja
     effort(0, 0, 'Justo');
-    expect(ok().disabled).toBe(false);
     expect(savedEx(0).sets[0]).toEqual({ kg: '60', reps: '10', effort: 'hard' });
+    expect(ok(0, 0).disabled).toBe(false);
+    check(0, 0);
+    expect(row(0, 1).classList.contains('set-active')).toBe(true);
+  });
+
+  it('si cambia el peso o las reps, se guarda lo suyo, y el esfuerzo sigue siendo obligatorio', () => {
+    start();
+    write(0, 0, 1, 8);
+    expect(ok(0, 0).disabled).toBe(true);
+    effort(0, 0, 'Al límite');
+    expect(savedEx(0).sets[0]).toEqual({ kg: '60', reps: '8', effort: 'limit' });
+    expect(ok(0, 0).disabled).toBe(false);
+  });
+
+  it('después de marcar el esfuerzo aún se puede corregir arrastrando', () => {
+    start();
+    effort(0, 0, 'Justo');
+    const cell = row(0, 0).querySelectorAll('.set-input')[0];
+    fireEvent.touchStart(cell, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(cell, { touches: [{ clientY: 58 }] });
+    fireEvent.touchEnd(cell);
+    expect(savedEx(0).sets[0]).toEqual({ kg: '65', reps: '10', effort: 'hard' });
+    expect(ok(0, 0).disabled).toBe(false);
+  });
+
+  it('sin nada propuesto (primer día), el esfuerzo no inventa el peso: hay que ponerlo', () => {
+    start({ sessions: [] });
+    effort(0, 0, 'Justo');
+    expect(savedEx(0).sets[0]).toMatchObject({ kg: '', effort: 'hard' });
+    expect(ok(0, 0).disabled).toBe(true);
+    write(0, 0, 0, 50);
+    write(0, 0, 1, 9);
+    expect(ok(0, 0).disabled).toBe(false);
+  });
+
+  it('las back off no piden esfuerzo: con ✓ basta', () => {
+    const TOP = { name: 'Press banca', type: 'basic', scheme: 'topback', loadType: 'bar', topReps: [4, 6], backReps: [6, 8], backSets: 2 };
+    start({ day: { name: 'Empuje', exercises: [TOP] }, sessions: [session(isoDaysAgo(7), 0, { 'Press banca': [[100, 5, 'hard'], [85, 7], [85, 7]] })] });
+    doSet(0, 0, 100, 5);
+    const [kg, reps] = shown(0, 1);
+    expect(ok(0, 1).disabled).toBe(false);
+    check(0, 1);
+    expect(savedEx(0).sets[1]).toMatchObject({ kg, reps });
+    expect(row(0, 2).classList.contains('set-active')).toBe(true);
   });
 
   it('arrastrar sube el peso de disco en disco', () => {

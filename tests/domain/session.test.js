@@ -116,3 +116,20 @@ describe('descanso de un ejercicio, escrito', () => {
     expect([180, 135, 150, 90, 45].map(S.restLabel)).toEqual(['3min', '2:15', '2:30', '1:30', '45s']);
   });
 });
+
+describe('dar por bueno lo propuesto', () => {
+  const empty = { kg: '', reps: '', effort: null };
+  it('manda el objetivo de hoy; sin él, lo de la última vez', () => {
+    expect(S.proposedSet({ kg: 62.5, reps: 8 }, { kg: '60', reps: '10' })).toEqual({ kg: 62.5, reps: 8 });
+    expect(S.proposedSet(null, { kg: '60', reps: '10' })).toEqual({ kg: '60', reps: '10' });
+  });
+  it('rellena solo lo que falta', () => {
+    expect(S.acceptProposed(empty, { kg: 62.5, reps: 8 })).toEqual({ kg: '62.5', reps: '8' });
+    expect(S.acceptProposed({ ...empty, kg: '65' }, { kg: 62.5, reps: 8 })).toEqual({ reps: '8' });
+    expect(S.acceptProposed({ ...empty, kg: '0' }, { kg: 5, reps: 8 })).toEqual({ reps: '8' }); // sin lastre también es un peso
+  });
+  it('no inventa nada si no hay propuesta o el objetivo solo dice «sube peso»', () => {
+    expect(S.acceptProposed(empty, S.proposedSet(null, undefined))).toEqual({});
+    expect(S.acceptProposed(empty, S.proposedSet({ kg: null, reps: 8 }, { kg: '60', reps: '10' }))).toEqual({ reps: '8' });
+  });
+});
