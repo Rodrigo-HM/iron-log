@@ -420,7 +420,9 @@ describe('publicar un entreno', () => {
     fireEvent.change(screen.getByLabelText('Di algo, si quieres'), { target: { value: 'Por fin' } });
     await press(button('Publicar'));
     expect(club.posts).toMatchObject([{ user: USER.id, workout: 1, title: 'Pierna', note: 'Por fin', records: 1, exercises: [{ name: 'Press inclinado', sets: 2, record: true }] }]);
-    expect(JSON.stringify(club.posts)).not.toMatch(/65|molesta|hard/);
+    const { at, ...published } = club.posts[0]; // sin la hora: sus milésimas pueden ser 65
+    expect(at).toBeTruthy();
+    expect(JSON.stringify(published)).not.toMatch(/65|molesta|hard/);
     expect(screen.getByText(/Publicado/)).toBeTruthy();
     expect(no(/^Publicar en el Club/)).toBeNull();
   });
