@@ -1,5 +1,5 @@
 import { EFFORT_LEVELS } from '../../domain/effort';
-import { isDone } from '../../domain/session';
+import { acceptProposed, isDone, proposedSet } from '../../domain/session';
 import { useTapInput } from '../../hooks/useTapInput';
 
 function EffortSelector({ value, prevValue, onChange }) {
@@ -84,10 +84,14 @@ function TapInput({ value, fallback, onChange, step, move, min, inputMode, edita
   );
 }
 
+/** Una serie. Marcar el esfuerzo (o ✓, si no se pide) da por buenos el peso y las reps en gris. */
 export function SetRow({ set, si, label, showEffort, started, isActive, prev, goal, moveKg, onUpdate, onDone }) {
   const editable = started && isActive;
 
-  const canComplete = isDone(set) && (!showEffort || set.effort);
+  const proposed = proposedSet(goal, prev);
+  const missing = acceptProposed(set, proposed);
+  const canComplete = isDone({ ...set, ...missing }) && (!showEffort || set.effort);
+  const accept = () => Object.entries(missing).forEach(([field, value]) => onUpdate(si, field, value));
   const isCompleted = isDone(set);
 
   return (
@@ -96,7 +100,7 @@ export function SetRow({ set, si, label, showEffort, started, isActive, prev, go
         <span className="set-num">{label}</span>
         <TapInput
           value={set.kg}
-          fallback={goal ? (goal.kg != null ? String(goal.kg) : undefined) : prev?.kg}
+          fallback={proposed.kg != null ? String(proposed.kg) : undefined}
           onChange={v => onUpdate(si, 'kg', v)}
           move={moveKg}
           min={0}
@@ -105,7 +109,7 @@ export function SetRow({ set, si, label, showEffort, started, isActive, prev, go
         />
         <TapInput
           value={set.reps}
-          fallback={goal ? String(goal.reps) : prev?.reps}
+          fallback={proposed.reps != null ? String(proposed.reps) : undefined}
           onChange={v => onUpdate(si, 'reps', v)}
           step={1}
           min={1}
@@ -114,7 +118,7 @@ export function SetRow({ set, si, label, showEffort, started, isActive, prev, go
         />
         <button
           className={`set-done-btn${editable && canComplete ? ' ready' : ''}`}
-          onClick={onDone}
+          onClick={() => { accept(); onDone(); }}
           disabled={!editable || !canComplete}
           title="Completar serie → iniciar descanso"
         >
@@ -126,7 +130,7 @@ export function SetRow({ set, si, label, showEffort, started, isActive, prev, go
           <EffortSelector
             value={set.effort}
             prevValue={prev?.effort}
-            onChange={val => onUpdate(si, 'effort', val)}
+            onChange={val => { if (val) accept(); onUpdate(si, 'effort', val); }}
           />
         </div>
       )}
