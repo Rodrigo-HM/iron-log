@@ -273,6 +273,33 @@ public class ScreensTest {
         store.finishSession(true);
     }
 
+    /** Fondo, apoyo y acento del móvil: letra negra en los botones y tarjetas a juego. */
+    @Test
+    public void tresColores() throws Exception {
+        prefix = "";
+        org.robolectric.util.ReflectionHelpers.setStaticField(Store.class, "instance", null);
+        final int yellow = 0xFFFFD02E, sky = 0xFFA9CBE8, card = 0xFF222B36, blue = 0xFF2F6BFF;
+        String[] names = { "Pierna A", "Push", "Pull" };
+        JSONObject colors = new JSONObject().put("accent", "#ffd02e").put("second", "#a9cbe8").put("card", "#222b36");
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        View root = c.get().getWindow().getDecorView();
+        Store store = Store.get(c.get());
+        store.onSnapshot(null);
+        PhoneLink.connected = true;
+        store.onMenu(menu(1, 0, new JSONArray(), names).put("accent", "#2f6bff").put("colors", colors));
+        only(c, "11a-menu", yellow, blue);
+        check(((android.widget.TextView) see(root, "Empezar")).getCurrentTextColor() == 0xFF0A0A0A, "letra negra sobre el acento");
+        see(root, "Empezar").performClick();
+        only(c, "11b-serie", yellow, blue);
+        check(count(c, sky) > 5, "11b: no se ve el color de apoyo");
+        store.completeSet(store.steps().get(0), "50", "10", "good");
+        only(c, "11c-descanso", yellow, blue);
+        check(count(c, card) > 40, "11c: no se ve la tarjeta");
+        store.onMenu(menu(2, 0, new JSONArray(), names).put("accent", "#2f6bff")); // un móvil sin actualizar
+        only(c, "11d-movil-viejo", blue, yellow);
+        store.finishSession(true);
+    }
+
     @Test
     public void menuScreens() throws Exception { menuAll(""); }
 

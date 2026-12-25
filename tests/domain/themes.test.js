@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { AVATARS, CLUB_VARS, DEFAULT_THEME, THEMES, themeById, themeVars } from '../../src/domain/themes';
+import { AVATARS, CLUB_VARS, DEFAULT_THEME, THEMES, themeById, themeVars, watchColors } from '../../src/domain/themes';
 
 const lum = (hex) => {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -50,8 +50,13 @@ describe('colores de la app', () => {
     for (const part of ['bg', 'second', 'accent']) expect(new Set(THEMES.map(t => t[part])).size, part).toBe(THEMES.length);
   });
 
-  it('el reloj y la notificación llevan otro tono: allí la letra es blanca, o el fondo claro', () => {
+  it('la notificación y un reloj sin actualizar llevan otro tono: allí la letra es blanca, o el fondo claro', () => {
     for (const t of THEMES) expect(contrast('#ffffff', t.watch), t.id).toBeGreaterThanOrEqual(3);
+  });
+
+  it('al reloj le llegan los tres, y se leen sobre su fondo negro', () => {
+    expect(watchColors(themeById('azul'))).toEqual({ accent: '#ffd02e', second: '#a9cbe8', card: '#222b36' });
+    for (const t of THEMES) for (const name of ['accent', 'second']) expect(contrast(watchColors(t)[name], '#000000'), t.id).toBeGreaterThanOrEqual(5);
   });
 
   it('el acento es solo para lo que toca ahora; lo demás va con el de apoyo', () => {

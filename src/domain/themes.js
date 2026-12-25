@@ -7,8 +7,8 @@
 // toca ahora (Entrenar, hoy, el ✓ de la serie y el botón principal).
 // El verde, el rojo y los del esfuerzo no están: significan algo y no cambian. El
 // amarillo de aviso (`warn`) solo cambia donde el acento ya es amarillo.
-// `watch`: el tono del reloj, que lleva la letra blanca, y de la notificación, que
-// puede ir sobre blanco.
+// `watch`: el tono de la notificación, que puede ir sobre blanco, y de un reloj sin
+// actualizar, que lleva la letra blanca. Al reloj de ahora le llegan los tres.
 
 export const DEFAULT_THEME = 'naranja';
 
@@ -22,6 +22,9 @@ export const THEMES = [
 ];
 
 export const themeById = (id) => THEMES.find(t => t.id === id) ?? THEMES.find(t => t.id === DEFAULT_THEME);
+
+/** Los del reloj. El fondo no va: allí es siempre negro, que gasta menos. */
+export const watchColors = (t) => ({ accent: t.accent, second: t.second, card: t.surface2 });
 
 /** El Club, en gris y blanco para que se note que es otro lado. No cambia con el color elegido. */
 export const CLUB_VARS = {

@@ -292,7 +292,7 @@ const addDays = (iso, n) => {
  * Devuelve { menu, brain }: lo que se manda al reloj y lo que se queda en
  * Android para seguir ajustando los pesos con la app cerrada.
  */
-export function buildWatchMenu({ routine, sessions, opts, weeklyGoal, deload, accent }) {
+export function buildWatchMenu({ routine, sessions, opts, weeklyGoal, deload, accent, colors }) {
   const days = routine?.days ?? [];
   if (!days.length) return { menu: null, brain: null };
   const ctxs = [];
@@ -316,7 +316,7 @@ export function buildWatchMenu({ routine, sessions, opts, weeklyGoal, deload, ac
       count: days.length,
       goal: weeklyGoal || 4,
       deload: !!deload,
-      ...(accent ? { accent } : {}), // color elegido en Ajustes
+      ...(accent ? { accent, colors } : {}), // color elegido en Ajustes; `accent` es para el reloj de antes de `colors` (25/12/2026)
       // Últimos entrenos: el reloj cuenta la semana y sabe si ya ha entrenado hoy.
       recent: sorted.filter(s => s.date >= since).map(s => ({ date: s.date, day: s.workoutId })),
       days: out,

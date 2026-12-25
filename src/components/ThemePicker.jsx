@@ -18,7 +18,7 @@ export function ThemePicker({ value, onChange }) {
           </button>
         ))}
       </div>
-      <div className="theme-note">Fondo, apoyo y acento. El acento es solo para lo que toca ahora. El reloj y la notificación del descanso llevan el color del nombre, que allí se lee mejor.</div>
+      <div className="theme-note">Fondo, apoyo y acento. El acento es solo para lo que toca ahora. El reloj también cambia; la notificación del descanso lleva el color del nombre, que allí se lee mejor.</div>
     </div>
   );
 }

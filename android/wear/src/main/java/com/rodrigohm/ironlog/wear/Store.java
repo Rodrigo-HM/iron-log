@@ -72,13 +72,32 @@ final class Store {
 
     static final int ORANGE = 0xFFFF4500;
 
-    /** Color elegido en el móvil (src/domain/themes.js); naranja si no se sabe. */
-    synchronized int accent() { return prefs.getInt("accent", ORANGE); }
+    static final int CARD = 0xFF1E1E1E;
 
-    private void readAccent(JSONObject m) {
-        int color = ORANGE;
-        try { color = 0xFF000000 | android.graphics.Color.parseColor(m.optString("accent")); } catch (RuntimeException ignored) {}
-        prefs.edit().putInt("accent", color).apply();
+    // Colores elegidos en el móvil (src/domain/themes.js); naranja si no se saben.
+    synchronized int accent() { return prefs.getInt("accent", ORANGE); }
+    /** El de apoyo: lo que no es un botón. */
+    synchronized int second() { return prefs.getInt("second", accent()); }
+    synchronized int card() { return prefs.getInt("card", CARD); }
+    /** Letra sobre el acento: negra con los colores de ahora, blanca con los de un móvil sin actualizar. */
+    synchronized int onAccent() { return prefs.contains("second") ? 0xFF0A0A0A : 0xFFFFFFFF; }
+
+    private void readColors(JSONObject m) {
+        SharedPreferences.Editor e = prefs.edit().remove("second").remove("card");
+        try {
+            JSONObject c = m.getJSONObject("colors");
+            int accent = color(c, "accent"), second = color(c, "second"), card = color(c, "card");
+            e.putInt("accent", accent).putInt("second", second).putInt("card", card);
+        } catch (JSONException | RuntimeException old) {
+            int accent = ORANGE;
+            try { accent = color(m, "accent"); } catch (RuntimeException ignored) {}
+            e.putInt("accent", accent);
+        }
+        e.apply();
+    }
+
+    private static int color(JSONObject o, String name) {
+        return 0xFF000000 | android.graphics.Color.parseColor(o.optString(name));
     }
 
     private void changed() {
@@ -415,7 +434,7 @@ final class Store {
         if (m == null && menu == null) return;
         if (m != null && menu != null && m.optLong("ts") == menu.optLong("ts")) return;
         menu = m;
-        if (m != null) readAccent(m); // sin menú, se queda el último color
+        if (m != null) readColors(m); // sin menú, se queda el último color
         // El móvil ya lo ha guardado (o lo tiene resuelto): desde aquí manda él. Si
         // luego se borra allí, tampoco cuenta aquí.
         if (m != null && lastDone != null && (!waitingPhone() || m.optLong("ack") >= lastDone.optLong("id"))) lastDone = null;

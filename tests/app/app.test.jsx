@@ -172,6 +172,7 @@ describe('Ajustes → Personalización', () => {
     expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#1fd0c4');
     expect(phone.notificationColor).toBe('#0e9aa0');
     await waitFor(() => expect(phone.menu.accent).toBe('#0e9aa0'), soon); // sin salir de Ajustes
+    expect(phone.menu.colors.accent).toBe('#1fd0c4');
     app.unmount();
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Ajustes' }, soon));
