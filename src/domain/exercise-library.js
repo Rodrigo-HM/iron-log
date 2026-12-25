@@ -118,6 +118,11 @@ export const EXERCISE_LIBRARY = [
   { name: 'Elevaciones de rodillas colgado', type: 'iso', loadType: 'bar', sets: 3, reps: [10, 15], muscle: 'Abdomen', muscles: [] },
 ];
 
+/** Los músculos que hay, para elegir los de un ejercicio propio. */
+export const MUSCLES = [...new Set(EXERCISE_LIBRARY.map(e => e.muscle))];
+/** Los principales: uno en los de la biblioteca; uno propio puede tener varios. */
+export const mainMuscles = (ex) => ex.main ?? [ex.muscle].filter(Boolean);
+
 const TYPE_ORDER = { basic: 0, compound: 1, iso: 2 };
 
 /** Para comparar nombres: sin tildes ni mayúsculas. */
@@ -126,10 +131,10 @@ export const plain = (text) => (text ?? '').normalize('NFD').replace(/[\u0300-\u
 /** Si `text` tiene todas las palabras de `query`, en cualquier orden y sin mirar tildes. */
 export const hasWords = (query, text) => plain(query).split(/\s+/).every(w => plain(text).includes(w));
 
-/** Los que tienen todas las palabras en el nombre o en el músculo, en cualquier orden. */
-export function searchExercises(query) {
-  return EXERCISE_LIBRARY
-    .filter(e => hasWords(query, `${e.name} ${e.muscle}`))
+/** Los que tienen todas las palabras en el nombre o en el músculo, en cualquier orden. `own`: los propios. */
+export function searchExercises(query, own = []) {
+  return [...own, ...EXERCISE_LIBRARY]
+    .filter(e => hasWords(query, `${e.name} ${mainMuscles(e).join(' ')}`))
     .sort((a, b) => TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || a.name.localeCompare(b.name));
 }
 
@@ -149,10 +154,10 @@ export function sameMove(a, b) {
 }
 
 /** Los que trabajan el mismo músculo, del más parecido al menos: mismo tipo, mismo movimiento y máquina. Sin los de `out`. */
-export function similarExercises(name, out = []) {
-  const ex = EXERCISE_LIBRARY.find(e => e.name === name);
+export function similarExercises(name, out = [], own = []) {
+  const ex = [...EXERCISE_LIBRARY, ...own].find(e => e.name === name);
   if (!ex) return [];
   const score = (e) => (FIRST_SWAP[name] === e.name ? 9 : 0) + ((e.type === 'iso') === (ex.type === 'iso') ? 3 : 0)
     + sameMove(e.name, name) + (e.loadType === 'machine' ? 1 : 0);
-  return EXERCISE_LIBRARY.filter(e => e.muscle === ex.muscle && e.name !== name && !out.includes(e.name)).sort((a, b) => score(b) - score(a));
+  return EXERCISE_LIBRARY.filter(e => mainMuscles(ex).includes(e.muscle) && e.name !== name && !out.includes(e.name)).sort((a, b) => score(b) - score(a));
 }

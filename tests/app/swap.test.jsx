@@ -106,7 +106,10 @@ describe('hacer otro en su lugar', () => {
     click('Cambiar');
     click(/Hacer otro en su lugar/);
     fireEvent.change(screen.getByPlaceholderText('Buscar ejercicio...'), { target: { value: 'Mi press raro' } });
-    click('+ Añadir «Mi press raro»');
+    click('Crear «Mi press raro»');
+    click('Barra');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Músculos principales' })).getByRole('button', { name: 'Pecho' }));
+    click('Crear');
     expect(names()[0]).toBe('Mi press raro');
     expect(cards()[0].querySelectorAll('.set-block')).toHaveLength(3);
   });

@@ -1,6 +1,7 @@
 // Compartir una rutina: qué viaja y qué se acepta de lo que llega.
 // Lo que depende de tus máquinas (salto de peso, pila en libras) y las notas no salen de tu cuenta.
 
+import { MUSCLES } from './exercise-library';
 import { cleanRoutine, fillExercise, freeName, MIN_REST, routineProblem, withExercises } from './routine';
 
 const MAX = { days: 14, exercises: 30, sets: 20, reps: 999, rest: 9999, name: 80 };
@@ -10,13 +11,14 @@ const oneOf = (...list) => (v) => list.includes(v);
 const isName = (v) => typeof v === 'string' && !!v.trim() && v.length <= MAX.name;
 const isRange = (v) => Array.isArray(v) && v.length === 2 && v.every(int(1, MAX.reps)) && v[0] <= v[1];
 const isEffort = (v) => Array.isArray(v) && [1, 2].includes(v.length) && v.every(n => typeof n === 'number' && n >= 1 && n <= 10);
+const areMuscles = (v) => Array.isArray(v) && v.length <= MUSCLES.length && v.every(m => MUSCLES.includes(m));
 const isSets = int(1, MAX.sets);
 const isRest = int(MIN_REST, MAX.rest);
 
 const COMMON = {
   name: isName, type: oneOf('basic', 'compound', 'iso'), loadType: oneOf('bar', 'dumbbell', 'machine'), scheme: oneOf(null, 'topback'),
 };
-const OPTIONAL = { targetRpe: isEffort, restBetweenSets: isRest, supersetNext: oneOf(true, false) };
+const OPTIONAL = { targetRpe: isEffort, restBetweenSets: isRest, supersetNext: oneOf(true, false), main: areMuscles, muscles: areMuscles }; // los músculos, solo en uno propio
 const STRAIGHT = { sets: isSets, reps: isRange };
 const TOPBACK = { topReps: isRange, backReps: isRange, backSets: isSets };
 

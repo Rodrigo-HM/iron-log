@@ -2,7 +2,7 @@
 // Las rutinas del catálogo y cuál recomendar, en plans.js. Las pantallas: src/views/RoutinesView.jsx y src/components/routine/.
 
 import { WORKOUTS } from './workouts';
-import { EXERCISE_LIBRARY } from './exercise-library';
+import { EXERCISE_LIBRARY, mainMuscles } from './exercise-library';
 import { groupOf } from './week';
 
 /** Top set + back offs si no se dice otra cosa. */
@@ -57,7 +57,6 @@ export function fillExercise(ex) {
 }
 
 export const setScheme = (ex, scheme) => fillExercise({ ...ex, scheme });
-export const setType = (ex, type) => setScheme({ ...ex, type }, null);
 
 /** Con top set, las series que se eligen son las back off. */
 const setsKey = (ex) => (ex.scheme === 'topback' ? 'backSets' : 'sets');
@@ -71,11 +70,10 @@ export function withOption(ex, key, value) {
 }
 
 /** Otro ejercicio en el mismo sitio: solo hereda la superserie. El salto de peso, las libras, el esfuerzo y el descanso eran del anterior. */
-export function replaceExercise(ex, picked) {
-  const def = picked.custom ? {} : picked;
+export function replaceExercise(ex, def) {
   return fillExercise({
     ...emptyExercise(),
-    name: picked.name,
+    name: def.name,
     type: def.type ?? 'compound',
     loadType: def.loadType ?? 'bar',
     sets: def.sets ?? 3,
@@ -84,6 +82,7 @@ export function replaceExercise(ex, picked) {
     topReps: def.topReps ?? null,
     backReps: def.backReps ?? null,
     backSets: def.backSets ?? null,
+    ...(def.main && !LIBRARY[def.name] ? { main: def.main, muscles: def.muscles ?? [] } : {}),
     ...(ex.supersetNext ? { supersetNext: true } : {}),
   });
 }
@@ -106,10 +105,13 @@ export const setsText = (ex) => (ex.scheme === 'topback'
 
 // ─── Día y rutina ────────────────────────────────────────────────────────
 
+/** Quién dice qué músculos trabaja: la lista de la app o, si es propio, él mismo. */
+const musclesOf = (ex) => LIBRARY[ex.name] ?? ex;
+
 /** "Pecho · Tríceps": primero los músculos principales de los ejercicios y luego los demás. */
 export function inferFocus(exercises) {
-  const defs = exercises.map(e => LIBRARY[e.name]).filter(Boolean);
-  return [...new Set([...defs.map(d => d.muscle), ...defs.flatMap(d => d.muscles ?? [])])].filter(Boolean).join(' · ');
+  const defs = exercises.map(musclesOf);
+  return [...new Set([...defs.flatMap(mainMuscles), ...defs.flatMap(d => d.muscles ?? [])])].join(' · ');
 }
 
 export const withExercises = (day, exercises) => ({ ...day, exercises, focus: inferFocus(exercises) });
@@ -131,16 +133,17 @@ export function exampleRoutine(name = 'Mi rutina') {
   };
 }
 
-/** Series por músculo a la semana, de más a menos: una entera para el principal y media para los que ayudan. */
+/** Series por músculo a la semana, de más a menos: una entera para los principales y media para los que ayudan. */
 export function weeklySets(days) {
   const sum = {};
   const add = (muscle, n) => { sum[muscle] = (sum[muscle] ?? 0) + n; };
   for (const ex of days.flatMap(d => d.exercises)) {
-    const def = LIBRARY[ex.name];
-    const muscle = def?.muscle ?? groupOf(ex.name).split(' ')[0];
-    if (muscle === 'Otros') continue;
-    add(muscle, totalSets(ex));
-    for (const m of def?.muscles ?? []) add(m, totalSets(ex) / 2);
+    const def = musclesOf(ex);
+    const main = mainMuscles(def);
+    if (!main.length) main.push(groupOf(ex.name).split(' ')[0]);
+    if (main[0] === 'Otros') continue;
+    for (const m of main) add(m, totalSets(ex));
+    for (const m of def.muscles ?? []) add(m, totalSets(ex) / 2);
   }
   return Object.entries(sum).map(([muscle, sets]) => ({ muscle, sets })).sort((a, b) => b.sets - a.sets);
 }

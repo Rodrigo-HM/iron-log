@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { restOf, setCount, setScheme, setType, swapExercise, topRestOf, withOption, withSetCount } from '../../domain/routine';
+import { restOf, setCount, setScheme, swapExercise, topRestOf, withOption, withSetCount } from '../../domain/routine';
+import { isFixed } from '../../domain/own';
+import { EXERCISE_LIBRARY, mainMuscles, MUSCLES } from '../../domain/exercise-library';
+import { groupOf } from '../../domain/week';
 import { Sheet } from '../Sheet';
 import { Group, Row, SwitchRow } from '../settings/fields';
 import { ExercisePicker } from './ExercisePicker';
+import { EXERCISE_TYPES, LOAD_TYPES, OwnExercise } from './OwnExercise';
 import { NumberField, OptionalNumberField, RangeField, RestField } from './fields';
 
-const LOAD_TYPES = { bar: 'Barra', dumbbell: 'Mancuernas', machine: 'Máquina' };
-const EXERCISE_TYPES = { basic: 'Básico', compound: 'Compuesto', iso: 'Aislamiento' };
 const EFFORTS = ['8', '8-9', '9', '9-10'];
 const INCREMENTS = { bar: '2,5', dumbbell: '2', machine: 'auto' };
 
@@ -21,23 +23,39 @@ function Select({ label, hint, value, options, onChange }) {
   );
 }
 
+/** "Pecho, Hombro y Tríceps". */
+const list = (names) => names.join(', ').replace(/, ([^,]*)$/, ' y $1');
+/** Qué es: "Barra · Compuesto · Femoral, con ayuda de Glúteo". */
+function whatIs(ex) {
+  const def = EXERCISE_LIBRARY.find(e => e.name === ex.name) ?? ex;
+  const main = list(mainMuscles(def)), help = list(def.muscles ?? []);
+  return [LOAD_TYPES[ex.loadType], EXERCISE_TYPES[ex.type], main && `${main}${help && `, con ayuda de ${help}`}`].filter(Boolean).join(' · ');
+}
+
+/** Con qué se abre el formulario de uno propio. Si es de antes de poder crearlos, el músculo sale del nombre. */
+const ownStart = ({ name, type, loadType, main, muscles }) => ({
+  name, type, loadType, main: main ?? MUSCLES.filter(m => m === groupOf(name).split(' ')[0]), muscles: muscles ?? [],
+});
+
 /** Lo que no se toca casi nunca. Con lo que tenga puesto, para verlo sin abrirlo. */
 function moreHint(ex) {
   const on = [
     ex.supersetNext && 'superserie', ex.scheme === 'topback' && 'serie principal', ex.targetRpe && `esfuerzo @${ex.targetRpe.join('-')}`,
     ex.increment && `salto de ${String(ex.increment).replace('.', ',')} kg`, ex.stack === 'lb' && 'pila en libras',
   ].filter(Boolean).join(' · ');
-  return on ? on[0].toUpperCase() + on.slice(1) : 'Superserie, serie principal, esfuerzo, salto de peso, tipo y nombre';
+  return on ? on[0].toUpperCase() + on.slice(1) : `Superserie, ${ex.type === 'basic' ? 'serie principal, ' : ''}esfuerzo y salto de peso`;
 }
 
-/** Un ejercicio de la rutina. Qué cambia con cada opción lo decide src/domain/routine.js. */
+/** Un ejercicio de la rutina. Nombre, material, tipo y músculos solo se cambian en uno propio. Qué cambia con cada opción lo decide src/domain/routine.js. */
 export function ExerciseSheet({ ex, onChange, onRemove, onClose }) {
   const [picking, setPicking] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [more, setMore] = useState(false);
   const topback = ex.type === 'basic' && ex.scheme === 'topback';
   const option = (key, value) => onChange(withOption(ex, key, value));
   const put = (key) => (value) => onChange({ ...ex, [key]: value });
 
+  if (editing) return <OwnExercise start={ownStart(ex)} editing={ex.name} onDone={() => setEditing(false)} onClose={() => setEditing(false)} />;
   if (picking) {
     return (
       <ExercisePicker
@@ -48,7 +66,7 @@ export function ExerciseSheet({ ex, onChange, onRemove, onClose }) {
     );
   }
   return (
-    <Sheet title={ex.name || 'Sin nombre'} onClose={onClose}>
+    <Sheet title={ex.name || 'Sin nombre'} sub={whatIs(ex)} onClose={onClose}>
       {topback ? (
         <>
           <RangeField label="Reps de la principal" value={ex.topReps} onChange={put('topReps')} />
@@ -88,16 +106,11 @@ export function ExerciseSheet({ ex, onChange, onRemove, onClose }) {
             {ex.loadType === 'machine' && (
               <SwitchRow label="Pila en libras" hint="De 5 en 5 lb: solo pesos que existen en la máquina" on={ex.stack === 'lb'} onClick={() => option('stack', ex.stack !== 'lb' && 'lb')} />
             )}
-            <Select label="Tipo" value={ex.type} options={EXERCISE_TYPES} onChange={v => onChange(setType(ex, v))} />
-            <Select label="Carga" value={ex.loadType} options={LOAD_TYPES} onChange={put('loadType')} />
-            <label className="line">
-              <span className="line-label">Nombre</span>
-              <input className="line-input wide" aria-label="Nombre del ejercicio" value={ex.name} onChange={e => onChange({ ...ex, name: e.target.value })} />
-            </label>
           </>
         )}
       </Group>
       <Group>
+        {ex.name && !isFixed(ex.name) && <Row label="Editar ejercicio" hint="Es tuyo: nombre, material, músculos y tipo" onClick={() => setEditing(true)} />}
         <Row label="Cambiar por otro" hint="Con las mismas series y repeticiones" onClick={() => setPicking(true)} />
         <Row label="Quitar de la rutina" plain danger onClick={onRemove} />
       </Group>
