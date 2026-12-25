@@ -38,7 +38,7 @@ function TapInput({ value, fallback, onChange, step, move, min, inputMode, edita
   if (!editable) {
     return (
       <div className={`set-input ${filled ? 'filled' : ''}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ color: filled ? 'var(--accent)' : 'var(--text-faint)', fontWeight: filled ? 600 : 400 }}>
+        <span style={{ color: filled ? 'var(--second)' : 'var(--text-faint)', fontWeight: filled ? 600 : 400 }}>
           {displayText}
         </span>
       </div>
@@ -75,7 +75,7 @@ function TapInput({ value, fallback, onChange, step, move, min, inputMode, edita
       onWheel={onWheel}
     >
       <span style={{
-        color: filled ? 'var(--accent)' : isPlaceholder ? 'var(--text-faint)' : 'var(--text)',
+        color: filled ? 'var(--second)' : isPlaceholder ? 'var(--text-faint)' : 'var(--text)',
         fontWeight: filled ? 600 : 400,
       }}>
         {displayText}

@@ -11,6 +11,7 @@ import { ExerciseGuide } from '../ExerciseGuide';
 import { RestTimer } from './RestTimer';
 import { SetRow } from './SetRow';
 import { NoteField, PrevNote, SetupLine } from './Notes';
+import { EXERCISE_TYPES } from '../routine/OwnExercise';
 import { ExerciseTarget, GoalBox, LiveTip, WarmupBox } from './Notices';
 
 export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet, onChangeExercise, onResume }) {
@@ -44,8 +45,6 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
     tip: exercise.liveTip, sets: exercise.sets, si, live: liveEnabled && !isDeloadSession,
   });
 
-  const tagText  = exercise.type === 'basic' ? 'BÁSICO' : exercise.type === 'compound' ? 'COMPUESTO' : 'AISLAMIENTO';
-  const tagClass = exercise.type === 'basic' ? 'tag-basic' : exercise.type === 'compound' ? 'tag-comp' : 'tag-iso';
 
   const handleSetDone = (si) => {
     setActiveSet(si + 1);
@@ -84,7 +83,7 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
           )}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className={`exercise-tag ${tagClass}`}>{tagText}</span>
+          <span className="exercise-tag">{EXERCISE_TYPES[exercise.type] ?? EXERCISE_TYPES.iso}</span>
           <span className="exercise-chevron">{expanded ? '▲' : '▼'}</span>
         </div>
       </div>

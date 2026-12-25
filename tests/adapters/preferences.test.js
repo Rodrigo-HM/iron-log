@@ -44,12 +44,12 @@ describe('color elegido', () => {
 
   it('elegir uno lo pinta, lo guarda y lo pasa a la notificación del descanso', () => {
     chooseTheme('azul');
-    expect(css('--accent')).toBe('#2f6bff');
-    expect(css('--accent-rgb')).toBe('47, 107, 255');
-    expect(phone.notificationColor).toBe('#2f6bff');
+    expect(css('--accent')).toBe('#ffd02e');
+    expect(css('--second-rgb')).toBe('169, 203, 232');
+    expect(phone.notificationColor).toBe('#2f6bff'); // la notificación, con el tono que se lee sobre blanco
     document.documentElement.removeAttribute('style');
     startTheme(); // al volver a abrir la app
-    expect(css('--accent')).toBe('#2f6bff');
+    expect(css('--accent')).toBe('#ffd02e');
   });
 
   it('si lo guardado ya no existe, naranja', () => {

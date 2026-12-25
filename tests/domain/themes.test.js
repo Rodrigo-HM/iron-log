@@ -34,14 +34,32 @@ describe('colores de la app', () => {
       expect(Object.keys(themeVars(t.id))).toEqual(names);
       expect(themeVars(t.id)['--accent']).toBe(t.accent);
     }
-    expect(themeVars('azul')['--accent-rgb']).toBe('47, 107, 255');
+    expect(themeVars('naranja')['--second-rgb']).toBe('230, 205, 181');
   });
 
-  it('se lee bien: texto blanco sobre el botón y el color sobre el fondo negro', () => {
+  it('fondo, apoyo y acento: tres colores distintos que se leen bien', () => {
     for (const t of THEMES) {
-      expect(contrast('#ffffff', t.accent), t.id).toBeGreaterThanOrEqual(3);
-      expect(contrast(t.accent, '#0a0a0a'), t.id).toBeGreaterThanOrEqual(4);
+      const vars = themeVars(t.id);
+      const on = (name, back) => contrast(vars[name], vars[back]);
+      for (const back of ['--bg', '--surface', '--surface-2']) {
+        for (const name of ['--second', '--text-dim', '--text-faint', '--yellow']) expect(on(name, back), `${t.id} ${name} ${back}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast('#f5f5f5', vars[back]), t.id).toBeGreaterThanOrEqual(12);
+      }
+      for (const name of ['--accent', '--second']) expect(contrast('#0a0a0a', vars[name]), `letra negra, ${t.id} ${name}`).toBeGreaterThanOrEqual(5.5);
     }
+    for (const part of ['bg', 'second', 'accent']) expect(new Set(THEMES.map(t => t[part])).size, part).toBe(THEMES.length);
+  });
+
+  it('el reloj y la notificación llevan otro tono: allí la letra es blanca, o el fondo claro', () => {
+    for (const t of THEMES) expect(contrast('#ffffff', t.watch), t.id).toBeGreaterThanOrEqual(3);
+  });
+
+  it('el acento es solo para lo que toca ahora; lo demás va con el de apoyo', () => {
+    const css = readFileSync('src/styles/styles.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*var\(--accent[^{}]*)\}/g)].map(m => m[1].trim());
+    expect(rules.length).toBeLessThanOrEqual(24);
+    for (const quiet of ['.tab.active', '.home-day.done b', '.home-title button', '.home-card.using', '.chip.active']) expect(rules).not.toContain(quiet);
+    for (const loud of ['.start-session-btn', '.big-btn', '.sheet-done', '.set-block.set-active .set-done-btn']) expect(rules).toContain(loud);
   });
 
   it('en el Club se lee bien, y los círculos de los nombres también', () => {
@@ -53,7 +71,7 @@ describe('colores de la app', () => {
 
   it('nadie escribe el naranja a mano: solo themes.js y el arranque de styles.css', () => {
     const files = readdirSync('src', { recursive: true }).map(f => `src/${f}`).filter(f => /\.(jsx?|css)$/.test(f));
-    const found = files.flatMap(f => (readFileSync(f, 'utf8').match(/#ff4500|255, ?69, ?0/gi) ?? []).map(() => f));
-    expect(found.sort()).toEqual(['src/domain/themes.js', 'src/styles/styles.css', 'src/styles/styles.css']);
+    const found = files.flatMap(f => (readFileSync(f, 'utf8').match(/#ff4500/gi) ?? []).map(() => f));
+    expect(found.sort()).toEqual(['src/domain/themes.js', 'src/domain/themes.js', 'src/styles/styles.css']);
   });
 });

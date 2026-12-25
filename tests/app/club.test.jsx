@@ -147,7 +147,7 @@ describe('dos lados', () => {
     expect(look('--bg')).toBe('#1d1d20');
     expect(look('--disc')).toBe(accent);
     await press(button('IRON/LOG'));
-    expect([look('--bg'), look('--accent')]).toEqual(['', accent]);
+    expect([look('--bg'), look('--accent')]).toEqual(['#121110', accent]);
   });
 
   it('entrenando no existe, y al salir vuelves a entrenar', async () => {
@@ -172,7 +172,7 @@ describe('dos lados', () => {
   it('al cambiar de cuenta no queda el Club de la anterior', async () => {
     await enterClub();
     await act(async () => enter(null));
-    expect(document.documentElement.style.getPropertyValue('--bg')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--bg')).toBe('#121110');
     await act(async () => enter(OTHER));
     await screen.findByRole('button', { name: 'Inicio' });
     expect(no('IRON/CLUB')).toBeNull();

@@ -115,7 +115,7 @@ export function ExerciseDetail({ exerciseName, initialDay = null, routine, sessi
 
       {shown.length > 0 && (
         <div className="progress-charts">
-          <MiniChart title="Peso" unit="kg" points={shown} value={p => p.kg} color={currentTheme().accent} stepped />
+          <MiniChart title="Peso" unit="kg" points={shown} value={p => p.kg} color={currentTheme().second} stepped />
           <MiniChart title="Reps por serie" unit="reps" points={shown} value={p => p.reps} color="#60a5fa" showDates />
           {points.length > 12 && (
             <button className="chart-range" onClick={() => setAll(a => !a)}>

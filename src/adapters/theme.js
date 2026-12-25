@@ -11,7 +11,7 @@ export const currentTheme = () => themeById(savedTheme());
 export function startTheme() {
   const theme = currentTheme();
   for (const [name, value] of Object.entries(themeVars(theme.id))) document.documentElement.style.setProperty(name, value);
-  setNotificationColor(theme.accent);
+  setNotificationColor(theme.watch);
 }
 
 /** Los colores del lado en el que se está. En el Club, el disco y IRON/LOG siguen con el tuyo (`--disc`). */
