@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { RoutinesView } from '../../src/views/RoutinesView';
 import { SessionView } from '../../src/views/SessionView';
 import { getAllRoutines } from '../../src/adapters/storage';
@@ -15,7 +15,7 @@ const DIPS = { name: 'Fondos lastrados', type: 'basic', loadType: 'bar', scheme:
 const HACK = { name: 'Hack squat', type: 'compound', loadType: 'machine', sets: 4, reps: [6, 8], increment: 5, stack: 'lb', targetRpe: [8, 9], restBetweenSets: 240, supersetNext: true };
 let toast;
 
-beforeEach(() => { resetPhone({ native: false }); toast = vi.fn(); vi.stubGlobal('confirm', vi.fn(() => true)); return () => vi.unstubAllGlobals(); });
+beforeEach(() => { resetPhone({ native: false }); toast = vi.fn(); });
 
 let settings;
 function Screen({ start, from }) {
@@ -45,6 +45,9 @@ const drag = (el, px) => {
   fireEvent.touchMove(el, { touches: [{ clientY: 300 - px }] });
   fireEvent.touchEnd(el);
 };
+/** Responde a la pregunta de la app. */
+const answer = (name) => act(async () => { fireEvent.click(within(document.querySelector('.deload-modal')).getByRole('button', { name })); });
+const asking = () => document.querySelector('.deload-modal')?.textContent ?? null;
 const save = async () => { click('Guardar rutina'); await waitFor(() => expect(toast).toHaveBeenCalledWith('Rutina guardada ✓')); };
 const stored = (i = 0) => db.tables.routines[i];
 const storedEx = (i = 0) => stored().days[0].exercises[i];
@@ -106,10 +109,11 @@ describe('mis rutinas', () => {
   it('borrar pregunta antes', async () => {
     await open(...TWO);
     click(/^Invierno/);
-    confirm.mockReturnValueOnce(false);
     click('Borrar rutina');
+    await answer('Cancelar');
     expect(db.tables.routines).toHaveLength(2);
     click('Borrar rutina');
+    await answer('Borrar');
     await waitFor(() => expect(others()).toEqual([]));
     expect(active()).toBe('Verano');
   });
@@ -177,6 +181,31 @@ describe('cuestionario', () => {
   const next = () => click('Siguiente');
   const off = (name) => screen.getByRole('button', { name }).disabled;
   const start = async () => { await open(); click('Recomiéndame una'); };
+
+  it('la X sale de golpe, a media pregunta o con la rutina ya recomendada; la flecha va una a una', async () => {
+    const quiz = () => document.querySelector('.quiz, .reasons');
+    await open();
+    tab('Catálogo');
+    click(/^Recomiéndame una/);
+    click(/^Nunca/);
+    next();
+    click('Salir del cuestionario');
+    expect(quiz()).toBeNull();
+    expect(plans().length).toBeGreaterThan(0); // donde estabas
+    click(/^Recomiéndame una/);
+    click(/^Nunca/);
+    next();
+    click('3');
+    click('Todo por igual');
+    click('Ver mi rutina');
+    click('Volver');
+    screen.getByText('¿Cuántos días puedes ir de verdad?');
+    click('Ver mi rutina');
+    expect(document.querySelector('.reasons')).toBeTruthy();
+    click('Salir del cuestionario');
+    expect(quiz()).toBeNull();
+    expect(db.tables.routines).toEqual([]);
+  });
 
   it('quien nunca ha entrenado: aviso de salud, dos pasos y su rutina con el porqué', async () => {
     await start();
@@ -268,9 +297,23 @@ describe('editar un ejercicio', () => {
     expect(storedEx()).toMatchObject({ sets: 5, scheme: null });
   });
 
-  it('pasarlo a Básico lo deja con sus reps de top set, y el entreno se abre', async () => {
+  it('un básico recién añadido va en series iguales, con la serie principal apagada', async () => {
+    await edit(PRESS);
+    click('Listo');
+    click('Añadir ejercicio');
+    find('press militar');
+    fireEvent.click(document.querySelector('.picker-item'));
+    expect(rows()[1].textContent).toContain('3 × 6-8');
+    openEx(1);
+    more();
+    expect(screen.getByRole('switch', { name: 'Serie principal y back offs' }).getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('pasarlo a Básico no pone la serie principal; al ponerla sale con sus reps, y el entreno se abre', async () => {
     await edit(PRESS);
     set(field('Tipo'), 'basic');
+    expect(field('Series').value).toBe(String(PRESS.sets));
+    flip('Serie principal y back offs');
     await save();
     expect(storedEx()).toMatchObject({ type: 'basic', scheme: 'topback', topReps: [4, 6], backReps: [6, 8], backSets: 3 });
     const view = render(<SessionView day={stored().days[0]} dayIndex={0} sessions={[]} settings={{}} onSave={() => {}} onBack={() => {}} />);
@@ -449,10 +492,10 @@ describe('días', () => {
     await open(ROUTINE);
     click('Editar');
     const n = ROUTINE.days.length;
-    confirm.mockReturnValueOnce(false);
     click('Quitar este día');
+    await answer('Cancelar');
     expect(document.querySelectorAll('.day-chips [aria-pressed]')).toHaveLength(n);
-    for (let i = 1; i < n; i++) click('Quitar este día');
+    for (let i = 1; i < n; i++) { click('Quitar este día'); await answer('Quitar'); }
     expect(screen.queryByRole('button', { name: 'Quitar este día' })).toBeNull();
     await save();
     expect(stored().days).toEqual([ROUTINE.days.at(-1)]);
@@ -469,15 +512,18 @@ describe('días', () => {
     await edit(PRESS);
     click('Listo');
     click('Volver');
-    expect(confirm).not.toHaveBeenCalled();
+    expect(asking()).toBeNull();
     click('Editar');
     openEx();
     type(field('Series'), '5');
     click('Listo');
-    confirm.mockReturnValueOnce(false);
     click('Volver');
+    expect(asking()).toMatch(/¿Salir sin guardar\?/);
+    await answer('Seguir editando');
+    expect(asking()).toBeNull();
     expect(rows()[0].textContent).toContain('5 × 8-10');
     click('Volver');
+    await answer('Salir');
     expect(active()).toBe('La mía');
     expect(storedEx().sets).toBe(3);
   });

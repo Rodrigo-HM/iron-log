@@ -85,6 +85,7 @@ tests/         domain · adapters · app (la app entera) · fakes (Supabase y An
 Normas (las comprueba `tests/arquitectura.test.js`):
 - `domain` solo importa de `domain`. Si una regla necesita un dato de fuera, se le pasa como parámetro.
 - `adapters` no importa pantallas.
+- Las preguntas se hacen con `ask` (`components/ask.jsx`), nunca con `confirm()`: en el móvil saca la ventana de Android.
 - El atrás del móvil lleva siempre a Inicio, y antes cierra lo que haya abierto: toda pantalla de dentro, panel o aviso nuevo lleva su `useBack`.
 - Las pantallas no usan Supabase, Capacitor ni `localStorage`: se lo piden a `adapters`.
 - Al sustituir datos, primero se guarda lo nuevo y al final se borra lo que sobra: si la red falla a medias, no se pierde nada.
@@ -131,7 +132,7 @@ cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # móvi
 - Corregir un entreno pasado (Progreso → un día → «Corregir este entreno») nunca toca la rutina. Se cambia por su `id` (`saveSession`) y sin red espera en el móvil; borrarlo pide red. En `HistoryView` se corrige el entreno guardado, no el de nombres unidos (`joinRenamed`)
 - `WORKOUTS` en `domain/workouts.js` es la rutina de ejemplo del catálogo
 - **Catálogo** (`domain/plans.js`): cada rutina son días con 'Ejercicio series'; las reps salen de la biblioteca. Al usar una se guarda una copia en `routines`; de cuál salió se sabe por el nombre (`planOf`). Las pruebas recorren todas las respuestas del cuestionario: ningún músculo sin trabajar y ningún día de más de 75 min. Los motivos, en el repo entrenador (`investigacion/2026-12-25-rutinas-y-cuestionario.md`)
-- **Editor:** en el panel del ejercicio, series, reps y descanso; lo demás, en «Más opciones» (superserie, serie principal, esfuerzo, salto, libras, tipo, carga y nombre). `tests/app/routines.test.jsx` tiene una prueba por opción: no quitar ninguna sin que lo pida Rodrigo
+- **Editor:** en el panel del ejercicio, series, reps y descanso; lo demás, en «Más opciones» (superserie, serie principal, esfuerzo, salto, libras, tipo, carga y nombre). `tests/app/routines.test.jsx` tiene una prueba por opción: no quitar ninguna sin que lo pida Rodrigo. La serie principal (top set y back offs) nunca viene puesta al añadir un ejercicio o cambiarle el tipo: la enciende quien la quiere
 
 ## El Club (parte social)
 - Dos lados: IRON/LOG y IRON/CLUB, arriba. **Apagado de serie: apagado no sale en ningún sitio** salvo su interruptor en Ajustes. La app abre siempre en entrenar y durante el entreno no hay Club.

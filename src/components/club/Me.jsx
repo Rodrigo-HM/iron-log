@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { readBlocked, unblock } from '../../adapters/club';
 import { clubName, MAX_NAME } from '../../domain/club';
 import { Group, Row, SwitchRow } from '../settings/fields';
+import { ask } from '../ask';
 import { Avatar } from './Avatar';
 import { sendMine } from './Friends';
 
@@ -20,11 +21,11 @@ export function Me({ me, onSave, onRemove, showToast }) {
     setBusy(false);
   };
   const saveName = () => attempt(async () => { setText((await onSave({ name })).name); }, 'Nombre guardado ✓');
-  const newLink = () => {
-    if (confirm('¿Cambiar tu enlace? El que hayas mandado dejará de valer. Tus amigos siguen igual.')) attempt(() => onSave({ newCode: true }), 'Enlace cambiado ✓');
+  const newLink = async () => {
+    if (await ask({ title: '¿Cambiar tu enlace?', text: 'El que hayas mandado dejará de valer. Tus amigos siguen igual.', yes: 'Cambiar', danger: false })) attempt(() => onSave({ newCode: true }), 'Enlace cambiado ✓');
   };
-  const remove = () => {
-    if (confirm('¿Borrar tu perfil del Club? Se borran tu nombre, lo que has publicado, tus amigos y tus bloqueos. Tus entrenos no se tocan.')) attempt(onRemove, 'Perfil del Club borrado');
+  const remove = async () => {
+    if (await ask({ title: '¿Borrar tu perfil del Club?', text: 'Se borran tu nombre, lo que has publicado, tus amigos y tus bloqueos. Tus entrenos no se tocan.', yes: 'Borrar' })) attempt(onRemove, 'Perfil del Club borrado');
   };
 
   return (

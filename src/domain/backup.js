@@ -28,13 +28,13 @@ export function importQuestion({ merge, sessions, routines, exportedAt }, have) 
       sessions.length > 0 && plural(sessions.length, 'entreno'),
     ].filter(Boolean);
     if (active) parts[0] += routines.length === 1 ? ' (quedará activa)' : ` ("${active.name}" quedará activa)`;
-    return `Se añadirá ${parts.join(' y ')}${sessions.length ? '; los de esas fechas se sustituyen' : ''}. Lo demás no se toca. ¿Continuar?`;
+    return `Se añadirá ${parts.join(' y ')}${sessions.length ? '; los de esas fechas se sustituyen' : ''}. Lo demás no se toca.`;
   }
   const from = exportedAt ? `es del ${new Date(exportedAt).toLocaleDateString('es-ES')}:` : 'tiene';
   const what = routines.length
     ? `todo lo que tienes ahora (${counts(have.sessions, have.routines) || 'nada'})`
     : `todos los entrenos que tienes ahora (${plural(have.sessions, 'entreno')})`;
-  return `Esta copia ${from} ${counts(sessions.length, routines.length)}. SUSTITUIRÁ ${what}. ¿Continuar?`;
+  return `Esta copia ${from} ${counts(sessions.length, routines.length)}. SUSTITUIRÁ ${what}.`;
 }
 
 const place = (s) => `${s.date}|${s.workoutId ?? ''}`;

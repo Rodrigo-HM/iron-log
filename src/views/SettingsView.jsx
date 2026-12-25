@@ -3,6 +3,7 @@ import { signOut } from '../adapters/auth';
 import { hasUnsent } from '../adapters/storage';
 import { themeById } from '../domain/themes';
 import { useBack } from '../hooks/useBack';
+import { ask } from '../components/ask';
 import { Icon } from '../components/Icon';
 import { PrivacyPage } from '../components/PrivacyPage';
 import { Sheet } from '../components/Sheet';
@@ -34,7 +35,7 @@ export function SettingsView({ sessions, routines, settings, activeRoutine, them
   const leave = async () => {
     setLeaving(true);
     const stay = await hasUnsent()
-      && !confirm('Hay un entreno o un diario sin subir. Se quedará guardado en este móvil y se subirá cuando vuelvas a entrar con esta cuenta. ¿Cerrar sesión?');
+      && !await ask({ title: '¿Cerrar sesión?', text: 'Hay un entreno o un diario sin subir. Se quedará guardado en este móvil y se subirá cuando vuelvas a entrar con esta cuenta.', yes: 'Cerrar sesión', danger: false });
     if (!stay && await signOut()) return;
     if (!stay) showToast('Sin conexión: no se ha cerrado la sesión');
     setLeaving(false);

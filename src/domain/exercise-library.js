@@ -1,10 +1,10 @@
 export const EXERCISE_LIBRARY = [
-  // BÁSICOS
-  { name: 'Press banca',    type: 'basic', loadType: 'bar',      sets: 3, reps: [4, 6], scheme: 'topback', topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Pecho',    muscles: ['Tríceps', 'Hombro'] },
-  { name: 'Dominadas',      type: 'basic', loadType: 'bar',      sets: 3, reps: [4, 6], scheme: 'topback', topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Espalda',  muscles: ['Bíceps'] },
-  { name: 'Sentadilla',     type: 'basic', loadType: 'bar',      sets: 3, reps: [4, 6], scheme: 'topback', topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Cuádriceps', muscles: ['Glúteo', 'Femoral'] },
-  { name: 'Press militar',  type: 'basic', loadType: 'bar',      sets: 3, reps: [4, 6], scheme: 'topback', topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Hombro',   muscles: ['Tríceps'] },
-  { name: 'Peso muerto',    type: 'basic', loadType: 'bar',      sets: 3, reps: [3, 5], scheme: 'topback', topReps: [3, 5], backReps: [5, 7], backSets: 2, muscle: 'Espalda',  muscles: ['Glúteo', 'Femoral', 'Cuádriceps'] },
+  // BÁSICOS. Series iguales; topReps, backReps y backSets son para quien ponga la serie principal en el editor.
+  { name: 'Press banca',    type: 'basic', loadType: 'bar',      sets: 3, reps: [6, 8], topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Pecho',    muscles: ['Tríceps', 'Hombro'] },
+  { name: 'Dominadas',      type: 'basic', loadType: 'bar',      sets: 3, reps: [6, 8], topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Espalda',  muscles: ['Bíceps'] },
+  { name: 'Sentadilla',     type: 'basic', loadType: 'bar',      sets: 3, reps: [6, 8], topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Cuádriceps', muscles: ['Glúteo', 'Femoral'] },
+  { name: 'Press militar',  type: 'basic', loadType: 'bar',      sets: 3, reps: [6, 8], topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Hombro',   muscles: ['Tríceps'] },
+  { name: 'Peso muerto',    type: 'basic', loadType: 'bar',      sets: 3, reps: [6, 8], topReps: [3, 5], backReps: [5, 7], backSets: 2, muscle: 'Espalda',  muscles: ['Glúteo', 'Femoral', 'Cuádriceps'] },
 
   // COMPUESTOS — Pecho
   { name: 'Press banca mancuernas', type: 'compound', loadType: 'dumbbell', sets: 3, reps: [8, 10], muscle: 'Pecho', muscles: ['Tríceps', 'Hombro'] },

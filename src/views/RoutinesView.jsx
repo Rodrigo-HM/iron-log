@@ -3,6 +3,7 @@ import { saveRoutine, deleteRoutine, setActiveRoutine } from '../adapters/storag
 import { advise, catalog, planOf, planRoutine } from '../domain/plans';
 import { dayMinutes, emptyRoutine, freeName, sameDays } from '../domain/routine';
 import { wasReceived } from '../domain/share';
+import { ask } from '../components/ask';
 import { Icon } from '../components/Icon';
 import { Quiz } from '../components/routine/Quiz';
 import { RoutineDetail } from '../components/routine/RoutineDetail';
@@ -92,6 +93,7 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
   const [busy, setBusy] = useState(false);
   const push = (screen) => setOpen(list => [...list, screen]);
   const pop = () => setOpen(list => list.slice(0, -1));
+  const exit = () => setOpen([]); // a la pestaña donde estabas
   const home = (to = 'mine') => { setOpen([]); setTab(to); window.scrollTo(0, 0); };
   const edit = (routine) => push({ type: 'edit', routine: routine.id ? { id: routine.id, name: routine.name, days: routine.days } : { ...routine, name: freeName(routine.name, routines) } });
 
@@ -118,8 +120,8 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
     if (answers) onSettingsChange?.({ ...settings, weeklyGoal: routine.days.length, ...(answers.phase ? { phase: answers.phase } : {}) });
   });
 
-  const remove = (id) => {
-    if (!confirm('¿Eliminar esta rutina? No se puede deshacer.')) return;
+  const remove = async (id) => {
+    if (!await ask({ title: '¿Borrar esta rutina?', text: 'No se puede deshacer. Tus entrenos no se tocan.', yes: 'Borrar' })) return;
     attempt('Error', async () => {
       await deleteRoutine(id);
       home();
@@ -135,13 +137,13 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
 
   const layer = (screen, i) => {
     const hidden = i < open.length - 1;
-    if (screen.type === 'quiz') return <Quiz key={i} hidden={hidden} onDone={finishQuiz} onBack={pop} />;
+    if (screen.type === 'quiz') return <Quiz key={i} hidden={hidden} onDone={finishQuiz} onBack={pop} onExit={exit} />;
     if (screen.type === 'edit') return <RoutineEditor key={i} routine={screen.routine} onSave={save} onCancel={pop} saving={busy} />;
     const { routine, reasons, answers } = screen;
     return (
       <RoutineDetail
         key={i} hidden={hidden} routine={routine} reasons={reasons} busy={busy} inUse={!!routine.id && routine.id === activeRoutineId}
-        onUse={() => use(routine, answers)} onEdit={() => edit(routine)} onBack={pop}
+        onUse={() => use(routine, answers)} onEdit={() => edit(routine)} onBack={pop} onExit={answers && exit}
         onDelete={routine.id && (() => remove(routine.id))} onCatalog={answers && (() => home('catalog'))} showToast={showToast}
       />
     );

@@ -525,13 +525,13 @@ describe('el atrás del móvil', () => {
     back();
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.change(screen.getByDisplayValue(ROUTINE.name), { target: { value: 'Otra' } });
-    const ask = vi.fn(() => false);
-    vi.stubGlobal('confirm', ask);
     back();
-    expect(ask).toHaveBeenCalledTimes(1);
+    screen.getByText('¿Salir sin guardar?');
+    await act(async () => back()); // atrás otra vez: sigues editando
+    expect(screen.queryByText('¿Salir sin guardar?')).toBeNull();
     screen.getByText('Editar rutina');
-    ask.mockReturnValue(true);
     back();
+    await act(async () => { fireEvent.click(button('Salir')); });
     expect(screen.queryByText('Editar rutina')).toBeNull();
     expect(where()).toContain('Rutinas');
   });

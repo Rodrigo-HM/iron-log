@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
 import { db, resetDb } from '../fakes/supabase';
 import { pressBack, resetPhone } from '../fakes/capacitor';
@@ -113,19 +113,18 @@ describe('corregir', () => {
     expect(db.tables.routines[0].days[0].exercises.map(e => e.name)).toEqual([PRESS.name, CURL.name]);
   });
   it('salir con cambios pregunta antes; sin cambios, no', async () => {
-    const ask = vi.fn(() => false);
-    vi.stubGlobal('confirm', ask);
+    const answer = (name) => act(async () => { fireEvent.click(within(document.querySelector('.deload-modal')).getByRole('button', { name })); });
     fireEvent.click(card(PRESS.name).getAllByRole('button', { name: /70 kg × 9/ })[0]);
     click('Quitar esta serie');
-    await pressBack();
-    expect(ask).toHaveBeenCalledTimes(1);
+    await act(async () => { pressBack(); });
+    await answer('Seguir editando');
     expect(document.querySelector('.full')).toBeTruthy();
-    ask.mockReturnValue(true);
     click('Volver');
+    await answer('Salir');
     expect(document.querySelector('.full')).toBeNull();
     click('Corregir este entreno');
     click('Volver');
-    expect(ask).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('.deload-modal, .full')).toBeNull();
     expect(saved(0).sets).toHaveLength(3);
   });
   it('si no queda ninguna serie, no se guarda vacío', () => {

@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
+import { ask } from '../../src/components/ask';
 import { isOn } from '../../src/adapters/preferences';
 import { db, resetDb } from '../fakes/supabase';
 import { phone, resetPhone } from '../fakes/capacitor';
 import { ROUTINE, session } from '../fakes/training';
 
+vi.mock('../../src/components/ask', () => ({ ask: vi.fn(async () => true) }));
 vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
 vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
 vi.mock('react-chartjs-2', () => ({ Line: () => null, Bar: () => null, Doughnut: () => null }));
@@ -21,7 +23,7 @@ beforeEach(() => {
     settings: [{ phase: 'cut', body_weight: 80, height: 170, weekly_goal: 3 }],
   });
   vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => [] }));
-  vi.stubGlobal('confirm', vi.fn(() => true));
+  ask.mockReset();
   window.scrollTo = () => {};
   return () => vi.unstubAllGlobals();
 });
@@ -112,14 +114,14 @@ describe('copia de seguridad', () => {
     await open();
     await choose('copia.json', { sessions: [day('2026-05-01')], routines: [{ name: 'Vieja', days: ROUTINE.days, isActive: true }], settings: { bodyWeight: 75 } });
     await toast(/Copia restaurada/);
-    expect(confirm.mock.calls[0][0]).toMatch(/1 entreno y 1 rutina.*2 entrenos y 1 rutina/);
+    expect(ask.mock.calls[0][0].text).toMatch(/1 entreno y 1 rutina.*2 entrenos y 1 rutina/);
     expect(count()).toBe('1');
     fireEvent.click(button('Volver al perfil'));
     expect(document.querySelector('.weight-now').textContent).toMatch(/75 kg/);
     expect(db.tables.routines.map(r => r.name)).toEqual(['Vieja']);
   });
   it('decir que no lo deja todo igual', async () => {
-    confirm.mockReturnValue(false);
+    ask.mockResolvedValue(false);
     await open();
     await choose('copia.json', { sessions: [day('2026-05-01')] });
     expect(count()).toBe('2');
@@ -131,7 +133,7 @@ describe('copia de seguridad', () => {
     await toast(/Formato inválido/);
     await choose('roto.json', '{roto');
     await toast(/no es una copia/);
-    expect(confirm).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
     expect(count()).toBe('2');
   });
   it('si la red falla a medias, avisa y tus entrenos siguen', async () => {

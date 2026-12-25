@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createShare, isShared, sendShare, stopSharing } from '../../adapters/share';
+import { ask } from '../ask';
 import { Sheet } from '../Sheet';
 import { Group, Row } from '../settings/fields';
 
@@ -29,8 +30,8 @@ export function ShareRoutine({ routine, showToast, onClose }) {
     }
     attempt(async () => { if (await sendShare(url, routine.name) === 'copied') showToast('Enlace copiado ✓'); }, 'Copia tú el enlace: mantén pulsado encima');
   };
-  const stop = () => {
-    if (!confirm('¿Dejar de compartir esta rutina? Los enlaces que hayas mandado dejarán de valer. Quien ya la copió se queda con la suya.')) return;
+  const stop = async () => {
+    if (!await ask({ title: '¿Dejar de compartir esta rutina?', text: 'Los enlaces que hayas mandado dejarán de valer. Quien ya la copió se queda con la suya.', yes: 'Dejar de compartir' })) return;
     attempt(async () => { await stopSharing(routine.id); setLink(null); setShared(false); showToast('Ya no se comparte'); }, 'Sin conexión: el enlace sigue valiendo');
   };
 

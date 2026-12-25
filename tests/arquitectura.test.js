@@ -32,6 +32,10 @@ describe('arquitectura', () => {
     expect(direct).toEqual(['src/components/ErrorBoundary.jsx']);
   });
 
+  it('las preguntas son nuestras (components/ask.jsx), no las del navegador o Android', () => {
+    expect(files.filter(f => /(?<![\w.])(window\.)?(confirm|alert|prompt)\(/.test(code(f)))).toEqual([]);
+  });
+
   it('cada archivo de domain tiene su prueba', () => {
     const tested = readdirSync('tests/domain').filter(f => f.endsWith('.test.js')).map(f => readFileSync(`tests/domain/${f}`, 'utf8')).join('\n');
     const missing = files.filter(f => layer(f) === 'domain').map(f => path.basename(f, '.js')).filter(n => !tested.includes(`src/domain/${n}'`));

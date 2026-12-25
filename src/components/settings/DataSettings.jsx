@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useBack } from '../../hooks/useBack';
+import { ask } from '../ask';
 import { ConfirmModal } from '../ConfirmModal';
 import { Sheet } from '../Sheet';
 import { Row } from './fields';
@@ -43,7 +44,8 @@ export function DataSettings({ sessions, routines, activeRoutine, onDataChange, 
       return;
     }
     const data = parseBackup(text), backup = readBackup(data);
-    if (!confirm(importQuestion(backup, { sessions: sessions.length, routines: routines.length }))) return;
+    const question = importQuestion(backup, { sessions: sessions.length, routines: routines.length });
+    if (!await ask({ title: backup.merge ? '¿Añadir lo de este archivo?' : '¿Recuperar esta copia?', text: question, yes: backup.merge ? 'Añadir' : 'Recuperar', danger: !backup.merge })) return;
     await store(() => importAllData(data));
     showToast(backup.merge ? 'Importado ✓' : 'Copia restaurada ✓');
   };

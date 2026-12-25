@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deletePost, likePost, PAGE, readPosts, reportPost } from '../../adapters/club';
 import { agoText, postFacts, setsText } from '../../domain/club';
+import { ask } from '../ask';
 import { Icon } from '../Icon';
 import { OptionsSheet } from '../OptionsSheet';
 import { Avatar } from './Avatar';
@@ -80,8 +81,8 @@ export function Posts({ friend, empty, onLoad, showToast }) {
     setPosts([...posts, ...list]);
     setMore(list.length === PAGE);
   });
-  const remove = (post) => {
-    if (confirm('¿Borrar la publicación? Tu entreno no se toca.')) act(async () => { await deletePost(post.id); drop(post, 'Publicación borrada'); });
+  const remove = async (post) => {
+    if (await ask({ title: '¿Borrar la publicación?', text: 'Tu entreno no se toca.', yes: 'Borrar' })) act(async () => { await deletePost(post.id); drop(post, 'Publicación borrada'); });
   };
 
   if (!posts) {

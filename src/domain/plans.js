@@ -83,9 +83,9 @@ export const catalog = [
 
 /** Básicos en series iguales; quien quiera serie principal la pone en el editor. Aislamientos, 1:30 de descanso. */
 function exercise(name, sets, starter) {
-  const def = LIBRARY[name], basic = def.type === 'basic';
+  const def = LIBRARY[name];
   return {
-    name, type: def.type, loadType: def.loadType, sets, reps: basic ? [6, 8] : def.reps, scheme: null,
+    name, type: def.type, loadType: def.loadType, sets, reps: def.reps, scheme: null,
     restBetweenSets: def.type === 'iso' ? 90 : 150, ...(starter ? { targetRpe: [8] } : {}),
   };
 }

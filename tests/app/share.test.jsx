@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
+import { ask } from '../../src/components/ask';
 import { packRoutine } from '../../src/domain/share';
 import { OTHER, USER, db, enter, resetDb } from '../fakes/supabase';
 import { resetPhone } from '../fakes/capacitor';
 import { CURL, PRESS, ROUTINE } from '../fakes/training';
 
+vi.mock('../../src/components/ask', () => ({ ask: vi.fn(async () => true) }));
 vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
 vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
 vi.mock('react-chartjs-2', () => ({ Line: () => null, Bar: () => null, Doughnut: () => null }));
@@ -26,7 +28,7 @@ beforeEach(() => {
   sessionStorage.clear();
   history.replaceState(null, '', '/');
   vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => [] }));
-  vi.stubGlobal('confirm', vi.fn(() => true));
+  ask.mockReset();
   window.scrollTo = () => {};
   return () => { vi.unstubAllGlobals(); delete navigator.clipboard; delete navigator.share; };
 });
@@ -98,7 +100,7 @@ describe('mandar una rutina', () => {
     expect(sheet().queryByRole('button', { name: /Dejar de compartir/ })).toBeNull();
     db.tables.shared_routines = [{ user_id: USER.id, routine_id: 'otra' }];
     await press(sheet().getByRole('button', { name: 'Mandar el enlace' }));
-    confirm.mockReturnValueOnce(false);
+    ask.mockResolvedValueOnce(false);
     await press(sheet().getByRole('button', { name: /Dejar de compartir/ }));
     expect(db.tables.shared_routines).toHaveLength(2);
     await press(sheet().getByRole('button', { name: /Dejar de compartir/ }));

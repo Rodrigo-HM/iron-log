@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanRoutine, dayMinutes, emptyRoutine, exampleRoutine, fillExercise, freeName, inferFocus, parseRange, parseRest, restText, routineProblem, sameDays, setScheme, setsText, setType, stepRange, swapExercise, weeklySets, withOption } from '../../src/domain/routine';
+import { cleanRoutine, dayMinutes, emptyExercise, emptyRoutine, exampleRoutine, fillExercise, freeName, inferFocus, parseRange, parseRest, replaceExercise, restText, routineProblem, sameDays, setScheme, setsText, setType, stepRange, swapExercise, weeklySets, withOption } from '../../src/domain/routine';
 import { buildEmptySession } from '../../src/domain/watchBrain';
 import { EXERCISE_LIBRARY } from '../../src/domain/exercise-library';
 import { CURL, PRESS } from '../fakes/training';
@@ -16,11 +16,21 @@ describe('rutina', () => {
     expect(stepRange([8, 10], -99)).toEqual([1, 3]);
   });
 
-  it('Básico pone top set; quitarlo o cambiar de tipo conserva las series normales', () => {
+  it('la serie principal solo la pone quien la quiere; quitarla o cambiar de tipo conserva las series normales', () => {
     const basic = setType(PRESS, 'basic');
-    expect(basic).toMatchObject({ scheme: 'topback', topReps: [4, 6], backReps: [6, 8], backSets: 3 });
-    expect(setScheme(basic, null)).toMatchObject({ type: 'basic', scheme: null, sets: 3, reps: [8, 10] });
-    expect(setType(basic, 'iso')).toMatchObject({ type: 'iso', scheme: null, sets: 3, reps: [8, 10] });
+    expect(basic).toMatchObject({ type: 'basic', scheme: null, sets: 3, reps: [8, 10] });
+    const top = setScheme(basic, 'topback');
+    expect(top).toMatchObject({ scheme: 'topback', topReps: [4, 6], backReps: [6, 8], backSets: 3 });
+    expect(setScheme(top, null)).toMatchObject({ type: 'basic', scheme: null, sets: 3, reps: [8, 10] });
+    expect(setType(top, 'iso')).toMatchObject({ type: 'iso', scheme: null, sets: 3, reps: [8, 10] });
+  });
+
+  it('ningún ejercicio de la biblioteca llega con la serie principal puesta; al ponerla, sus reps', () => {
+    const added = EXERCISE_LIBRARY.map(e => replaceExercise(emptyExercise(), e));
+    expect(added.filter(e => e.scheme)).toEqual([]);
+    const deadlift = added.find(e => e.name === 'Peso muerto');
+    expect(setsText(deadlift)).toBe('3 × 6-8');
+    expect(setsText(setScheme(deadlift, 'topback'))).toBe('1 × 3-5 y 2 × 5-7');
   });
 
   it('a lo que falta le pone algo; lo que está bien ni se toca', () => {

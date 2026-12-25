@@ -3,6 +3,7 @@ const PATHS = {
   back: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
   open: 'M5 9l7 7 7-7',
+  close: 'M6 6l12 12M18 6L6 18',
   check: 'M5 12.5l4.500 4.500L19 7.500',
   down: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14',
   up: 'M12 15V4m0 0L8 8m4-4l4 4M5 20h14',

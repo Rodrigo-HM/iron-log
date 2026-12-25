@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
+import { ask } from '../../src/components/ask';
 import { db, resetDb } from '../fakes/supabase';
 import { resetPhone } from '../fakes/capacitor';
 
+vi.mock('../../src/components/ask', () => ({ ask: vi.fn(async () => true) }));
 vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
 vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
 vi.mock('react-chartjs-2', () => ({ Line: () => null, Bar: () => null, Doughnut: () => null }));
@@ -19,7 +21,7 @@ beforeEach(() => {
   resetDb();
   history.replaceState(null, '', '/');
   vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => [] }));
-  vi.stubGlobal('confirm', vi.fn(() => true));
+  ask.mockReset();
   window.scrollTo = () => {};
   return () => { vi.unstubAllGlobals(); delete navigator.clipboard; };
 });

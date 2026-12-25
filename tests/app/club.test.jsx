@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import App from '../../src/App';
+import { ask } from '../../src/components/ask';
 import { CODE, installClub } from '../fakes/club';
 import { OTHER, USER, db, enter, resetDb } from '../fakes/supabase';
 import { pressBack, resetPhone } from '../fakes/capacitor';
 import { PRESS, ROUTINE, isoDaysAgo, session } from '../fakes/training';
 
+vi.mock('../../src/components/ask', () => ({ ask: vi.fn(async () => true) }));
 vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
 vi.mock('@capacitor/app', () => import('../fakes/capacitor'));
 vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
@@ -35,7 +37,7 @@ beforeEach(() => {
   writeText = vi.fn(async () => {});
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => [] }));
-  vi.stubGlobal('confirm', vi.fn(() => true));
+  ask.mockReset();
   window.scrollTo = () => {};
   return () => { vi.unstubAllGlobals(); delete navigator.clipboard; };
 });
@@ -213,7 +215,7 @@ describe('amigos', () => {
     await press(button(/^Eva/));
     await press(button('Opciones de Eva'));
     expect(screen.getByRole('dialog').textContent).toMatch(/No le llega aviso/);
-    confirm.mockReturnValueOnce(false);
+    ask.mockResolvedValueOnce(false);
     await press(button(/^Quitar de amigos/));
     expect(club.friends).toHaveLength(1);
     await press(button(/^Quitar de amigos/));
@@ -258,7 +260,7 @@ describe('tu perfil', () => {
   });
 
   it('cambiar el enlace deja sin valor el anterior, y pregunta', async () => {
-    confirm.mockReturnValueOnce(false);
+    ask.mockResolvedValueOnce(false);
     await press(button(/^Cambiar mi enlace/));
     expect(club.profiles[USER.id].code).toBe(CODE(1));
     await press(button(/^Cambiar mi enlace/));
@@ -269,7 +271,7 @@ describe('tu perfil', () => {
   });
 
   it('borrar el perfil pregunta, lo borra todo y vuelves a entrenar', async () => {
-    confirm.mockReturnValueOnce(false);
+    ask.mockResolvedValueOnce(false);
     await press(button(/^Borrar mi perfil/));
     expect(club.profiles[USER.id]).toBeTruthy();
     await press(button(/^Borrar mi perfil/));
@@ -514,7 +516,7 @@ describe('Novedades', () => {
     await toFeed();
     await press(button('Opciones de Empuje'));
     expect(no(/^Denunciar/)).toBeNull();
-    confirm.mockReturnValueOnce(false);
+    ask.mockResolvedValueOnce(false);
     await press(button(/^Borrar la publicación/));
     expect(club.posts).toHaveLength(1);
     await press(button(/^Borrar la publicación/));
@@ -609,12 +611,12 @@ describe('borrar un entreno publicado', () => {
 
   it('ofrece borrar también la publicación', async () => {
     await remove();
-    expect(confirm.mock.calls.at(-1)[0]).toMatch(/publicación/);
+    expect(ask.mock.calls.at(-1)[0].title).toMatch(/publicación/);
     expect(club.posts).toEqual([]);
   });
 
   it('y si dice que no, se queda', async () => {
-    confirm.mockReturnValue(false);
+    ask.mockResolvedValue(false);
     await remove();
     expect(db.tables.sessions).toEqual([]);
     expect(club.posts).toHaveLength(1);
