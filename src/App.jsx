@@ -12,6 +12,7 @@ import { ProfileView } from './views/ProfileView';
 import { RoutinesView } from './views/RoutinesView';
 import { ReceivedRoutine } from './components/routine/ReceivedRoutine';
 import { FriendLink } from './components/club/FriendLink';
+import { PublishRow } from './components/club/Publish';
 import { useClub } from './components/club/useClub';
 import { ClubView } from './views/ClubView';
 import { LoginView } from './views/LoginView';
@@ -23,6 +24,7 @@ import { deloadWeek } from './domain/deload';
 import { DiaryTodoCard } from './components/DiaryTodo';
 import { handleAuthCallback, isLoggedIn as spotifyLogged } from './adapters/spotify';
 import { onUser } from './adapters/auth';
+import { deletePost, postOf } from './adapters/club';
 import { closeLink, onLinkOpened, openedLink } from './adapters/links';
 import { isOn, lastScreen, rememberScreen } from './adapters/preferences';
 import { chooseTheme, currentTheme, paintSide } from './adapters/theme';
@@ -128,7 +130,7 @@ function Main({ user, links, onLinkClosed }) {
   const coachChat = useCoachChat(coach.refresh);
   const club = useClub();
   const [side, setSide] = useState('log'); // siempre se abre en entrenar
-  const [clubTab, setClubTab] = useState('friends');
+  const [clubTab, setClubTab] = useState('feed');
   const [coachStart, setCoachStart] = useState('read');
   const deload = deloadWeek(coach.messages); // semana de descarga aceptada, o null
   const showToastRef = useRef(showToast);
@@ -333,7 +335,7 @@ function Main({ user, links, onLinkClosed }) {
     setTheme(currentTheme());
   };
 
-  const goSide = (to) => { setSide(to); setClubTab('friends'); window.scrollTo(0, 0); };
+  const goSide = (to, inside = 'feed') => { setSide(to); setClubTab(inside); window.scrollTo(0, 0); };
   const handleClubSwitch = async () => {
     try {
       const me = await club.refresh();
@@ -400,10 +402,22 @@ function Main({ user, links, onLinkClosed }) {
     }
   };
 
+  // Lo publicado es una copia: corregir o borrar el entreno no la toca. Se ofrece borrarla.
+  const offerUnpublish = async (session, text) => {
+    if (!club.me) return;
+    try {
+      const id = await postOf(session);
+      if (!id || !confirm(`${text} ¿Borrar también la publicación?`)) return;
+      await deletePost(id, session);
+      showToast('Publicación borrada');
+    } catch { showToast('Sin conexión: mira en el Club si estaba publicado'); }
+  };
+
   // Corregir o borrar un entreno de otro día, desde Progreso.
   const handleCorrectSession = (session) => {
     handleSaveSession(session, null, { stay: true });
     showToast('Entreno corregido ✓');
+    offerUnpublish(session, 'Este entreno está publicado en el Club, y allí sigue como estaba.');
   };
   const handleDeleteSession = async (session) => {
     try {
@@ -420,6 +434,7 @@ function Main({ user, links, onLinkClosed }) {
     });
     showToast('Entreno borrado');
     refreshSessions().catch(() => {});
+    offerUnpublish(session, 'Este entreno estaba publicado en el Club, y allí sigue.');
     return true;
   };
 
@@ -485,12 +500,13 @@ function Main({ user, links, onLinkClosed }) {
         deload={deload}
         onSave={(s, err, o) => handleSaveSession(s && again ? mergeSaved(saved, s) : s, err, o)}
         onKeepChanges={handleKeepChanges}
+        publish={club.on ? data => <PublishRow data={data} kg={club.me.kg} /> : null}
         onBack={handleBackFromSession}
         showToast={showToast}
       />
     );
   } else if (inClub) {
-    currentView = <ClubView club={club} tab={clubTab} onLeave={() => goSide('log')} showToast={showToast} />;
+    currentView = <ClubView club={club} tab={clubTab} onTab={setClubTab} onLeave={() => goSide('log')} showToast={showToast} />;
   } else if (tab === 'home') {
     currentView = (
       <HomeView
@@ -559,7 +575,7 @@ function Main({ user, links, onLinkClosed }) {
       {currentView}
       {inSession && spotifyEnabled && spotifyLogged() && <SpotifyMiniPlayer />}
       {!inSession && !inCoach && !(inClub && !club.me) && (
-        <TabBar club={inClub} active={inClub ? clubTab : tab} onChange={inClub ? setClubTab : handleTabChange}>
+        <TabBar club={inClub} active={inClub ? clubTab : tab} onChange={inClub ? to => goSide('club', to) : handleTabChange}>
           <WorkoutDisc
             days={activeRoutine?.days ?? []}
             dayIndex={nextDayIndex}
@@ -585,7 +601,7 @@ function Main({ user, links, onLinkClosed }) {
           key={links.amigo}
           code={links.amigo}
           club={club}
-          onFriends={() => { onLinkClosed('amigo'); setTab('home'); goSide('club'); }}
+          onFriends={() => { onLinkClosed('amigo'); setTab('home'); goSide('club', 'friends'); }}
           onClose={() => onLinkClosed('amigo')}
           showToast={showToast}
         />

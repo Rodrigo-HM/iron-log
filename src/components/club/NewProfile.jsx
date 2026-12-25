@@ -21,7 +21,7 @@ export function NewProfile({ onSave, showToast }) {
         <Avatar name={name ?? '?'} big />
         <label className="name-field"><span>Nombre</span><input value={text} maxLength={MAX_NAME} autoComplete="nickname" onChange={e => setText(e.target.value)} /></label>
       </div>
-      <p className="home-card club-text">Tus amigos solo ven tu nombre. Tu peso, tu diario, tus notas y tu entrenador no se comparten nunca.</p>
+      <p className="home-card club-text">Tus amigos solo ven tu nombre y lo que publiques. Tu peso, tu diario, tus notas y tu entrenador no se comparten nunca.</p>
       <button type="submit" className="big-btn" disabled={!name || busy}>Entrar en el Club</button>
     </form>
   );

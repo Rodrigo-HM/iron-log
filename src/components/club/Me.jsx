@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { readBlocked, unblock } from '../../adapters/club';
 import { clubName, MAX_NAME } from '../../domain/club';
-import { Group, Row } from '../settings/fields';
+import { Group, Row, SwitchRow } from '../settings/fields';
 import { Avatar } from './Avatar';
 import { sendMine } from './Friends';
 
@@ -24,7 +24,7 @@ export function Me({ me, onSave, onRemove, showToast }) {
     if (confirm('¿Cambiar tu enlace? El que hayas mandado dejará de valer. Tus amigos siguen igual.')) attempt(() => onSave({ newCode: true }), 'Enlace cambiado ✓');
   };
   const remove = () => {
-    if (confirm('¿Borrar tu perfil del Club? Se borran tu nombre, tus amigos y tus bloqueos. Tus entrenos no se tocan.')) attempt(onRemove, 'Perfil del Club borrado');
+    if (confirm('¿Borrar tu perfil del Club? Se borran tu nombre, lo que has publicado, tus amigos y tus bloqueos. Tus entrenos no se tocan.')) attempt(onRemove, 'Perfil del Club borrado');
   };
 
   return (
@@ -34,7 +34,10 @@ export function Me({ me, onSave, onRemove, showToast }) {
         <label className="name-field"><span>Nombre</span><input value={text} maxLength={MAX_NAME} autoComplete="nickname" onChange={e => setText(e.target.value)} /></label>
       </div>
       {text !== me.name && <button className="big-btn club-save" onClick={saveName} disabled={!name || busy}>Guardar nombre</button>}
-      <p className="day-note">Tus amigos solo ven tu nombre.</p>
+      <p className="day-note">Tus amigos solo ven tu nombre y lo que publiques.</p>
+      <Group title="Al publicar">
+        <SwitchRow label="Enseñar mis kilos" hint="Es como sale al publicar: lo puedes cambiar cada vez. Lo ya publicado no cambia" on={me.kg} disabled={busy} onClick={() => attempt(() => onSave({ kg: !me.kg }))} />
+      </Group>
       <Group title="Tu enlace">
         <Row label="Mandar mi enlace" onClick={() => sendMine(me.code, showToast)} />
         <Row label="Cambiar mi enlace" hint="Si se lo has mandado a quien no querías" onClick={newLink} disabled={busy} />

@@ -403,6 +403,18 @@ export function loadClubCache() {
   try { return JSON.parse(localStorage.getItem(CLUB_KEY) ?? undefined); } catch { return undefined; }
 }
 
+/** Publicaciones que esperan a que haya red. */
+const PENDING_POSTS_KEY = 'iron_log_pending_posts';
+export function loadPendingPosts() {
+  try { return JSON.parse(localStorage.getItem(PENDING_POSTS_KEY) ?? '[]'); } catch { return []; }
+}
+export function savePendingPosts(list) {
+  try {
+    if (list.length) localStorage.setItem(PENDING_POSTS_KEY, JSON.stringify(list));
+    else localStorage.removeItem(PENDING_POSTS_KEY);
+  } catch {}
+}
+
 export function loadAppCache() {
   try {
     const raw = localStorage.getItem(APP_CACHE_KEY);
@@ -547,6 +559,6 @@ export async function markCoachChatRead(ids) {
 // ───────────────────────────────────────────────────────────────────────────
 
 /** Lo que aún no está en la cuenta: no se puede perder. */
-export const UNSENT = [PENDING_SESSIONS_KEY, PENDING_CHECKINS_KEY, DIARY_TODO_KEY, ACTIVE_SESSION_KEY];
+export const UNSENT = [PENDING_SESSIONS_KEY, PENDING_CHECKINS_KEY, DIARY_TODO_KEY, ACTIVE_SESSION_KEY, PENDING_POSTS_KEY];
 /** Copias de lo que ya está en la cuenta. */
 export const LOCAL_COPIES = [APP_CACHE_KEY, COACH_CACHE_KEY, COACH_CHAT_KEY, CLUB_KEY];

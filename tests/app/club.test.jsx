@@ -4,7 +4,7 @@ import App from '../../src/App';
 import { CODE, installClub } from '../fakes/club';
 import { OTHER, USER, db, enter, resetDb } from '../fakes/supabase';
 import { pressBack, resetPhone } from '../fakes/capacitor';
-import { ROUTINE } from '../fakes/training';
+import { PRESS, ROUTINE, isoDaysAgo, session } from '../fakes/training';
 
 vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
 vi.mock('@capacitor/app', () => import('../fakes/capacitor'));
@@ -24,7 +24,8 @@ let club, writeText;
 const start = (people) => { club = installClub(people); };
 const go = async () => { render(<App />); await screen.findByRole('button', { name: 'Inicio' }); await act(async () => {}); };
 const settings = async () => { await press(button('Perfil')); await press(button('Ajustes')); };
-const enterClub = async () => { await go(); await press(button('IRON/CLUB')); };
+const toFeed = async () => { await go(); await press(button('IRON/CLUB')); };
+const enterClub = async () => { await toFeed(); await press(button('Amigos')); };
 
 beforeEach(() => {
   resetPhone({ native: false });
@@ -73,7 +74,7 @@ describe('encender', () => {
     await press(button('Entrar en el Club'));
     expect(club.profiles[USER.id]).toMatchObject({ name: 'Ana', active: true });
     expect(button('IRON/CLUB').getAttribute('aria-current')).toBe('page');
-    expect(screen.getByText('Aquí saldrán tus amigos')).toBeTruthy();
+    expect(button('Mandar mi enlace')).toBeTruthy();
   });
 
   it('si se arrepiente antes de entrar, no se guarda nada', async () => {
@@ -98,6 +99,7 @@ describe('encender', () => {
     expect([club.profiles[USER.id].active, club.friends.length]).toEqual([false, 1]);
     await press(clubSwitch());
     await press(button('IRON/CLUB'));
+    await press(button('Amigos'));
     expect(card('Tus amigos').getByText('Eva')).toBeTruthy();
   });
 
@@ -162,7 +164,7 @@ describe('dos lados', () => {
     expect(screen.getByText(/Sin conexión/)).toBeTruthy();
     db.offline = false;
     await press(button('Reintentar'));
-    expect(screen.getByText('Aquí saldrán tus amigos')).toBeTruthy();
+    expect(button('Mandar mi enlace')).toBeTruthy();
   });
 
   it('al cambiar de cuenta no queda el Club de la anterior', async () => {
@@ -209,6 +211,7 @@ describe('amigos', () => {
     club.befriend(USER.id, 'u9');
     await enterClub();
     await press(button(/^Eva/));
+    await press(button('Opciones de Eva'));
     expect(screen.getByRole('dialog').textContent).toMatch(/No le llega aviso/);
     confirm.mockReturnValueOnce(false);
     await press(button(/^Quitar de amigos/));
@@ -222,9 +225,10 @@ describe('amigos', () => {
     club.befriend('u9', USER.id);
     await enterClub();
     await press(button(/^Eva/));
+    await press(button('Opciones de Eva'));
     await press(button(/^Bloquear/));
     expect(club.blocks).toMatchObject([{ user: USER.id, blocked: 'u9' }]);
-    await press(button('Tu perfil'));
+    await press(button('Perfil'));
     await press(button('Desbloquear a Eva'));
     expect(club.blocks).toEqual([]);
     expect(screen.queryByText('Bloqueados')).toBeNull();
@@ -241,7 +245,7 @@ describe('amigos', () => {
 });
 
 describe('tu perfil', () => {
-  beforeEach(async () => { start({ [USER.id]: 'Ana', u9: 'Eva' }); club.befriend(USER.id, 'u9'); await enterClub(); await press(button('Tu perfil')); });
+  beforeEach(async () => { start({ [USER.id]: 'Ana', u9: 'Eva' }); club.befriend(USER.id, 'u9'); await enterClub(); await press(button('Perfil')); });
 
   it('cambiar el nombre', async () => {
     expect(no('Guardar nombre')).toBeNull();
@@ -358,10 +362,259 @@ describe('abrir el enlace de alguien', () => {
   });
 });
 
-it('el atrás del móvil: del Club a entrenar', async () => {
+it('el atrás del móvil: del amigo a la lista, y del Club a entrenar', async () => {
   resetPhone();
-  start({ [USER.id]: 'Ana' });
+  start({ [USER.id]: 'Ana', u9: 'Eva' });
+  club.befriend(USER.id, 'u9');
   await enterClub();
-  await act(async () => { pressBack(); });
+  await press(button(/^Eva/));
+  const back = () => act(async () => { pressBack(); });
+  await back();
+  expect(card('Tus amigos').getByText('Eva')).toBeTruthy();
+  await back();
   expect(button('Rutinas')).toBeTruthy();
+});
+
+describe('publicar un entreno', () => {
+  const lastTime = session(isoDaysAgo(7), 0, { [PRESS.name]: [[60, 8], [60, 8]] });
+  beforeEach(() => {
+    vi.stubGlobal('scrollBy', () => {});
+    start({ [USER.id]: 'Ana', u9: 'Eva' });
+    club.befriend(USER.id, 'u9');
+    db.tables.sessions = [{ id: 's0', user_id: USER.id, workout_id: 0, date: lastTime.date, exercises: lastTime.exercises, duration_seconds: 3000, is_deload: false }];
+  });
+  const train = async () => {
+    await go();
+    const today = new Date().toISOString().slice(0, 10);
+    localStorage.setItem('iron_log_active_session', JSON.stringify({
+      dayIndex: 1, elapsed: 3000, expandedIdx: 0, timer: null, savedAt: Date.now(), lastInteractionAt: Date.now(),
+      session: { date: today, workoutId: 1, exercises: [{ name: 'Press inclinado', type: 'compound', note: 'me molesta', sets: [{ kg: '65', reps: '8', effort: 'hard', done: true }, { kg: '65', reps: '7', effort: 'hard', done: true }] }] },
+    }));
+    await press(button(/^Entrenar/));
+    await press(button(/GUARDAR SESIÓN/i));
+    await press(within(document.querySelector('.deload-modal')).getByRole('button', { name: 'Terminar y guardar' }));
+    expect(document.body.textContent).toContain('¡Entreno completado!');
+  };
+  const open = async () => { await train(); await press(button(/^Publicar en el Club/)); };
+  const choose = (name) => press(screen.getByRole('switch', { name }));
+
+  it('no publica nada si no lo pides', async () => {
+    await train();
+    expect(club.posts).toEqual([]);
+    await press(button('Volver al inicio'));
+    expect(club.posts).toEqual([]);
+  });
+
+  it('con el Club apagado ni se menciona', async () => {
+    club.profiles[USER.id].active = false;
+    await train();
+    expect(document.body.textContent).not.toMatch(/Club/);
+  });
+
+  it('dice qué va a salir y quién lo verá; los kilos vienen apagados', async () => {
+    await open();
+    const sheet = screen.getByRole('dialog', { name: 'Publicar en el Club' });
+    expect(sheet.textContent).toMatch(/1 ejercicio · 2 series/);
+    expect(sheet.textContent).toMatch(/Lo verá 1 persona/);
+    expect(screen.getByRole('switch', { name: 'Kilos' }).getAttribute('aria-checked')).toBe('false');
+    fireEvent.change(screen.getByLabelText('Di algo, si quieres'), { target: { value: 'Por fin' } });
+    await press(button('Publicar'));
+    expect(club.posts).toMatchObject([{ user: USER.id, workout: 1, title: 'Pierna', note: 'Por fin', records: 1, exercises: [{ name: 'Press inclinado', sets: 2, record: true }] }]);
+    expect(JSON.stringify(club.posts)).not.toMatch(/65|molesta|hard/);
+    expect(screen.getByText(/Publicado/)).toBeTruthy();
+    expect(no(/^Publicar en el Club/)).toBeNull();
+  });
+
+  it('con los kilos encendidos, y sin ejercicios no se pueden enseñar', async () => {
+    await open();
+    await choose('Kilos');
+    await choose('Ejercicios y series');
+    expect(screen.queryByRole('switch', { name: 'Kilos' })).toBeNull();
+    await choose('Ejercicios y series');
+    await press(button('Publicar'));
+    expect(club.posts[0].exercises[0].kg).toEqual([[65, 8], [65, 7]]);
+  });
+
+  it('si en tu perfil has dicho que sí a los kilos, sale encendido', async () => {
+    club.profiles[USER.id].kg = true;
+    await open();
+    expect(screen.getByRole('switch', { name: 'Kilos' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('sin red espera en el móvil y sale sola al volver', async () => {
+    await open();
+    db.offline = true;
+    await press(button('Publicar'));
+    expect(screen.getByText(/cuando haya conexión/)).toBeTruthy();
+    expect(club.posts).toEqual([]);
+    db.offline = false;
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await act(async () => {});
+    expect(club.posts).toHaveLength(1);
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    expect(club.posts).toHaveLength(1);
+  });
+
+  it('si apagas el Club con algo esperando, ya no sale', async () => {
+    await open();
+    db.offline = true;
+    await press(button('Publicar'));
+    db.offline = false;
+    const publish = db.rpc.club_publish;
+    db.rpc.club_publish = () => { throw new Error('sin red'); };
+    await press(button('Volver al inicio'));
+    await settings();
+    await press(clubSwitch());
+    db.rpc.club_publish = publish;
+    await press(clubSwitch());
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    expect(club.posts).toEqual([]);
+  });
+});
+
+describe('Novedades', () => {
+  const EX = [{ name: 'Sentadilla', sets: 4, record: true }, { name: 'Curl polea', sets: 3 }];
+  beforeEach(() => {
+    start({ [USER.id]: 'Ana', u8: 'Leo', u9: 'Eva' });
+    club.befriend(USER.id, 'u9');
+  });
+
+  it('lo de tus amigos y lo tuyo, lo último primero; de los demás, nada', async () => {
+    club.post('u9', { title: 'Pierna', exercises: EX, records: 1, at: '2027-01-02T10:00:00Z' });
+    club.post(USER.id, { title: 'Empuje', at: '2027-01-03T10:00:00Z' });
+    club.post('u8', { title: 'Secreto' });
+    await toFeed();
+    expect(screen.getAllByRole('article').map(a => a.querySelector('h2').textContent)).toEqual(['Empuje', 'Pierna']);
+    expect(document.body.textContent).toContain('50 min · 2 ejercicios · 1 récord');
+    expect(screen.queryByText('Sentadilla')).toBeNull();
+    await press(button('Ver ejercicios de Pierna'));
+    expect(screen.getByText('4 series · récord')).toBeTruthy();
+  });
+
+  it('me gusta: se da y se quita, y al autor le dice de quién es', async () => {
+    const p = club.post('u9');
+    club.post(USER.id, { title: 'Empuje', likes: ['u9'] });
+    await toFeed();
+    expect(screen.getByText('Le gusta a Eva')).toBeTruthy();
+    await press(button('Me gusta, 0'));
+    expect(p.likes).toEqual([USER.id]);
+    expect(button('Me gusta, 1').getAttribute('aria-pressed')).toBe('true');
+    await press(button('Me gusta, 1'));
+    expect(p.likes).toEqual([]);
+    db.offline = true;
+    await press(button('Me gusta, 0'));
+    expect(button('Me gusta, 0')).toBeTruthy();
+    expect(toast()).toMatch(/Sin conexión/);
+  });
+
+  it('borrar lo tuyo, preguntando', async () => {
+    club.post(USER.id, { title: 'Empuje' });
+    await toFeed();
+    await press(button('Opciones de Empuje'));
+    expect(no(/^Denunciar/)).toBeNull();
+    confirm.mockReturnValueOnce(false);
+    await press(button(/^Borrar la publicación/));
+    expect(club.posts).toHaveLength(1);
+    await press(button(/^Borrar la publicación/));
+    expect(club.posts).toEqual([]);
+    expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('denunciar: eliges el motivo y deja de salirte', async () => {
+    club.post('u9', { note: 'algo feo' });
+    await toFeed();
+    await press(button('Opciones de Pierna'));
+    expect(no(/^Borrar/)).toBeNull();
+    await press(button(/^Denunciar/));
+    await press(button(/^Es ofensivo/));
+    expect(club.reports).toMatchObject([{ reporter: USER.id, reason: 'ofensivo' }]);
+    expect(screen.queryByText('algo feo')).toBeNull();
+    expect(club.posts).toHaveLength(1);
+  });
+
+  it('quien administra ve las denuncias y decide', async () => {
+    club.admin = USER.id;
+    const p = club.post('u9', { note: 'algo feo' });
+    club.reports.push({ id: 90, post: p.id, reporter: 'u8', reason: 'spam', content: { name: 'Eva', title: 'Pierna', note: 'algo feo', exercises: [] } });
+    await toFeed();
+    const box = card('Denuncias por mirar');
+    expect(box.getByText(/algo feo/)).toBeTruthy();
+    await press(box.getByRole('button', { name: 'Borrar publicación' }));
+    expect([club.posts, club.reports]).toEqual([[], []]);
+    expect(screen.queryByRole('region', { name: 'Denuncias por mirar' })).toBeNull();
+  });
+
+  it('avisa de quien te pide amistad y te lleva', async () => {
+    club.befriend('u8', USER.id, false);
+    await toFeed();
+    await press(button(/Leo te pide amistad/));
+    expect(button('Aceptar a Leo')).toBeTruthy();
+  });
+
+  it('lo antiguo, al pedirlo', async () => {
+    for (let i = 10; i < 32; i++) club.post('u9', { title: `Día ${i}`, at: `2026-11-01T10:${i}:00Z` });
+    await toFeed();
+    expect(screen.getAllByRole('article')).toHaveLength(20);
+    await press(button('Ver más'));
+    expect(screen.getAllByRole('article')).toHaveLength(22);
+    expect(no('Ver más')).toBeNull();
+  });
+
+  it('al volver a la app sale lo que hayan publicado mientras', async () => {
+    await toFeed();
+    club.post('u9', { title: 'Pierna' });
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+  });
+
+  it('al tocar a un amigo, lo suyo', async () => {
+    club.post('u9', { title: 'Pierna' });
+    club.post(USER.id, { title: 'Empuje' });
+    await enterClub();
+    await press(button(/^Eva/));
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByText('Pierna')).toBeTruthy();
+    await press(button('Volver'));
+    expect(card('Tus amigos').getByText('Eva')).toBeTruthy();
+  });
+
+  it('enseñar mis kilos se guarda en el perfil', async () => {
+    await toFeed();
+    await press(button('Perfil'));
+    await press(screen.getByRole('switch', { name: 'Enseñar mis kilos' }));
+    expect(club.profiles[USER.id].kg).toBe(true);
+  });
+});
+
+describe('borrar un entreno publicado', () => {
+  const date = isoDaysAgo(3);
+  beforeEach(() => {
+    start({ [USER.id]: 'Ana' });
+    db.tables.sessions = [{ id: 's0', user_id: USER.id, workout_id: 0, date, exercises: session(date, 0, { [PRESS.name]: [[60, 8]] }).exercises, duration_seconds: 3000, is_deload: false }];
+    club.post(USER.id, { day: date, workout: 0, title: 'Empuje' });
+  });
+  const remove = async () => {
+    await go();
+    await press(button('Progreso'));
+    const day = () => [...document.querySelectorAll('.month-day.done:not(.other)')].find(b => b.querySelector('b').textContent === String(Number(date.slice(8))));
+    if (!day()) await press(button('Mes anterior')); // puede caer en el mes pasado
+    await press(day());
+    await press(button('Corregir este entreno'));
+    await press(button('Borrar este entreno'));
+    await press(within(document.querySelector('.deload-modal')).getByRole('button', { name: /Borrar/ }));
+    await act(async () => {});
+  };
+
+  it('ofrece borrar también la publicación', async () => {
+    await remove();
+    expect(confirm.mock.calls.at(-1)[0]).toMatch(/publicación/);
+    expect(club.posts).toEqual([]);
+  });
+
+  it('y si dice que no, se queda', async () => {
+    confirm.mockReturnValue(false);
+    await remove();
+    expect(db.tables.sessions).toEqual([]);
+    expect(club.posts).toHaveLength(1);
+  });
 });

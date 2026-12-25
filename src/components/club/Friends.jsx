@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { acceptFriend, blockFriend, readFriends, removeFriend, sendFriendLink } from '../../adapters/club';
 import { groupFriends, sinceText } from '../../domain/club';
+import { useBack } from '../../hooks/useBack';
+import { Icon } from '../Icon';
 import { OptionsSheet } from '../OptionsSheet';
 import { Avatar } from './Avatar';
+import { Posts } from './Posts';
 
 /** Mandar tu enlace, con el aviso de si se ha copiado. */
 export async function sendMine(code, showToast) {
@@ -16,6 +19,32 @@ function Section({ title, people, children }) {
       <h2>{title}</h2>
       <ul>{people.map(p => <li key={p.id}>{children(p)}</li>)}</ul>
     </section>
+  );
+}
+
+/** Un amigo: lo que ha publicado y, en los tres puntos, quitarlo o bloquearlo. */
+function Friend({ friend, onBack, onRemove, onBlock, showToast }) {
+  const [options, setOptions] = useState(false);
+  useBack(true, onBack);
+  const { name } = friend;
+  return (
+    <>
+      <div className="friend-top">
+        <button className="round-btn clear" aria-label="Volver" onClick={onBack}><Icon name="back" /></button>
+        <button className="round-btn clear" aria-label={`Opciones de ${name}`} onClick={() => setOptions(true)}><Icon name="more" /></button>
+      </div>
+      <div className="club-name"><Avatar name={name} big /><div><h1>{name}</h1><p className="club-text">{sinceText(friend)}</p></div></div>
+      <Posts friend={friend.id} empty={<p className="day-note">Aún no ha publicado nada.</p>} showToast={showToast} />
+      {options && (
+        <OptionsSheet
+          title={name} onClose={() => setOptions(false)}
+          options={[
+            { title: 'Quitar de amigos', text: 'Dejáis de veros. No le llega aviso.', onClick: () => { if (confirm(`¿Quitar a ${name} de tus amigos?`)) onRemove(); } },
+            { title: 'Bloquear', text: 'Dejáis de veros y tu enlace no le vale. No le llega aviso.', danger: true, onClick: () => { if (confirm(`¿Bloquear a ${name}? Lo puedes deshacer en Perfil, aquí en el Club.`)) onBlock(); } },
+          ]}
+        />
+      )}
+    </>
   );
 }
 
@@ -53,6 +82,14 @@ export function Friends({ code, showToast }) {
       ? <div className="club-empty"><p>Sin conexión: no se ven tus amigos.</p><button className="big-btn" onClick={load}>Reintentar</button></div>
       : <p className="day-note">Cargando…</p>;
   }
+  if (picked) {
+    return (
+      <Friend
+        friend={picked} onBack={() => setPicked(null)} showToast={showToast}
+        onRemove={() => act(() => removeFriend(picked.id))} onBlock={() => act(() => blockFriend(picked.id), 'Bloqueo hecho')}
+      />
+    );
+  }
   const { asks, friends, sent } = groupFriends(list);
   const send = <button className="big-btn" onClick={() => sendMine(code, showToast)}>Mandar mi enlace</button>;
   if (!list.length) {
@@ -89,15 +126,6 @@ export function Friends({ code, showToast }) {
           </div>
         )}
       </Section>
-      {picked && (
-        <OptionsSheet
-          title={picked.name} onClose={() => setPicked(null)}
-          options={[
-            { title: 'Quitar de amigos', text: 'Dejáis de veros. No le llega aviso.', onClick: () => { if (confirm(`¿Quitar a ${picked.name} de tus amigos?`)) act(() => removeFriend(picked.id)); } },
-            { title: 'Bloquear', text: 'Dejáis de veros y tu enlace no le vale. No le llega aviso.', danger: true, onClick: () => { if (confirm(`¿Bloquear a ${picked.name}? Lo puedes deshacer en Tu perfil.`)) act(() => blockFriend(picked.id), 'Bloqueo hecho'); } },
-          ]}
-        />
-      )}
     </>
   );
 }
