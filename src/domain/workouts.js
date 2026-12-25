@@ -61,14 +61,6 @@ export const WORKOUTS = {
         reps: [8, 10],
         sets: 3,
         restBetweenSets: 135
-      },
-      {
-        name: 'Extensión tríceps unilateral',
-        type: 'iso',
-        loadType: 'machine',
-        reps: [10, 12],
-        sets: 3,
-        restBetweenSets: 120
       }
     ]
   },
@@ -241,7 +233,7 @@ export const WORKOUTS = {
   5: {
     id: 5,
     name: 'Máquinas',
-    focus: 'Pecho · Espalda · Hombro · Tríceps · Bíceps',
+    focus: 'Pecho · Cuádriceps · Espalda · Femoral',
     exercises: [
       {
         name: 'Press inclinado mancuernas',
@@ -252,20 +244,12 @@ export const WORKOUTS = {
         restBetweenSets: 160
       },
       {
-        name: 'Press banca máquina',
+        name: 'Prensa',
         type: 'compound',
         loadType: 'machine',
-        reps: [8, 10],
+        reps: [8, 12],
         sets: 3,
         restBetweenSets: 150
-      },
-      {
-        name: 'Cruce de poleas',
-        type: 'iso',
-        loadType: 'machine',
-        reps: [10, 12],
-        sets: 2,
-        restBetweenSets: 120
       },
       {
         name: 'Jalón máquina',
@@ -282,6 +266,14 @@ export const WORKOUTS = {
         reps: [8, 10],
         sets: 3,
         restBetweenSets: 150
+      },
+      {
+        name: 'Femoral sentado',
+        type: 'iso',
+        loadType: 'machine',
+        reps: [10, 12],
+        sets: 3,
+        restBetweenSets: 120
       },
       {
         name: 'Pull-over polea',

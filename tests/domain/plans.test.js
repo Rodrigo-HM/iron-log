@@ -35,6 +35,13 @@ describe('catálogo', () => {
   it('en las de glúteo, el glúteo es el que más series tiene', () => {
     for (const p of catalog.filter(p => p.glute)) expect(Math.max(...Object.values(vol(planRoutine(p).days))), p.id).toBe(vol(planRoutine(p).days).Glúteo);
   });
+  it('tal cual, sin cuestionario, ninguna deja un músculo corto ni un día eterno', () => {
+    for (const p of catalog) {
+      const { days } = planRoutine(p), v = vol(days);
+      for (const m of MUSCLES) expect(v[m], `${p.id} ${m}`).toBeGreaterThanOrEqual(p.starter ? 4 : 6);
+      for (const d of days) expect(dayMinutes(d), `${p.id} ${d.name}`).toBeLessThanOrEqual(75);
+    }
+  });
   it('las de empezar no llegan cerca del límite', () => {
     for (const p of catalog.filter(p => p.starter)) for (const d of planRoutine(p).days) for (const e of d.exercises) expect(e.targetRpe).toEqual([8]);
   });
