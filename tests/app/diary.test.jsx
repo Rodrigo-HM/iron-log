@@ -29,7 +29,7 @@ describe('diario pendiente en Inicio', () => {
     screen.getByText('Última serie de Press inclinado: ¿cuántas reps te dejaste?');
     click('Dura');
     click('0 (fallo)');
-    fireEvent.change(screen.getByPlaceholderText('Nada'), { target: { value: ' rodilla ' } });
+    fireEvent.change(screen.getByPlaceholderText('Dónde y con qué ejercicio'), { target: { value: ' rodilla ' } });
     click('Guardar diario');
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Diario guardado ✓'));
     expect(saved()).toEqual({ dureza: 'dura', rir_ultima: '0', molestia: 'rodilla' });

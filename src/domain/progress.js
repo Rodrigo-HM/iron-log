@@ -78,6 +78,12 @@ export function sameMachine(points) {
   return points.slice(Math.max(0, i));
 }
 
+/** La mejor sesión con la máquina de ahora (si se repite, la primera), o null si no hay con qué comparar. */
+export function bestPoint(points) {
+  const mine = sameMachine(points);
+  return mine.length < 2 ? null : mine.reduce((best, p) => (p.score > best.score ? p : best));
+}
+
 const middle = (points) => [...points].sort((a, b) => a.score - b.score)[Math.floor((points.length - 1) / 2)];
 
 // Las 3 últimas, si cada una mejora la anterior y no es solo recuperar lo perdido.

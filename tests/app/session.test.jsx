@@ -143,7 +143,7 @@ describe('apuntar series', () => {
     start();
     [0, 1, 2].forEach(si => doSet(0, si, 60, 9));
     expect([isOpen(0), isOpen(1)]).toEqual([false, true]);
-    expect(card(0).textContent).toContain('✓ completado');
+    expect(card(0).textContent).toContain('Hecho');
     expect(saved().timer.exIdx).toBe(1);
   });
 
@@ -232,7 +232,7 @@ describe('aproximación, notas y ajustes de la máquina', () => {
     expect(savedEx(0).setup).toBe('Asiento 3');
     expect(card(0).querySelector('.setup-line').textContent).toContain('Asiento 3');
 
-    click('📝 Añadir nota');
+    click('Añadir nota');
     const note = card(0).querySelector('textarea');
     fireEvent.change(note, { target: { value: ' Bien ' } });
     fireEvent.blur(note);
@@ -260,7 +260,7 @@ describe('semana de descarga', () => {
     expect(screen.getByText('Entreno de descarga.')).toBeTruthy();
     const few = card(0).querySelectorAll('.set-block').length;
     expect(few).toBeLessThan(3);
-    click('📝 Añadir nota');
+    click('Añadir nota');
     fireEvent.change(card(0).querySelector('textarea'), { target: { value: 'Ojo' } });
     fireEvent.blur(card(0).querySelector('textarea'));
     click('Hoy, entreno normal');
@@ -334,6 +334,19 @@ describe('dejarlo a medias', () => {
 });
 
 describe('terminar', () => {
+  it('antes de empezar no se ofrece guardar: solo hay una cosa que hacer', () => {
+    open();
+    expect(screen.queryByRole('button', { name: 'Guardar sesión' })).toBeNull();
+    click('Iniciar entrenamiento');
+    expect(screen.getByRole('button', { name: 'Guardar sesión' }).className).toBe('secondary-btn');
+  });
+
+  it('guardar pasa a ser lo principal cuando no queda nada por hacer', () => {
+    start();
+    for (const ex of [0, 1]) for (let si = 0, n = card(ex).querySelectorAll('.set-block').length; si < n; si++) doSet(ex, si, 40, 8);
+    expect(screen.getByRole('button', { name: 'Guardar sesión' }).className).toBe('primary-btn');
+  });
+
   it('sin series no guarda nada', () => {
     start();
     click('Guardar sesión');

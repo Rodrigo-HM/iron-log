@@ -1,12 +1,16 @@
-import { CHECKIN_QUESTIONS } from '../domain/checkin';
+import { checkinProgress, checkinQuestions } from '../domain/checkin';
 
 export function CheckInForm({ values, onChange, mainExercise, showHunger = true }) {
   const set = (k, v) => onChange({ ...values, [k]: values?.[k] === v ? '' : v });
+  const { done, total } = checkinProgress(values, showHunger);
   return (
     <div className="checkin">
-      <div className="checkin-title">Diario para el entrenador</div>
-      <div className="checkin-hint">Opcional. Toca para elegir; vuelve a tocar para quitar.</div>
-      {CHECKIN_QUESTIONS.filter(q => showHunger || q.key !== 'hambre').map(q => (
+      <div className="checkin-head">
+        <div><b>Diario para el entrenador</b><span>{done} de {total}</span></div>
+        <div className="checkin-bar" role="img" aria-label={`${done} de ${total} contestadas`}><i style={{ transform: `scaleX(${done / total})` }} /></div>
+      </div>
+      <p className="checkin-hint">Contesta lo que quieras. Para quitar una respuesta, tócala otra vez.</p>
+      {checkinQuestions(showHunger).map(q => (
         <div key={q.key} className="checkin-q">
           <div className="checkin-label">
             {q.label ?? `Última serie de ${mainExercise}: ¿cuántas reps te dejaste?`}
@@ -16,6 +20,7 @@ export function CheckInForm({ values, onChange, mainExercise, showHunger = true 
               <button
                 key={value}
                 type="button"
+                aria-pressed={values?.[q.key] === value}
                 className={`checkin-chip ${values?.[q.key] === value ? 'on' : ''}`}
                 onClick={() => set(q.key, value)}
               >
@@ -26,16 +31,16 @@ export function CheckInForm({ values, onChange, mainExercise, showHunger = true 
         </div>
       ))}
       <div className="checkin-q">
-        <div className="checkin-label">¿Alguna molestia en una articulación? (dónde y con qué ejercicio)</div>
+        <div className="checkin-label">¿Alguna molestia en una articulación?</div>
         <input
           className="checkin-text"
           value={values?.molestia ?? ''}
           onChange={e => onChange({ ...values, molestia: e.target.value })}
-          placeholder="Nada"
+          placeholder="Dónde y con qué ejercicio"
         />
       </div>
       <div className="checkin-q">
-        <div className="checkin-label">Nota (lo que quieras contarle)</div>
+        <div className="checkin-label">¿Algo más que contarle?</div>
         <textarea
           className="checkin-text"
           rows={2}

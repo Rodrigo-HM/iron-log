@@ -12,6 +12,15 @@ export const CHECKIN_QUESTIONS = [
   { key: 'hambre', label: 'Hambre de la dieta', options: [['no', 'No'], ['algo', 'Algo'], ['mucha', 'Mucha']] },
 ];
 
+/** Las que se preguntan: la del hambre, solo si toca. */
+export const checkinQuestions = (showHunger) => CHECKIN_QUESTIONS.filter(q => showHunger || q.key !== 'hambre');
+
+/** Cuántas de las de elegir lleva contestadas. */
+export function checkinProgress(values, showHunger) {
+  const asked = checkinQuestions(showHunger);
+  return { done: asked.filter(q => values?.[q.key]).length, total: asked.length };
+}
+
 /** Ejercicio principal del día: el marcado como principal o el primer compuesto. */
 export function mainExerciseName(dayExercises = []) {
   const marked = dayExercises.find(e => e.main);

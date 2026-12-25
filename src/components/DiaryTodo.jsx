@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useBack } from '../hooks/useBack';
+import { Icon } from './Icon';
 import { CheckInForm } from './CheckInForm';
 import { cleanCheckin } from '../domain/checkin';
 import { loadDiaryTodos, removeDiaryTodo, saveDiary } from '../adapters/storage';
@@ -60,7 +61,7 @@ export function DiaryTodoCard({ sessions, showToast, onSaved }) {
       {todos.map(t => (
         <div key={`${t.date}-${t.workoutId}`} className="diary-todo">
           <div className="diary-todo-text">
-            <div className="diary-todo-title">📝 Diario pendiente</div>
+            <div className="diary-todo-title"><Icon name="edit" size={16} />Diario pendiente</div>
             <div className="diary-todo-sub">{t.dayName} · {fmtDate(t.date)}</div>
           </div>
           <button className="diary-todo-btn" onClick={() => setOpen(t)}>Responder</button>

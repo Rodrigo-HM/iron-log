@@ -110,7 +110,7 @@ describe('tus ejercicios', () => {
     search('remo');
     enter('Remo');
     expect(past()).toHaveLength(6);
-    fireEvent.click(button('← Atrás'));
+    fireEvent.click(button('Atrás'));
     expect(field().value).toBe('remo');
     expect(listed()).toEqual(['Remo']);
   });
@@ -174,11 +174,25 @@ describe('calendario', () => {
     expect(document.querySelector('.month').textContent).toMatch(/Julio/);
   });
 
+  it('también se pasa arrastrando hacia un lado, pero no al bajar por la pantalla ni más allá de hoy', () => {
+    view();
+    const drag = (x, y) => {
+      const el = document.querySelector('.month-weeks');
+      fireEvent.touchStart(el, { changedTouches: [{ clientX: 200, clientY: 300 }] });
+      fireEvent.touchEnd(el, { changedTouches: [{ clientX: 200 + x, clientY: 300 + y }] });
+      return document.querySelector('.month h2').textContent;
+    };
+    expect(drag(-120, 5)).toMatch(/Julio/);
+    expect(drag(80, 200)).toMatch(/Julio/);
+    expect(drag(120, 5)).toMatch(/Junio/);
+    expect(drag(-120, 5)).toMatch(/Julio/);
+  });
+
   it('al volver de un ejercicio, el calendario sigue donde estaba', () => {
     view();
     fireEvent.click(button('Mes anterior'));
     fireEvent.click(document.querySelector('.trend-row'));
-    fireEvent.click(button('← Atrás'));
+    fireEvent.click(button('Atrás'));
     expect(document.querySelector('.month').textContent).toMatch(/Junio/);
   });
 });

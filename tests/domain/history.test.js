@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { exercisePoints, exerciseTrend, formerExercises, joinRenamed, routineTrends, sessionChanges, sessionPoint, trendsBy, verdict } from '../../src/domain/progress';
-import { groupOf, monthCalendar, thisWeek, weekReport } from '../../src/domain/week';
+import { bestPoint, exercisePoints, exerciseTrend, formerExercises, joinRenamed, routineTrends, sessionChanges, sessionPoint, trendsBy, verdict } from '../../src/domain/progress';
+import { groupOf, monthCalendar, thisWeek, weekReport, newDays } from '../../src/domain/week';
 import { DEFAULT_INCREMENT, getExerciseHistory, getLastWorkoutDate, getNextWorkoutDayIndex, WORKOUTS } from '../../src/domain/workouts';
 import { EXERCISE_LIBRARY, hasWords, searchExercises } from '../../src/domain/exercise-library';
 import { fmtTons, funComparison, sessionsVolume } from '../../src/domain/fun';
@@ -245,5 +245,30 @@ describe('un ejercicio con dos nombres', () => {
   it('si los dos están en su rutina, son ejercicios distintos', () => {
     const routine = { days: [{ exercises: [{ name: 'Dominadas' }, { name: 'Dominadas lastradas' }] }] };
     expect(names(joinRenamed([old, now], routine))).toEqual(['Dominadas', 'Dominadas lastradas']);
+  });
+});
+
+describe('la mejor sesión de un ejercicio', () => {
+  const p = (date, kg, reps) => ({ date, workoutId: 0, kg, load: kg, reps, sets: 3, score: kg * (1 + reps / 30) });
+  it('la de más nivel; si se repite, la primera vez que se hizo', () => {
+    expect(bestPoint([p('2026-01-01', 40, 8), p('2026-01-08', 42.5, 9), p('2026-01-15', 42.5, 9), p('2026-01-22', 40, 9)]).date).toBe('2026-01-08');
+  });
+  it('con una sola sesión no hay mejor', () => {
+    expect(bestPoint([p('2026-01-01', 40, 8)])).toBeNull();
+    expect(bestPoint([])).toBeNull();
+  });
+  it('lo de otra máquina no cuenta', () => {
+    expect(bestPoint([p('2026-01-01', 90, 8), p('2026-01-08', 40, 8), p('2026-01-15', 42.5, 8)]).date).toBe('2026-01-15');
+  });
+});
+
+describe('los días recién hechos de la semana', () => {
+  const week = { days: [{ date: '2026-03-02', names: ['A'] }, { date: '2026-03-03', names: [] }, { date: '2026-03-04', names: ['B'] }] };
+  it('los que no estaban la última vez que se miró', () => {
+    expect(newDays(week, ['2026-03-02'])).toEqual(['2026-03-04']);
+    expect(newDays(week, ['2026-03-02', '2026-03-04'])).toEqual([]);
+  });
+  it('la primera vez no hay nada nuevo que contar', () => {
+    expect(newDays(week, null)).toEqual([]);
   });
 });

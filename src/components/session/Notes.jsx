@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Icon } from '../Icon';
 
 // ─── NOTAS POR EJERCICIO ─────────────────────────────────────────────────
 // Se guardan con la sesión (campo "note" del ejercicio), salen la próxima vez
@@ -18,7 +19,7 @@ export function SetupLine({ value, onChange }) {
   if (!editing) {
     return (
       <button className={value ? 'setup-line' : 'note-add-btn'} onClick={() => setEditing(true)}>
-        {value ? <><span className="setup-label">⚙ Ajustes:</span> {value}</> : '⚙ Añadir ajustes fijos (asiento, agarre…)'}
+        {value ? <><Icon name="gear" size={16} /><span><span className="setup-label">Ajustes:</span> {value}</span></> : <><Icon name="gear" size={16} />Añadir ajustes fijos (asiento, agarre…)</>}
       </button>
     );
   }
@@ -48,7 +49,7 @@ export function PrevNote({ history, setup, onKeep }) {
   if (!prev || prev.note.trim() === setup) return null;
   return (
     <div className="prev-note">
-      <span className="prev-note-label">📝 Nota del {fmtShortDate(prev.date)}:</span> {prev.note}
+      <span className="prev-note-label">Nota del {fmtShortDate(prev.date)}:</span> {prev.note}
       {!setup && prev.note.trim().length <= 120 && (
         <button className="prev-note-keep" onClick={() => onKeep(prev.note.trim())}>Dejar como ajuste fijo</button>
       )}
@@ -62,7 +63,7 @@ export function NoteField({ value, onChange, startOpen = false }) {
   useEffect(() => { setDraft(value); if (value) setOpen(true); }, [value]);
   if (!open) {
     return (
-      <button className="note-add-btn" onClick={() => setOpen(true)}>📝 Añadir nota</button>
+      <button className="note-add-btn" onClick={() => setOpen(true)}><Icon name="edit" size={16} />Añadir nota</button>
     );
   }
   const commit = () => {

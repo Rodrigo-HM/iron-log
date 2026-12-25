@@ -3,6 +3,7 @@ import { saveRoutine, deleteRoutine, setActiveRoutine } from '../adapters/storag
 import { advise, catalog, planOf, planRoutine } from '../domain/plans';
 import { dayMinutes, emptyRoutine, freeName, sameDays } from '../domain/routine';
 import { wasReceived } from '../domain/share';
+import { SlidePill } from '../components/SlidePill';
 import { ask } from '../components/ask';
 import { Icon } from '../components/Icon';
 import { Quiz } from '../components/routine/Quiz';
@@ -162,6 +163,7 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
     <>
       <div className="page routines" hidden={open.length > 0}>
         <div className="seg" role="tablist">
+          <SlidePill at={tab === 'mine' ? 0 : 1} of={2} />
           {[['mine', 'Mis rutinas'], ['catalog', 'Catálogo']].map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
           ))}

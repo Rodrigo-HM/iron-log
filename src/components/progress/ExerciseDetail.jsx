@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip } from 'chart.js';
 import { currentTheme } from '../../adapters/theme';
-import { exercisePoints } from '../../domain/progress';
+import { bestPoint, exercisePoints } from '../../domain/progress';
 import { fmtKg } from '../../domain/target';
 import { getExerciseHistory } from '../../domain/workouts';
 import { useBack } from '../../hooks/useBack';
+import { Icon } from '../Icon';
 import { GuideCard } from '../ExerciseGuide';
 import { fmtReps } from '../Trends';
 import { fullDate, MONTHS, shortDate } from './dates';
@@ -104,12 +105,13 @@ export function ExerciseDetail({ exerciseName, initialDay = null, routine, sessi
 
   const history = getExerciseHistory(sessions, exerciseName).filter(h => day === null || h.workoutId === day);
   const points = exercisePoints(sessions, exerciseName, { dayIndex: day });
+  const best = bestPoint(points);
   const shown = all ? points : points.slice(-12);
 
   return (
     <div className="page">
       <div className="session-header">
-        <button className="back-btn" onClick={onBack}>← Atrás</button>
+        <button className="round-btn clear page-back" aria-label="Atrás" onClick={onBack}><Icon name="back" /></button>
       </div>
       <h1 className="exercise-heading">{exerciseName}</h1>
 
@@ -145,7 +147,7 @@ export function ExerciseDetail({ exerciseName, initialDay = null, routine, sessi
 
         return (
           <div className="history-item" key={i}>
-            <div className="history-date">{fullDate(h.date)}</div>
+            <div className="history-date">{fullDate(h.date)}{best?.date === h.date && best.workoutId === h.workoutId && <b className="history-best">Tu mejor sesión</b>}</div>
             <div className="history-sets">{setsStr}</div>
           </div>
         );

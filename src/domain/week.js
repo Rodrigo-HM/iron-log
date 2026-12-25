@@ -73,6 +73,12 @@ export function thisWeek(sessions, routine, { goal, today }) {
   return { days, done, goal, left, next: trained ? null : left[0] ?? null };
 }
 
+/** Las fechas entrenadas de la semana. */
+export const trainedDates = (week) => week.days.filter(d => d.names.length).map(d => d.date);
+
+/** Las que no estaban la última vez que se miró (`seen`: null si nunca se ha mirado). */
+export const newDays = (week, seen) => (seen ? trainedDates(week).filter(d => !seen.includes(d)) : []);
+
 /**
  * El calendario de Progreso. `month`: 'AAAA-MM'. Semanas enteras, con los días del
  * mes de al lado que hagan falta; cada día, lo entrenado y cómo fue (`verdict`).

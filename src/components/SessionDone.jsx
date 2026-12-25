@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Burst } from './Burst';
+import { canAnimate } from '../adapters/motion';
 import { CountUp } from './CountUp';
+import { Icon } from './Icon';
 import { CheckInForm } from './CheckInForm';
 import { cleanCheckin } from '../domain/checkin';
 import { isSessionPending, saveDiary } from '../adapters/storage';
@@ -54,6 +56,12 @@ export function SessionDone({ data, sessions, onExit, publish }) {
 
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []); // se viene de «Guardar sesión», abajo del todo
   const answer = cleanCheckin(values);
+
+  const diary = useRef(null);
+  const openDiary = () => {
+    setMode('form');
+    requestAnimationFrame(() => diary.current?.scrollIntoView?.({ behavior: canAnimate() ? 'smooth' : 'auto' }));
+  };
 
   const handleSaveDiary = async () => {
     if (!answer) return;
@@ -119,14 +127,14 @@ export function SessionDone({ data, sessions, onExit, publish }) {
 
       {publish?.({ session: data.filtered, title: todo.dayName, prs: data.prs })}
 
-      <div className="done-diary">
+      <div className="done-diary" ref={diary}>
         {mode === 'ask' && (
           <>
-            <div className="done-diary-title">📝 Diario para el entrenador</div>
+            <div className="done-diary-title"><Icon name="edit" size={18} />Diario para el entrenador</div>
             <div className="done-diary-text">Un minuto. Si ahora no puedes, te lo dejo pendiente en Inicio.</div>
             <div className="deload-modal-buttons">
               <button className="secondary-btn" onClick={onExit}>Más tarde</button>
-              <button className="primary-btn" onClick={() => setMode('form')}>Responder ahora</button>
+              <button className="primary-btn" onClick={openDiary}>Responder ahora</button>
             </div>
           </>
         )}
@@ -149,7 +157,7 @@ export function SessionDone({ data, sessions, onExit, publish }) {
       </div>
 
       {mode !== 'form' && mode !== 'saving' && (
-        <button className="primary-btn done-exit" onClick={onExit}>Volver al inicio</button>
+        <button className={`${mode === 'ask' ? 'secondary-btn' : 'primary-btn'} done-exit`} onClick={onExit}>Volver al inicio</button>
       )}
     </div>
   );
