@@ -7,6 +7,8 @@ import { kgMover } from '../../domain/machine';
 import { restAfter, setLabel } from '../../domain/watchSteps';
 import { adjustedSummary, isDone, nextSetInfo } from '../../domain/session';
 import { guideFor } from '../../domain/exercise-guide';
+import { Fold } from '../Fold';
+import { Icon } from '../Icon';
 import { ExerciseGuide } from '../ExerciseGuide';
 import { RestTimer } from './RestTimer';
 import { SetRow } from './SetRow';
@@ -59,7 +61,7 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
   const setsLeft = doneSets < totalSets;
   const collapsedText = exercise.skipped
     ? (doneSets ? `${doneSets} ${doneSets === 1 ? 'serie hecha' : 'series hechas'}` : 'Saltado hoy')
-    : isCompleted ? <span className="collapsed-done">✓ completado</span>
+    : isCompleted ? <span className="collapsed-done"><Icon name="check" size={14} />Hecho</span>
     : doneSets > 0 ? `${doneSets}/${totalSets} series`
     : `${totalSets} ${totalSets === 1 ? 'serie' : 'series'}${exercise.later ? ' · dejado para luego' : ''}`;
 
@@ -84,7 +86,7 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="exercise-tag">{EXERCISE_TYPES[exercise.type] ?? EXERCISE_TYPES.iso}</span>
-          <span className="exercise-chevron">{expanded ? '▲' : '▼'}</span>
+          <span className="exercise-chevron"><Icon name="open" size={18} /></span>
         </div>
       </div>
 
@@ -101,7 +103,7 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
         />
       )}
 
-      {expanded && (
+      <Fold open={expanded}>
         <div className="exercise-body">
           <div className="exercise-top">
             <ExerciseTarget exDef={exDef} deloadSets={isDeloadSession ? exercise.sets.length : undefined} />
@@ -154,7 +156,7 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
             </div>
           )}
         </div>
-      )}
+      </Fold>
     </div>
   );
 }

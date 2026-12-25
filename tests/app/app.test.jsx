@@ -224,13 +224,13 @@ describe('el disco del centro', () => {
     fireEvent.click(disc());
     expect(title()).toBe('Pierna');
     expect(bar()).toBeNull();
-    fireEvent.click(button('← Atrás'));
+    fireEvent.click(button('Atrás'));
     expect(bar()).toBeTruthy();
   });
 
   it('al salir descansando enseña la cuenta atrás en cualquier pantalla y vuelve al entreno', async () => {
     await training();
-    fireEvent.click(button('← Atrás'));
+    fireEvent.click(button('Atrás'));
     expect(disc().textContent).toMatch(/[23]:\d\d.*Descanso/);
     tab('Perfil');
     expect(disc().textContent).toMatch(/Descanso/);
@@ -242,13 +242,13 @@ describe('el disco del centro', () => {
   it('sin descanso, la serie que toca', async () => {
     await training();
     fireEvent.click(button('Saltar'));
-    fireEvent.click(button('← Atrás'));
+    fireEvent.click(button('Atrás'));
     await waitFor(() => expect(disc().textContent).toMatch(/2\/3.*Te toca/), soon);
   });
 
   it('un descanso saltado desde fuera (la notificación) no vuelve al entrar', async () => {
     await training();
-    fireEvent.click(button('← Atrás'));
+    fireEvent.click(button('Atrás'));
     await act(async () => { await adjustRest(-600); });
     await waitFor(() => expect(disc().textContent).toMatch(/Te toca/), soon);
     fireEvent.click(disc());
@@ -257,7 +257,7 @@ describe('el disco del centro', () => {
 
   it('si se suma tiempo desde fuera, al entrar se conserva', async () => {
     await training();
-    fireEvent.click(button('← Atrás'));
+    fireEvent.click(button('Atrás'));
     const before = getRest().endAt;
     await act(async () => { await adjustRest(30); });
     fireEvent.click(disc());
@@ -357,7 +357,7 @@ describe('mantener pulsado el disco', () => {
     fireEvent.click(disc());
     fireEvent.click(button('Iniciar entrenamiento'));
     await waitFor(() => expect(localStorage.getItem('iron_log_active_session')).toBeTruthy(), soon);
-    fireEvent.click(button('← Atrás'));
+    fireEvent.click(button('Atrás'));
     fireEvent.pointerDown(disc());
     await wait(700);
     expect(days()).toHaveLength(0);

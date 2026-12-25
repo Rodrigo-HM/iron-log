@@ -2,7 +2,7 @@
    Todo el que no es de una pieza suelta (Spotify, chat, aproximación) está aquí.
    - Lo que se toca a cada rato (series, pestañas, botones): 100-200 ms o nada.
    - Lo que pasa poco (entrar, terminar un entreno, crear algo): se puede lucir.
-   - Entrar siempre frenando (ease-out). Solo `transform` y `opacity`, que no cansan al móvil.
+   - Entrar siempre frenando (ease-out). Solo `transform` y `opacity`, que no cansan al móvil (menos .fold, que empuja lo de abajo).
    - Nunca se espera a una animación para poder seguir (salidas: hooks/useExit.js). */
 :root {
   --quick: 120ms;
@@ -20,12 +20,12 @@
 @media (prefers-reduced-motion: no-preference) {
   /* Botones: ceden un poco al pulsar */
   .big-btn, .primary-btn, .secondary-btn, .danger-btn, .google-btn, .start-session-btn, .sheet-done, .pill, .pill-btn, .round-btn,
-  .effort-btn, .set-done-btn, .timer-adj-btn, .timer-skip-btn, .home-plus, .tile, .day-chips button, .theme-option, button.home-card {
+  .effort-btn, .set-done-btn, .timer-adj-btn, .timer-skip-btn, .home-plus, .checkin-chip, .tile, .day-chips button, .theme-option, button.home-card {
     transition: transform var(--quick) var(--out), background-color var(--quick), border-color var(--quick);
   }
   .big-btn:active, .primary-btn:active, .secondary-btn:active, .danger-btn:active, .google-btn:active, .start-session-btn:active, .sheet-done:active,
   .tile:active, .day-chips button:active, .theme-option:active, button.home-card:active { transform: scale(0.97); }
-  .pill:active, .pill-btn:active, .round-btn:active, .effort-btn:active, .set-done-btn:active, .timer-adj-btn:active, .timer-skip-btn:active, .home-plus:active { transform: scale(0.93); }
+  .pill:active, .pill-btn:active, .round-btn:active, .effort-btn:active, .set-done-btn:active, .timer-adj-btn:active, .timer-skip-btn:active, .home-plus:active, .checkin-chip:active { transform: scale(0.93); }
 
   /* Pestañas: la pantalla entra desde el lado al que vas, y la raya se desliza */
   .way > .page { animation: rise var(--normal) var(--out); }
@@ -49,6 +49,43 @@
   .set-block.just .set-done-btn { animation: tick 220ms var(--out); }
   .rest-timer { animation: drop var(--normal) var(--out); }
 
+  /* Lo que se despliega: un ejercicio, un día del calendario (components/Fold.jsx) */
+  .fold { display: grid; grid-template-rows: 1fr; }
+  .fold > div { min-width: 0; min-height: 0; }
+  .fold.opening { animation: unfold 220ms var(--slide); }
+  .fold.closing { grid-template-rows: 0fr; animation: fold 220ms var(--slide); }
+  .fold.opening > div { animation: clip 220ms; }
+  .fold.closing > div { overflow: hidden; }
+  .exercise-chevron { transition: transform 220ms var(--slide); }
+  .exercise-card { transition: opacity var(--normal), border-color var(--normal); }
+  .collapsed-done svg { animation: tick 260ms var(--out); }
+
+  /* Selectores y barra del diario */
+  .slide-pill { transition: transform var(--normal) var(--slide); }
+  .checkin-bar i { transition: transform 260ms var(--out); }
+
+  .week-strip i { transition: background-color var(--normal); }
+
+  /* La rutina recomendada se monta: la semana día a día y luego los ejercicios */
+  .reasons .week-strip .on i { animation: grow 300ms calc(250ms + var(--i) * 110ms) var(--out) backwards; }
+  .made .day-chips button { animation: pop 280ms calc(500ms + var(--i) * 70ms) var(--out) backwards; }
+  .made .ex-list li { animation: from-left 280ms calc(700ms + var(--i) * 60ms) var(--out) backwards; }
+
+  /* Propuesta contestada */
+  .coach-status-accepted, .coach-status-rejected { animation: drop var(--normal) var(--out); }
+  .coach-status-accepted i { animation: tick 380ms var(--out); }
+  .coach-chevron { transition: transform var(--normal) var(--slide); }
+
+  /* Calendario: el mes entra por su lado */
+  .month-weeks.next { animation: from-right var(--normal) var(--out); }
+  .month-weeks.prev { animation: from-left var(--normal) var(--out); }
+
+  /* Tu semana: el día recién entrenado se rellena delante de ti; con la semana cumplida, pasa la ola por todos */
+  .home-day.just b { animation: fill 420ms 350ms var(--out) backwards; }
+  .home-day.just svg { stroke-dasharray: 22; animation: check 320ms 620ms ease-out backwards; }
+  .home-week.whole .home-day.done:not(.just) b { animation: hop 460ms calc(900ms + var(--i) * 80ms) var(--out); }
+  .home-week.whole .home-left { animation: glad 1400ms 900ms ease-out; }
+
   /* Lo que acabas de crear se señala una vez */
   .fresh { animation: pop 320ms var(--out), glow 1100ms ease-out; }
   .line.fresh, .ex-list .fresh { animation: from-left 260ms var(--out), tint 1100ms ease-out; }
@@ -57,6 +94,8 @@
   .weight-line { stroke-dasharray: 1; animation: draw 700ms var(--out) backwards; }
   .weight-area { animation: sheetFade 500ms 250ms ease-out backwards; }
   .weight-chart .now { transform-box: fill-box; transform-origin: center; animation: bump 300ms 550ms var(--out) backwards; }
+  .mini-chart-canvas { animation: reveal 700ms var(--out); }
+  .history-best { animation: pop 320ms 300ms var(--out) backwards; }
   .year-month { animation: rise var(--normal) var(--out) backwards; animation-delay: calc(var(--i) * 18ms); }
 
   /* Terminar un entreno */
@@ -100,6 +139,15 @@
 @keyframes pop { from { opacity: 0; transform: scale(0.95); } }
 @keyframes bump { from { transform: scale(0); } }
 @keyframes tick { 0% { transform: scale(0.7); } 55% { transform: scale(1.14); } }
+@keyframes unfold { from { grid-template-rows: 0fr; } }
+@keyframes fold { from { grid-template-rows: 1fr; } }
+@keyframes clip { from, to { overflow: hidden; } }
+@keyframes fill { 0% { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); transform: scale(0.82); } 60% { transform: scale(1.18); } }
+@keyframes check { from { stroke-dashoffset: 22; } }
+@keyframes grow { from { background: var(--surface-2); transform: scaleY(0.5); } }
+@keyframes hop { 45% { transform: translateY(-6px); } }
+@keyframes glad { 0%, 45% { color: var(--second); } }
+@keyframes reveal { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px 0 -10px 0); } }
 @keyframes glow { 0%, 35% { box-shadow: 0 0 0 3px rgba(var(--second-rgb), 0.55); } 100% { box-shadow: 0 0 0 12px rgba(var(--second-rgb), 0); } }
 @keyframes tint { 0%, 35% { background-color: rgba(var(--second-rgb), 0.22); } }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

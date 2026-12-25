@@ -10,6 +10,7 @@ const TOGGLES = {
 const THEME = 'iron_log_theme';
 const TAB = 'iron_log_tab';
 const DAY = 'iron_log_session_day';
+const WEEK = 'iron_log_week_seen';
 
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key, value) => {
@@ -35,3 +36,7 @@ export function rememberScreen(tab, day = null) {
   write(TAB, tab);
   write(DAY, day);
 }
+
+/** Los días entrenados que ya se vieron marcados en Inicio (null: aún no se ha mirado). */
+export const weekSeen = () => read(WEEK)?.split(',') ?? null;
+export const setWeekSeen = (dates) => write(WEEK, dates.join(','));

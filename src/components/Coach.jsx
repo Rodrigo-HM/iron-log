@@ -120,16 +120,21 @@ function WeeklyBody({ msg, data }) {
 function Proposal({ msg, onRespond }) {
   const [note, setNote] = useState(msg.response_note ?? '');
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState(false); // contestada, pero quiere cambiar la respuesta
+  const answered = ['accepted', 'rejected'].includes(msg.status);
   const canAnswer = ['pending', 'accepted', 'rejected'].includes(msg.status);
   const answer = async (status) => {
     setBusy(true);
-    try { await onRespond(msg.id, status, note.trim()); } finally { setBusy(false); }
+    try { await onRespond(msg.id, status, note.trim()); setChanging(false); } finally { setBusy(false); }
   };
   return (
     <div className="coach-proposal">
-      <div className={`coach-status coach-status-${msg.status}`}>{STATUS_LABEL[msg.status] ?? msg.status}</div>
+      <div key={msg.status} className={`coach-status coach-status-${msg.status}`}>
+        {answered && <i><Icon name={msg.status === 'accepted' ? 'check' : 'close'} size={18} /></i>}{STATUS_LABEL[msg.status] ?? msg.status}
+      </div>
       {msg.applied_note && <div className="coach-applied">{msg.applied_note}</div>}
-      {canAnswer && (
+      {answered && !changing && <button className="coach-change" onClick={() => setChanging(true)}>Cambiar mi respuesta</button>}
+      {canAnswer && (!answered || changing) && (
         <>
           <input
             className="coach-note"
@@ -139,10 +144,10 @@ function Proposal({ msg, onRespond }) {
             onChange={e => setNote(e.target.value)}
           />
           <div className="coach-actions">
-            <button className={`coach-btn reject${msg.status === 'rejected' ? ' chosen' : ''}`} disabled={busy} onClick={() => answer('rejected')}>
+            <button className="secondary-btn" disabled={busy} onClick={() => answer('rejected')}>
               Rechazar
             </button>
-            <button className={`coach-btn accept${msg.status === 'accepted' ? ' chosen' : ''}`} disabled={busy} onClick={() => answer('accepted')}>
+            <button className="primary-btn" disabled={busy} onClick={() => answer('accepted')}>
               Aceptar
             </button>
           </div>
@@ -161,7 +166,7 @@ export function Message({ msg, onRespond, data, collapsible, latest, startOpen =
         <span className="coach-kind">{KIND_LABEL[msg.kind] ?? msg.kind}</span>
         <span>{fmtDate(msg.ref_date ?? msg.created_at)}</span>
         {unread && <span className="coach-dot" />}
-        {collapsible && <span className="coach-chevron">{open ? '▴' : '▾'}</span>}
+        {collapsible && <span className="coach-chevron"><Icon name="open" size={16} /></span>}
       </div>
       <div className="coach-msg-title">{msg.title}</div>
     </>

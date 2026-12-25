@@ -468,12 +468,13 @@ function Main({ user, links, onLinkClosed }) {
   };
 
   const handleBackFromSession = () => {
+    window.scrollTo(0, 0); // que se vea marcarse el día en «Tu semana»
     setTab('home');
     setSessionDayIndex(null);
     rememberScreen('home');
   };
 
-  // Entrenando no hay barra: se sale con «← Atrás» o con el atrás del móvil, y el entreno sigue.
+  // Entrenando no hay barra: se sale con la flecha o con el atrás del móvil, y el entreno sigue.
   const inSession = tab === 'session' && sessionDayIndex !== null && !!activeRoutine;
   // Entrenando no hay Club. Con él apagado solo se entra a crear el perfil.
   const inClub = side === 'club' && !inSession && (club.on || !club.me);

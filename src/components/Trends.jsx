@@ -1,5 +1,6 @@
 import { trendsBy } from '../domain/progress';
 import { fmtKg } from '../domain/target';
+import { SlidePill } from './SlidePill';
 
 // Cómo va cada ejercicio de la rutina: lo usan Progreso (todos) e Inicio (los primeros).
 
@@ -40,6 +41,7 @@ function trendText({ before, now }) {
 export function TrendTabs({ rows, status, onStatus }) {
   return (
     <div className="trend-tabs">
+      <SlidePill at={Object.keys(TREND).indexOf(status)} of={3} />
       {Object.entries(TREND).map(([key, st]) => (
         <button key={key} className={`trend-tab ${key} ${status === key ? 'active' : ''}`} aria-pressed={status === key} onClick={() => onStatus(key)}>
           <span className="trend-tab-count">{trendsBy(rows, key).length}</span>

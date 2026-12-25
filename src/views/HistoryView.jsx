@@ -113,7 +113,7 @@ export function HistoryView({ sessions, routine, settings, start = {}, onCorrect
     <div className="page progress">
       {!searching && (
         <>
-          <h1>Progreso</h1>
+          <h1 className="page-title">Progreso</h1>
           <MonthCard
             sessions={joined} routine={routine} goal={settings?.weeklyGoal || 4} today={today} bodyWeight={bodyWeight}
             month={month} onMonth={setMonth} selected={date} onSelect={setDate}

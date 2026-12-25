@@ -274,6 +274,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     edit(() => next);
   };
   const canChange = started && !existingSession;
+  const allDone = session.exercises.every(ex => ex.skipped || ex.sets.every(isDone));
   const inSession = session.exercises.map(e => e.name);
   const pickedDef = (picked, i) => exerciseDef(picked, {
     days: days ?? [day], day, ...(i === undefined ? {} : { old: exDefAt(i), insteadOf: session.exercises[i].insteadOf }),
@@ -482,7 +483,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
   return (
     <div className="page">
       <div className="session-header">
-        <button className="back-btn" onClick={onBack}>← Atrás</button>
+        <button className="round-btn clear page-back" aria-label="Atrás" onClick={onBack}><Icon name="back" /></button>
         {onPickDay && !started && !resumePrompt
           ? <DayPicker days={days} dayIndex={dayIndex} nextDayIndex={nextDayIndex} sessions={sessions} onPick={onPickDay} />
           : <div className="session-title">{day.name}</div>}
@@ -591,9 +592,10 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
       )}
       {Number.isInteger(changing) && session.exercises[changing] && changeSheet(changing)}
 
-      <button className="primary-btn" onClick={handleSave} style={{ marginTop: 16 }}>
-        Guardar sesión
-      </button>
+      {/* Antes de empezar no hay nada que guardar; en naranja, solo cuando ya no queda nada por hacer. */}
+      {(started || existingSession) && (
+        <button className={allDone ? 'primary-btn' : 'secondary-btn'} onClick={handleSave} style={{ marginTop: 16 }}>Guardar sesión</button>
+      )}
 
       {started && (
         <button className="discard-session-btn" onClick={() => setDiscardPrompt(true)}>

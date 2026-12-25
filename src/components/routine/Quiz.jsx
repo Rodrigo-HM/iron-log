@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { AVOID, FOCUS, LEVELS, MAX, maxWeak, toggle, WEAK } from '../../domain/plans';
 import { searchExercises } from '../../domain/exercise-library';
 import { useBack } from '../../hooks/useBack';
+import { BodyMark } from '../BodyMark';
 import { FullPage } from '../FullPage';
 import { Icon } from '../Icon';
 
 const HINTS = { new: '2 más: días y prioridad', mid: '3 más: días, prioridad y etapa', old: '5 más: para afinar de verdad' };
 const STEPS = { new: ['level', 'days'], mid: ['level', 'days', 'phase'], old: ['level', 'days', 'phase', 'avoid'] };
-const PHASES = [{ id: 'cut', label: 'Definición' }, { id: 'maintenance', label: 'Mantenimiento' }, { id: 'bulk', label: 'Volumen' }, { id: 'unknown', label: 'No lo sé' }];
+const LEVEL_ICONS = { new: 'load1', mid: 'load2', old: 'load3' };
+const PHASES = [{ id: 'cut', label: 'Definición', icon: 'falling' }, { id: 'maintenance', label: 'Mantenimiento', icon: 'steady' }, { id: 'bulk', label: 'Volumen', icon: 'rising' }, { id: 'unknown', label: 'No lo sé', icon: 'help' }];
+const ALL = ['Hombro', 'Pecho', 'Abdomen', 'Bíceps', 'Cadera', 'Cuádriceps', 'Espinilla'];
+const LEGS = ['Glúteo', 'Femoral'];
 const DAYS = [2, 3, 4, 5, 6];
 const FOUND = 6;
 
@@ -89,7 +93,7 @@ export function Quiz({ hidden, onDone, onBack, onExit }) {
           <>
             <h2>¿Cuánto llevas entrenando con pesas?</h2>
             <div className="tiles one tall">
-              {LEVELS.map(l => <Tile key={l.id} on={a.level === l.id} onClick={() => set({ level: l.id })}><b>{l.label}</b><small>{HINTS[l.id]}</small></Tile>)}
+              {LEVELS.map(l => <Tile key={l.id} on={a.level === l.id} onClick={() => set({ level: l.id })}><Icon name={LEVEL_ICONS[l.id]} size={34} /><span><b>{l.label}</b><small>{HINTS[l.id]}</small></span></Tile>)}
             </div>
             {a.level === 'new' && (
               <p className="home-card">Si tienes una lesión, dolor en el pecho, mareos o un médico te ha dicho que no hagas ejercicio, <b>consúltalo antes de empezar.</b></p>
@@ -102,11 +106,11 @@ export function Quiz({ hidden, onDone, onBack, onExit }) {
             <div className="tiles five">{DAYS.map(n => <Tile key={n} on={a.days === n} onClick={() => set({ days: n })}>{n}</Tile>)}</div>
             <h2>¿Qué quieres priorizar?</h2>
             <p className="quiz-sub">Hasta {MAX}.</p>
-            <div className="tiles">
-              <Tile on={a.focus?.length === 0} onClick={() => set({ focus: [] })}>Todo por igual</Tile>
+            <div className="tiles drawn">
+              <Tile on={a.focus?.length === 0} onClick={() => set({ focus: [] })}><BodyMark muscles={ALL} />Todo por igual</Tile>
               {FOCUS.map(f => (
                 <Tile key={f.id} on={focus.includes(f.id)} disabled={!focus.includes(f.id) && focus.length >= MAX}
-                  onClick={() => { const list = toggle(focus, f.id, MAX); set({ focus: list.length ? list : null }); }}>{f.label}</Tile>
+                  onClick={() => { const list = toggle(focus, f.id, MAX); set({ focus: list.length ? list : null }); }}><BodyMark muscles={f.id === 'Glúteo' ? LEGS : f.muscles} />{f.label}</Tile>
               ))}
             </div>
           </>
@@ -117,17 +121,17 @@ export function Quiz({ hidden, onDone, onBack, onExit }) {
               <>
                 <h2>¿Qué músculos se te quedan atrás?</h2>
                 <p className="quiz-sub">{weakMax > 1 ? `Hasta ${weakMax}` : 'Uno'}. Les damos más series.</p>
-                <div className="tiles three">
-                  <Tile on={weak?.length === 0} onClick={() => set({ weak: [] })}>Ninguno</Tile>
+                <div className="tiles three drawn">
+                  <Tile on={weak?.length === 0} onClick={() => set({ weak: [] })}><BodyMark muscles={[]} />Ninguno</Tile>
                   {weakList.map(m => (
                     <Tile key={m} on={!!weak?.includes(m)} disabled={!weak?.includes(m) && (weak?.length ?? 0) >= weakMax}
-                      onClick={() => { const list = toggle(weak ?? [], m, weakMax); set({ weak: list.length ? list : null }); }}>{m}</Tile>
+                      onClick={() => { const list = toggle(weak ?? [], m, weakMax); set({ weak: list.length ? list : null }); }}><BodyMark muscles={[m]} />{m}</Tile>
                   ))}
                 </div>
               </>
             )}
             <h2>¿En qué etapa estás?</h2>
-            <div className="tiles">{PHASES.map(p => <Tile key={p.id} on={a.phase === p.id} onClick={() => set({ phase: p.id })}>{p.label}</Tile>)}</div>
+            <div className="tiles drawn">{PHASES.map(p => <Tile key={p.id} on={a.phase === p.id} onClick={() => set({ phase: p.id })}><Icon name={p.icon} size={26} />{p.label}</Tile>)}</div>
           </>
         )}
         {now === 'avoid' && <Avoid list={a.avoid} onChange={avoid => set({ avoid })} />}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advise, AVOID, catalog, FOCUS, maxWeak, planOf, planRoutine, toggle, WEAK } from '../../src/domain/plans';
+import { advise, AVOID, catalog, FOCUS, maxWeak, planOf, planRoutine, planTypes, toggle, WEAK, weekSpread } from '../../src/domain/plans';
 import { EXERCISE_LIBRARY } from '../../src/domain/exercise-library';
 import { dayMinutes, fillExercise, routineProblem, weeklySets } from '../../src/domain/routine';
 
@@ -141,5 +141,27 @@ describe('recomendar', () => {
     const used = new Set();
     for (const level of ['new', 'mid']) for (const days of [2, 3, 4, 5, 6]) for (const focus of FOCI) used.add(advise({ level, days, focus }).plan.id);
     expect(catalog.map(p => p.id).filter(id => !used.has(id))).toEqual(['ejemplo5']);
+  });
+});
+
+describe('el catálogo por tipos', () => {
+  it('cada tipo sale una vez, con sus opciones de menos a más días y sin perder ninguna', () => {
+    expect(new Set(planTypes.map(t => t.name)).size).toBe(planTypes.length);
+    expect(planTypes.flatMap(t => t.options.map(o => o.plan.id)).sort()).toEqual(catalog.map(p => p.id).sort());
+    expect(planTypes.find(t => t.name === 'Glúteo y pierna').options.map(o => o.routine.days.length)).toEqual([3, 4, 5]);
+  });
+});
+
+describe('cómo se reparte la semana', () => {
+  const spread = (id) => weekSpread(planRoutine(catalog.find(p => p.id === id)).days).map(d => d ?? '-').join(' ');
+  it('siete huecos, con descanso entre medias si hay sitio, y qué mitad del cuerpo toca', () => {
+    expect(spread('entero2')).toBe('both - - both - - -');
+    expect(spread('entero3')).toBe('both - both - both - -');
+    expect(spread('torso4')).toBe('upper lower - upper lower - -');
+    expect(spread('mixta5')).toBe('upper lower upper upper lower - -');
+    expect(spread('ppl6')).toBe('upper upper lower upper upper lower -');
+  });
+  it('unas series sueltas no cambian el día: un día de glúteo con un jalón sigue siendo de pierna', () => {
+    expect(spread('gluteo3')).toBe('lower - upper - lower - -');
   });
 });

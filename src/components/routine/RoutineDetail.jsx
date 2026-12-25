@@ -4,6 +4,7 @@ import { FullPage } from '../FullPage';
 import { Icon } from '../Icon';
 import { ExitQuiz } from './Quiz';
 import { RoutineDays } from './RoutineDays';
+import { WeekStrip } from './WeekStrip';
 import { ShareRoutine } from './ShareRoutine';
 
 /** Una rutina por dentro: la del catálogo, la recomendada (`reasons`, con `onExit` para salir del cuestionario) o una guardada (`onDelete`), que se puede compartir. */
@@ -30,8 +31,14 @@ export function RoutineDetail({ routine, inUse, reasons, busy, hidden, onUse, on
       )}
     >
       {inUse && <p className="in-use">En uso</p>}
-      {reasons && <div className="home-card reasons">{reasons.map(r => <p key={r}>{r}</p>)}</div>}
-      <RoutineDays days={routine.days} />
+      {reasons && (
+        <div className="home-card reasons">
+          {reasons.map(r => <p key={r}>{r}</p>)}
+          <WeekStrip days={routine.days} />
+          <small>Un reparto posible. Los días los eliges tú.</small>
+        </div>
+      )}
+      <RoutineDays days={routine.days} made={!!reasons} />
       {sharing && <ShareRoutine routine={routine} showToast={showToast} onClose={() => setSharing(false)} />}
     </FullPage>
   );

@@ -1,13 +1,16 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { sessionChanges } from '../../domain/progress';
 import { fmtKg, workingSets } from '../../domain/target';
 import { monthCalendar } from '../../domain/week';
+import { Fold } from '../Fold';
 import { Icon } from '../Icon';
 import { TREND } from '../Trends';
 import { dayDate, MONTHS } from './dates';
 
 const LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const MARKS = { up: 'Mejor que la última vez', same: 'Parecido', down: 'Peor' };
+
+const SWIPE_PX = 50;
 
 const move = (month, n) => {
   const [y, m] = month.split('-').map(Number);
@@ -38,7 +41,7 @@ function Session({ session, name, sessions, bodyWeight, onCorrect }) {
             <i className={`tone ${status ?? ''}`}>{TREND[status]?.arrow}</i>
             <span>{ex.name}</span>
             <small>{fmtKg(w)} kg × {work.map(s => fmtKg(s.repsN)).join(', ')}</small>
-            {ex.note && <p>📝 {ex.note}</p>}
+            {ex.note && <p>{ex.note}</p>}
           </div>
         );
       })}
@@ -55,7 +58,20 @@ export function MonthCard({ sessions, routine, goal, today, bodyWeight, month, o
   );
   const days = weeks.flatMap(w => w.days);
   const open = days.find(d => d.date === selected);
-  const go = (n) => { onSelect(null); onMonth(move(month, n)); };
+  const [way, setWay] = useState(''); // por dónde entra el mes
+  const isLast = month >= today.slice(0, 7);
+  const go = (n) => { if (n > 0 && isLast) return; setWay(n > 0 ? 'next' : 'prev'); onSelect(null); onMonth(move(month, n)); };
+  // Arrastrar el mes hacia un lado, como las flechas
+  const from = useRef(null);
+  const touch = (e) => { const t = e.changedTouches[0]; return { x: t.clientX, y: t.clientY }; };
+  const swipe = {
+    onTouchStart: (e) => { from.current = touch(e); },
+    onTouchEnd: (e) => {
+      const a = from.current, b = touch(e);
+      if (a && Math.abs(b.x - a.x) > SWIPE_PX && Math.abs(b.x - a.x) > 2 * Math.abs(b.y - a.y)) go(b.x < a.x ? 1 : -1);
+      from.current = null;
+    },
+  };
   const [year, number] = month.split('-').map(Number);
 
   return (
@@ -63,10 +79,11 @@ export function MonthCard({ sessions, routine, goal, today, bodyWeight, month, o
       <div className="month-head">
         <h2>{MONTHS[number - 1]}{year !== Number(today.slice(0, 4)) && ` ${year}`} <small>{trainings} {trainings === 1 ? 'entreno' : 'entrenos'}</small></h2>
         <button aria-label="Mes anterior" onClick={() => go(-1)}><Icon name="back" /></button>
-        <button aria-label="Mes siguiente" disabled={month >= today.slice(0, 7)} onClick={() => go(1)}><Icon name="next" /></button>
+        <button aria-label="Mes siguiente" disabled={isLast} onClick={() => go(1)}><Icon name="next" /></button>
       </div>
       <div className="month-card">
         <div className="month-row month-letters">{LETTERS.map(l => <span key={l}>{l}</span>)}</div>
+        <div key={month} className={`month-weeks ${way}`} {...swipe}>
         {weeks.map(({ days: week, done }) => (
           <div key={week[0].date} className="month-row">
             {week.map(d => {
@@ -88,11 +105,14 @@ export function MonthCard({ sessions, routine, goal, today, bodyWeight, month, o
             <span className={`month-week ${done >= goal ? 'reached' : ''}`}>{done !== null && `${done}/${goal}`}</span>
           </div>
         ))}
+        </div>
         <div className="month-legend">
           {Object.entries(MARKS).map(([key, text]) => <span key={key}><i className={`going ${key}`} />{text}</span>)}
           {days.some(d => d.deload) && <span><i className="going deload" />Descarga</span>}
         </div>
-        {open?.sessions.map((s, i) => <Session key={i} session={s} name={open.names[i]} sessions={sessions} bodyWeight={bodyWeight} onCorrect={() => onCorrect(s, open.names[i])} />)}
+        <Fold open={!!open}>
+          {open?.sessions.map((s, i) => <Session key={i} session={s} name={open.names[i]} sessions={sessions} bodyWeight={bodyWeight} onCorrect={() => onCorrect(s, open.names[i])} />)}
+        </Fold>
       </div>
     </section>
   );
