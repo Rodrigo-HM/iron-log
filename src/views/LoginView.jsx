@@ -90,6 +90,9 @@ export function LoginView() {
           {isIos() && !isStandalone() && (
             <p className="login-note">Cuando hayas entrado, pulsa Compartir → Añadir a pantalla de inicio y abre Iron Log siempre desde ese icono.</p>
           )}
+          <p className="login-note small">
+            Al continuar aceptas que se guarden tus entrenos y, solo si los apuntas, tu peso, sueño y molestias. Quien te invita ve cuántos días entrenas, y puedes pedirle que lo borre todo.
+          </p>
           <button className="login-link" onClick={() => { setInvite(null); setMessage(null); }}>Ya tengo cuenta: entrar</button>
         </>
       ) : (

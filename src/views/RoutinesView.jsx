@@ -10,7 +10,8 @@ export function RoutinesView({ routines, activeRoutineId, onRoutinesChange, show
   const handleSave = async (draft) => {
     setSaving(true);
     try {
-      await saveRoutine(draft);
+      const id = await saveRoutine(draft);
+      if (!activeRoutineId) await setActiveRoutine(id); // la primera ya es la que usas
       setEditing(null);
       showToast('Rutina guardada ✓');
       onRoutinesChange();

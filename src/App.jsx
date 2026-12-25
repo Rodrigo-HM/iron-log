@@ -17,7 +17,7 @@ import { CoachCard, useCoachMessages } from './components/Coach';
 import { CoachView, useCoachChat } from './components/CoachChat';
 import { deloadWeek } from './domain/deload';
 import { DiaryTodoCard } from './components/DiaryTodo';
-import { handleAuthCallback } from './adapters/spotify';
+import { handleAuthCallback, isLoggedIn as spotifyLogged } from './adapters/spotify';
 import { onUser } from './adapters/auth';
 import { isOn, lastScreen, rememberScreen } from './adapters/preferences';
 import { chooseTheme, currentTheme } from './adapters/theme';
@@ -473,7 +473,7 @@ function Main({ user }) {
     <>
       {!inCoach && <Header />}
       {currentView}
-      {inSession && spotifyEnabled && <SpotifyMiniPlayer />}
+      {inSession && spotifyEnabled && spotifyLogged() && <SpotifyMiniPlayer />}
       {!inSession && !inCoach && (
         <TabBar active={tab} onChange={handleTabChange}>
           <WorkoutDisc

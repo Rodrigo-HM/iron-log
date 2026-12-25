@@ -54,6 +54,21 @@ describe('lista de rutinas', () => {
     expect(stored().days[0].exercises.length).toBeGreaterThan(3);
   });
 
+  it('la primera que te creas queda activa; las siguientes no quitan la que usas', async () => {
+    const create = async (name) => {
+      click('Crear desde plantilla PPL (editable)');
+      set(screen.getByDisplayValue('Mi rutina'), name);
+      await save();
+    };
+    await open();
+    await create('La mía');
+    await waitFor(() => expect(cards()).toEqual(['La mía (activa)']));
+    await create('Otra');
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(cards()).toContain('La mía (activa)');
+    expect(cards()).toContain('Otra');
+  });
+
   it('cambiar de rutina deja activa solo la nueva', async () => {
     await open(...TWO);
     click('Usar esta');

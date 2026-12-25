@@ -20,6 +20,8 @@ export const acceptInvite = (token, email) => call('claim_invite', { p_token: to
 
 export const canInvite = () => call('can_invite').catch(() => false);
 export const listInvites = () => call('list_invites');
+/** Días entrenados por semana de cada invitado: { id de la invitación: [3, 4, …] }. Sin supabase/prueba.sql, vacío. */
+export const inviteUsage = () => call('invite_usage').then(rows => Object.fromEntries(rows.map(r => [r.id, r.weeks]))).catch(() => ({}));
 export const cancelInvite = (id) => call('cancel_invite', { p_id: id });
 /** Enlace nuevo, listo para mandar. No se puede volver a ver. */
 export const createInvite = async () => `${WEB}/#invitacion=${await call('create_invite')}`;

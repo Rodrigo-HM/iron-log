@@ -1,3 +1,4 @@
+import { HowItWorks } from '../components/home/HowItWorks';
 import { TrendsCard } from '../components/home/TrendsCard';
 import { WeekCard } from '../components/home/WeekCard';
 import { WeightCard } from '../components/home/WeightCard';
@@ -30,6 +31,7 @@ export function HomeView({ sessions, settings, activeRoutine, deload, onSettings
           </button>
         </div>
       )}
+      {!sessions.length && <HowItWorks />}
       <WeightCard settings={settings} today={today} onChange={onSettingsChange} onOpen={onOpenProfile} />
     </div>
   );

@@ -64,6 +64,21 @@ describe('invitar (Ajustes)', () => {
     await press(sheet().getByRole('button', { name: 'Anular la de eva@example.com' }));
     expect(sheet().queryByText('eva@example.com')).toBeNull();
   });
+  it('de cada invitado, cuántos días entrena cada semana', async () => {
+    await open();
+    invites.push({ id: 8, email: 'ana@example.com', created_at: day(-20), expires_at: day(-13), used_at: day(-19) }, { id: 9, email: 'eva@example.com', created_at: day(-1), expires_at: day(6), used_at: null });
+    db.rpc.invite_usage = () => [{ id: 8, weeks: [3, 4, 0] }];
+    await press(await screen.findByRole('button', { name: /^Invitar a alguien/ }));
+    expect(sheet().getByText('ana@example.com').parentElement.textContent).toMatch(/Días por semana: 3 · 4 · 0/);
+    expect(sheet().getByText('eva@example.com').parentElement.textContent).not.toMatch(/Días por semana/);
+  });
+  it('si la base de datos aún no lo cuenta, las invitaciones salen igual', async () => {
+    await open();
+    invites.push({ id: 8, email: 'ana@example.com', created_at: day(-1), expires_at: day(6), used_at: day(0) });
+    await press(await screen.findByRole('button', { name: /^Invitar a alguien/ }));
+    expect(sheet().getByText('ana@example.com').parentElement.textContent).toMatch(/Cuenta creada/);
+    expect(document.querySelector('.toast')?.textContent ?? '').toBe('');
+  });
   it('sin red lo dice', async () => {
     await open();
     const row = await screen.findByRole('button', { name: /^Invitar a alguien/ });
@@ -94,6 +109,14 @@ describe('entrar', () => {
     await press(button('Continuar con Google'));
     expect(claim).toHaveBeenCalledWith({ p_token: TOKEN, p_email: 'ana@example.com' });
     expect(db.logins[0]).toMatchObject({ provider: 'google', options: { queryParams: { login_hint: 'ana@example.com' } } });
+  });
+  it('antes de entrar dice qué se guarda y qué ve quien invita', async () => {
+    history.replaceState(null, '', `/#invitacion=${TOKEN}`);
+    render(<App />);
+    const text = (await screen.findByText(/Al continuar aceptas/)).textContent;
+    expect(text).toMatch(/peso.*molestias/);
+    expect(text).toMatch(/cuántos días entrenas/);
+    expect(text).toMatch(/borr/);
   });
   it('un enlace gastado, caducado o anulado lo dice y no sigue', async () => {
     db.rpc.claim_invite = () => false;
