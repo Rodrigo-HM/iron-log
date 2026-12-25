@@ -14,10 +14,10 @@ import { ExercisePicker } from './ExercisePicker';
 import { ExerciseSheet } from './ExerciseSheet';
 import { WeeklySets } from './WeeklySets';
 
-function ExerciseRow({ id, ex, onOpen }) {
+function ExerciseRow({ id, ex, fresh, onOpen }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
-    <li ref={setNodeRef} className={isDragging ? 'dragging' : ''} style={{ transform: CSS.Transform.toString(transform), transition }}>
+    <li ref={setNodeRef} className={isDragging ? 'dragging' : fresh ? 'fresh' : ''} style={{ transform: CSS.Transform.toString(transform), transition }}>
       <button className="drag-handle" {...attributes} {...listeners} aria-label={`Mover ${ex.name || 'sin nombre'}`}>☰</button>
       <button className="ex-row" onClick={onOpen}>
         <span><b>{ex.name || 'Sin nombre'}</b><small>{setsText(ex)}{ex.supersetNext ? ' · en superserie con el siguiente' : ''}</small></span>
@@ -31,6 +31,7 @@ function ExerciseRow({ id, ex, onOpen }) {
 function DayExercises({ day, onChange }) {
   const [open, setOpen] = useState(null);   // ejercicio con su panel abierto
   const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(null); // el recién añadido, para señalarlo
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } })
@@ -38,6 +39,7 @@ function DayExercises({ day, onChange }) {
   const list = day.exercises;
   const update = (exercises) => onChange(withExercises(day, exercises));
   const move = ({ active, over }) => {
+    setAdded(null);
     if (over && active.id !== over.id) update(arrayMove(list, active.id - 1, over.id - 1));
   };
   return (
@@ -45,7 +47,7 @@ function DayExercises({ day, onChange }) {
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={move}>
         <SortableContext items={list.map((_, i) => i + 1)} strategy={verticalListSortingStrategy}>
           <ul className="home-card ex-list">
-            {list.map((ex, i) => <ExerciseRow key={i} id={i + 1} ex={ex} onOpen={() => setOpen(i)} />)}
+            {list.map((ex, i) => <ExerciseRow key={i} id={i + 1} ex={ex} fresh={i === added} onOpen={() => setOpen(i)} />)}
             {!list.length && <li className="ex-none">Aún no hay ejercicios.</li>}
           </ul>
         </SortableContext>
@@ -53,7 +55,7 @@ function DayExercises({ day, onChange }) {
       <button className="big-btn soft" onClick={() => setAdding(true)}>Añadir ejercicio</button>
       {adding && (
         <ExercisePicker title="Añadir ejercicio" onCancel={() => setAdding(false)}
-          onSelect={picked => { setAdding(false); update([...list, replaceExercise(emptyExercise(), picked)]); }} />
+          onSelect={picked => { setAdding(false); setAdded(list.length); update([...list, replaceExercise(emptyExercise(), picked)]); }} />
       )}
       {open !== null && list[open] && (
         <ExerciseSheet

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { justDeleted, onLoginError, signIn, signInWithGoogle } from '../adapters/auth';
 import { acceptInvite, inviteInLink } from '../adapters/invites';
+import { BrandDisc } from '../components/WorkoutDisc';
 import { PrivacyPage } from '../components/PrivacyPage';
 import { isIos, isStandalone } from '../adapters/webPush';
 
@@ -48,17 +49,11 @@ export function LoginView({ opened }) {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 24px' }}>
-      <div style={{ marginBottom: 40 }}>
-        <div className="brand" style={{ justifyContent: 'center', marginBottom: 8 }}>
-          <span className="brand-logo"><span className="brand-accent">IRON</span>LOG</span>
-        </div>
-        <div style={{ textAlign: 'center', fontFamily: "'JetBrains Mono', monospace", fontSize: 10, letterSpacing: '0.2em', color: 'var(--text-faint)', textTransform: 'uppercase' }}>
-          Track · Progress · Dominate
-        </div>
-      </div>
+    <div className="login">
+      <div className={`login-disc ${loading ? 'busy' : ''}`}><BrandDisc /></div>
+      <div className="brand-logo login-name">IRON<span className="brand-accent">/</span>LOG</div>
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <form onSubmit={handleSubmit} className="login-form">
         {invite && (
           <p className="login-note">
             <b>Te han invitado a Iron Log.</b> Escribe el correo de tu cuenta de Google: solo ese podrá usar la invitación.
@@ -74,7 +69,6 @@ export function LoginView({ opened }) {
           onChange={e => setEmail(e.target.value)}
           required
           className="setting-input"
-          style={{ width: '100%', padding: '14px 16px', fontSize: 16 }}
         />
         {!invite && (
           <input
@@ -85,39 +79,36 @@ export function LoginView({ opened }) {
             onChange={e => setPassword(e.target.value)}
             required
             className="setting-input"
-            style={{ width: '100%', padding: '14px 16px', fontSize: 16 }}
           />
         )}
 
-        {message && <div role="alert" style={{ fontSize: 13, color: 'var(--red)', textAlign: 'center', padding: '8px 0' }}>{message}</div>}
+        {message && <div role="alert" className="login-error">{message}</div>}
 
         {invite
           ? <button type="submit" disabled={loading} className="google-btn"><GoogleLogo />Continuar con Google</button>
-          : <button type="submit" className="primary-btn" style={{ marginTop: 8, marginBottom: 0 }} disabled={loading}>{loading ? 'Cargando...' : 'Entrar'}</button>}
+          : <button type="submit" className="primary-btn" disabled={loading}>{loading ? 'Entrando…' : 'Entrar'}</button>}
       </form>
 
-      {invite ? (
-        <>
-          {isIos() && !isStandalone() && (
-            <p className="login-note">Cuando hayas entrado, pulsa Compartir → Añadir a pantalla de inicio y abre Iron Log siempre desde ese icono.</p>
-          )}
-          <p className="login-note small">
-            Al continuar aceptas que se guarden tus entrenos y, solo si los apuntas, tu peso, sueño y molestias. Quien te invita ve cuántos días entrenas, y puedes borrarlo todo cuando quieras en Ajustes.
-          </p>
-          <button className="login-link" onClick={() => { setInvite(null); setMessage(null); }}>Ya tengo cuenta: entrar</button>
-        </>
-      ) : (
-        <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0' }}>
-            <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
-            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: 'var(--text-faint)', letterSpacing: '0.15em' }}>O</span>
-            <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
-          </div>
-          <button onClick={() => attempt(() => google())} disabled={loading} className="google-btn"><GoogleLogo />Continuar con Google</button>
-          <p className="login-note">Para crear una cuenta necesitas una invitación: abre el enlace que te hayan mandado.</p>
-        </>
-      )}
-      <button className="login-link" onClick={() => setPrivacy(true)}>Privacidad</button>
+      <div className="login-rest">
+        {invite ? (
+          <>
+            {isIos() && !isStandalone() && (
+              <p className="login-note">Cuando hayas entrado, pulsa Compartir → Añadir a pantalla de inicio y abre Iron Log siempre desde ese icono.</p>
+            )}
+            <p className="login-note small">
+              Al continuar aceptas que se guarden tus entrenos y, solo si los apuntas, tu peso, sueño y molestias. Quien te invita ve cuántos días entrenas, y puedes borrarlo todo cuando quieras en Ajustes.
+            </p>
+            <button className="login-link" onClick={() => { setInvite(null); setMessage(null); }}>Ya tengo cuenta: entrar</button>
+          </>
+        ) : (
+          <>
+            <div className="login-or">o</div>
+            <button onClick={() => attempt(() => google())} disabled={loading} className="google-btn"><GoogleLogo />Continuar con Google</button>
+            <p className="login-note">Para crear una cuenta necesitas una invitación: abre el enlace que te hayan mandado.</p>
+          </>
+        )}
+        <button className="login-link" onClick={() => setPrivacy(true)}>Privacidad</button>
+      </div>
       {privacy && <PrivacyPage onBack={() => setPrivacy(false)} />}
     </div>
   );

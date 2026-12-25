@@ -30,14 +30,14 @@ export function WeightChart({ months, goal }) {
       )}
       <div className="weight-scroll" ref={box}>
         <svg role="img" aria-label={`Peso medio de cada mes: ${known.map(m => `${m.label} ${one(m.kg)}`).join(', ')}`}
-          viewBox={`0 0 ${width} ${H}`} className="weight-chart" style={{ width: `${(width / W) * 100}%` }}>
+          key={line} viewBox={`0 0 ${width} ${H}`} className="weight-chart" style={{ width: `${(width / W) * 100}%` }}>
           <defs>
             <linearGradient id="weight-fill" x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor="var(--second)" stopOpacity="0.32" /><stop offset="1" stopColor="var(--second)" stopOpacity="0" />
             </linearGradient>
           </defs>
-          {known.length > 1 && <polygon points={`${x(known[0].i)},${FLOOR} ${line} ${x(last.i)},${FLOOR}`} fill="url(#weight-fill)" />}
-          <polyline points={line} fill="none" stroke="var(--second)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          {known.length > 1 && <polygon points={`${x(known[0].i)},${FLOOR} ${line} ${x(last.i)},${FLOOR}`} fill="url(#weight-fill)" className="weight-area" />}
+          <polyline points={line} fill="none" stroke="var(--second)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pathLength="1" className="weight-line" />
           {months.map((m, i) => (
             <g key={m.month} textAnchor="middle">
               {m.kg !== null && (

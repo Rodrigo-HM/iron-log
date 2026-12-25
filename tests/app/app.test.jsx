@@ -78,7 +78,7 @@ const soon = { timeout: 4000 };
 async function open() {
   startTheme();
   const app = render(<App />);
-  await screen.findByText('IRON LOG', {}, soon).catch(() => {});
+  await screen.findByLabelText('Cargando', {}, soon).catch(() => {});
   await waitFor(() => expect(phone.cleared + (phone.snapshot ? 1 : 0)).toBeGreaterThan(0), soon);
   return app;
 }

@@ -24,7 +24,7 @@ function minutesText({ days }) {
   return lo === hi ? `${lo} min` : `${lo}-${hi} min`;
 }
 
-function Mine({ routines, activeId, nextDay, onOpen, onEdit, onNew, onQuiz }) {
+function Mine({ routines, activeId, fresh, nextDay, onOpen, onEdit, onNew, onQuiz }) {
   const active = routines.find(r => r.id === activeId);
   const others = routines.filter(r => r.id !== activeId);
   return (
@@ -37,7 +37,7 @@ function Mine({ routines, activeId, nextDay, onOpen, onEdit, onNew, onQuiz }) {
         </section>
       )}
       {active && (
-        <section className="home-card using" aria-label="Rutina en uso">
+        <section key={active.id} className={`home-card using ${active.id === fresh ? 'fresh' : ''}`} aria-label="Rutina en uso">
           <div className="using-head"><span className="in-use">En uso</span><button className="pill-btn" onClick={() => onEdit(active)}>Editar</button></div>
           <button className="using-open" onClick={() => onOpen(active)}>
             <h2>{active.name}</h2>
@@ -50,7 +50,7 @@ function Mine({ routines, activeId, nextDay, onOpen, onEdit, onNew, onQuiz }) {
           {active && <h2 className="routines-title">Las otras</h2>}
           <div className="set-group-box">
             {others.map(r => (
-              <button key={r.id} className="line" onClick={() => onOpen(r)}>
+              <button key={r.id} className={`line ${r.id === fresh ? 'fresh' : ''}`} onClick={() => onOpen(r)}>
                 <span className="line-label">{r.name}<small>{originText(r)} · {daysText(r)}</small></span>
                 <span className="line-next"><Icon name="next" size={18} /></span>
               </button>
@@ -94,6 +94,7 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
   // Pantallas abiertas, una encima de otra: { type: 'quiz' | 'detail' | 'edit', … }.
   const [open, setOpen] = useState(() => (start === 'quiz' ? [{ type: 'quiz' }] : start === 'new' ? [{ type: 'edit', routine: emptyRoutine() }] : []));
   const [busy, setBusy] = useState(false);
+  const [fresh, setFresh] = useState(null); // la que se acaba de crear o de poner en uso, para señalarla
   const push = (screen) => setOpen(list => [...list, screen]);
   const pop = () => setOpen(list => list.slice(0, -1));
   const exit = () => setOpen([]); // a la pestaña donde estabas
@@ -108,6 +109,7 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
   const save = (draft) => attempt('Error al guardar', async () => {
     const id = await saveRoutine(draft);
     if (!activeRoutineId) await setActiveRoutine(id); // la primera ya es la que usas
+    setFresh(id);
     home();
     showToast('Rutina guardada ✓');
     await onRoutinesChange();
@@ -117,7 +119,11 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
   const use = (routine, answers) => attempt('Error', async () => {
     const had = routine.id ? routine : routines.find(r => sameDays(r.days, routine.days));
     // Se releen aunque falle: si la copia ya se guardó, al repetir se usa esa.
-    try { await setActiveRoutine(had?.id ?? await saveRoutine({ ...routine, name: freeName(routine.name, routines) })); } finally { await onRoutinesChange(); }
+    try {
+      const using = had?.id ?? await saveRoutine({ ...routine, name: freeName(routine.name, routines) });
+      setFresh(using);
+      await setActiveRoutine(using);
+    } finally { await onRoutinesChange(); }
     home();
     showToast('Rutina activa cambiada ✓');
     if (answers) onSettingsChange?.({ ...settings, weeklyGoal: routine.days.length, ...(answers.phase ? { phase: answers.phase } : {}) });
@@ -162,7 +168,7 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
         </div>
         {tab === 'mine' ? (
           <Mine
-            routines={routines} activeId={activeRoutineId} nextDay={nextDay} onOpen={routine => push({ type: 'detail', routine })} onEdit={edit}
+            routines={routines} activeId={activeRoutineId} fresh={fresh} nextDay={nextDay} onOpen={routine => push({ type: 'detail', routine })} onEdit={edit}
             onNew={() => edit(emptyRoutine())} onQuiz={() => push({ type: 'quiz' })}
           />
         ) : (

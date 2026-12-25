@@ -9,8 +9,8 @@ export function YearGrid({ sessions, today, goal }) {
         <span><b>{streak}</b> <span>{streak === 1 ? 'semana seguida' : 'semanas seguidas'}</span></span>
       </div>
       <div className="year" role="img" aria-label="Entrenos de cada semana en los últimos 12 meses">
-        {months.map(m => (
-          <div key={m.month} className="year-month">
+        {months.map((m, i) => (
+          <div key={m.month} className="year-month" style={{ '--i': i }}>
             <span>{m.label}</span>
             {m.weeks.map(w => <i key={w.monday} className={`year-week l${w.level} ${w.future ? 'future' : ''}`} />)}
           </div>

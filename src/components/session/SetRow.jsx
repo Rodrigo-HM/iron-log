@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { EFFORT_LEVELS } from '../../domain/effort';
 import { acceptProposed, isDone, proposedSet } from '../../domain/session';
 import { useTapInput } from '../../hooks/useTapInput';
@@ -93,9 +94,12 @@ export function SetRow({ set, si, label, showEffort, effortOptional, started, is
   const canComplete = isDone({ ...set, ...missing }) && (!showEffort || effortOptional || set.effort);
   const accept = () => Object.entries(missing).forEach(([field, value]) => onUpdate(si, field, value));
   const isCompleted = isDone(set);
+  // Recién marcada: solo entonces salta el ✓, no al volver a abrir el ejercicio.
+  const [just, setJust] = useState(false), wasActive = useRef(isActive);
+  useEffect(() => { setJust(wasActive.current && !isActive && isCompleted); wasActive.current = isActive; }, [isActive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={`set-block ${set.isTopSet ? 'top-set-row' : ''} ${!started ? 'set-locked' : !isActive ? 'set-done' : 'set-active'} ${isCompleted ? 'set-completed' : ''}`}>
+    <div className={`set-block ${set.isTopSet ? 'top-set-row' : ''} ${!started ? 'set-locked' : !isActive ? 'set-done' : 'set-active'} ${isCompleted ? 'set-completed' : ''} ${just ? 'just' : ''}`}>
       <div className="set-row">
         <span className="set-num">{label}</span>
         <TapInput

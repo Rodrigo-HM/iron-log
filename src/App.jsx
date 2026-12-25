@@ -4,8 +4,8 @@ import { ask } from './components/ask';
 import { OwnExercises } from './components/ownExercises';
 import { hideOwn, ownMarks, ownRoutines, ownSessions, putOwn } from './domain/own';
 import { Header } from './components/Header';
-import { TabBar } from './components/TabBar';
-import { WorkoutDisc } from './components/WorkoutDisc';
+import { TabBar, tabOrder } from './components/TabBar';
+import { BrandDisc, WorkoutDisc } from './components/WorkoutDisc';
 import { useBack } from './hooks/useBack';
 import { Toast, useToast } from './components/Toast';
 import { HomeView } from './views/HomeView';
@@ -55,6 +55,7 @@ import {
 } from './adapters/storage';
 import { getNextWorkoutDayIndex } from './domain/workouts';
 import './styles/styles.css';
+import './styles/motion.css';
 import { refreshPushSubscription } from './adapters/webPush';
 import { clearWatch, onWatchAction, publishWatchMenu, takeWatchStart } from './adapters/watch';
 import { buildWatchMenu, dayContext, importWatchActions, mergeSaved } from './domain/watchBrain';
@@ -71,23 +72,7 @@ const brainOpts = (settings) => ({
   warmup: isOn('warmup'),
 });
 
-const Loading = () => (
-  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: 'var(--bg)', gap: 20 }}>
-    <svg width="48" height="48" viewBox="0 0 48 48">
-      <circle cx="24" cy="24" r="20" fill="none" stroke="var(--border)" strokeWidth="4" />
-      <circle
-        cx="24" cy="24" r="20"
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth="4"
-        strokeDasharray="30 96"
-        strokeLinecap="round"
-        style={{ transformOrigin: '24px 24px', animation: 'spin 0.9s linear infinite' }}
-      />
-    </svg>
-    <span style={{ color: 'var(--text-faint)', fontFamily: "'JetBrains Mono', monospace", fontSize: 13, letterSpacing: '0.05em' }}>IRON LOG</span>
-  </div>
-);
+const Loading = () => <div className="loading" role="status" aria-label="Cargando"><BrandDisc /></div>;
 
 /** Quién ha entrado. Cada cuenta tiene su propia pantalla (`key`): al cambiar no queda nada de la anterior. */
 export default function App() {
@@ -369,7 +354,11 @@ function Main({ user, links, onLinkClosed }) {
     } catch { showToast('No se ha podido: mira la conexión y prueba otra vez'); }
   };
 
+  // Hacia dónde se va, para que la pantalla entre por ese lado ('' si no es de una pestaña a otra).
+  const [way, setWay] = useState('');
   const handleTabChange = (newTab) => {
+    const [from, to] = [tab, newTab].map(tabOrder);
+    setWay(from < 0 || to < 0 || from === to ? '' : to > from ? 'next' : 'prev');
     setSide('log');
     setProgressStart({});
     setRoutinesStart(null);
@@ -393,6 +382,7 @@ function Main({ user, links, onLinkClosed }) {
       showToast('Ya tienes un entreno en curso');
       return;
     }
+    setWay('');
     setSide('log');
     setSessionDayIndex(dayIndex);
     setTab('session');
@@ -598,7 +588,7 @@ function Main({ user, links, onLinkClosed }) {
   return (
     <OwnExercises.Provider value={ownExercises}>
       {!inCoach && <Header side={inClub ? 'club' : 'log'} onSide={club.on && !inSession ? goSide : null} />}
-      {currentView}
+      <div className={`way ${way}`}>{currentView}</div>
       {inSession && spotifyEnabled && spotifyLogged() && <SpotifyMiniPlayer />}
       {!inSession && !inCoach && !(inClub && !club.me) && (
         <TabBar club={inClub} active={inClub ? clubTab : tab} onChange={inClub ? to => goSide('club', to) : handleTabChange}>

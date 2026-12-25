@@ -28,6 +28,9 @@ function Plate({ name, dayIndex }) {
   );
 }
 
+/** El disco con el nombre de la app: al entrar y mientras carga. */
+export const BrandDisc = () => <span className="disc-spin" aria-hidden="true"><Plate name="IRON LOG" /></span>;
+
 /** El mismo disco con el entreno en marcha: el borde se vacía con el descanso. */
 function Rim({ full, children, big }) {
   return (

@@ -1,0 +1,109 @@
+/* ─── MOVIMIENTO ─────────────────────────────────────────────────────────────
+   Todo el que no es de una pieza suelta (Spotify, chat, aproximación) está aquí.
+   - Lo que se toca a cada rato (series, pestañas, botones): 100-200 ms o nada.
+   - Lo que pasa poco (entrar, terminar un entreno, crear algo): se puede lucir.
+   - Entrar siempre frenando (ease-out). Solo `transform` y `opacity`, que no cansan al móvil.
+   - Nunca se espera a una animación para poder seguir (salidas: hooks/useExit.js). */
+:root {
+  --quick: 120ms;
+  --normal: 200ms;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);   /* entra rápido y frena */
+  --slide: cubic-bezier(0.32, 0.72, 0, 1); /* paneles y pantallas */
+}
+.ghost { pointer-events: none; }
+.ghost, .ghost * { animation: none !important; transition: none !important; }
+.way { display: contents; }
+
+/* Quien ha quitado las animaciones en su móvil no ve ninguna, tampoco las de styles.css */
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Botones: ceden un poco al pulsar */
+  .big-btn, .primary-btn, .secondary-btn, .danger-btn, .google-btn, .start-session-btn, .sheet-done, .pill, .pill-btn, .round-btn,
+  .effort-btn, .set-done-btn, .timer-adj-btn, .timer-skip-btn, .home-plus, .tile, .day-chips button, .theme-option, button.home-card {
+    transition: transform var(--quick) var(--out), background-color var(--quick), border-color var(--quick);
+  }
+  .big-btn:active, .primary-btn:active, .secondary-btn:active, .danger-btn:active, .google-btn:active, .start-session-btn:active, .sheet-done:active,
+  .tile:active, .day-chips button:active, .theme-option:active, button.home-card:active { transform: scale(0.97); }
+  .pill:active, .pill-btn:active, .round-btn:active, .effort-btn:active, .set-done-btn:active, .timer-adj-btn:active, .timer-skip-btn:active, .home-plus:active { transform: scale(0.93); }
+
+  /* Pestañas: la pantalla entra desde el lado al que vas, y la raya se desliza */
+  .way > .page { animation: rise var(--normal) var(--out); }
+  .way.next > .page { animation-name: from-right; }
+  .way.prev > .page { animation-name: from-left; }
+  .tab-mark { transition: transform var(--normal) var(--slide); }
+  .tab .tab-icon { transition: transform var(--quick) var(--out); }
+  .tab:active .tab-icon { transform: scale(0.88); }
+
+  /* Una pantalla dentro de otra viene de la derecha y se va por ahí */
+  .full:not(.still) { animation: push 260ms var(--slide); }
+  .full.still { animation: none; }
+  .quiz { animation: from-right var(--normal) var(--out); }
+  .quiz.back { animation-name: from-left; }
+  .picker-sheet { animation: sheetUp 240ms var(--slide); }
+  .picker-overlay, .deload-modal-overlay { animation: sheetFade var(--normal) ease-out; }
+  .deload-modal { animation: pop var(--normal) var(--out); }
+  .toast { transition: transform 260ms var(--slide), opacity var(--normal); }
+
+  /* Entreno: solo un toque corto al marcar la serie y al salir el descanso */
+  .set-block.just .set-done-btn { animation: tick 220ms var(--out); }
+  .rest-timer { animation: drop var(--normal) var(--out); }
+
+  /* Lo que acabas de crear se señala una vez */
+  .fresh { animation: pop 320ms var(--out), glow 1100ms ease-out; }
+  .line.fresh, .ex-list .fresh { animation: from-left 260ms var(--out), tint 1100ms ease-out; }
+
+  /* Gráfica del peso: se dibuja, y al final cae el punto de hoy */
+  .weight-line { stroke-dasharray: 1; animation: draw 700ms var(--out) backwards; }
+  .weight-area { animation: sheetFade 500ms 250ms ease-out backwards; }
+  .weight-chart .now { transform-box: fill-box; transform-origin: center; animation: bump 300ms 550ms var(--out) backwards; }
+  .year-month { animation: rise var(--normal) var(--out) backwards; animation-delay: calc(var(--i) * 18ms); }
+
+  /* Terminar un entreno */
+  .done-check { position: relative; z-index: 0; }
+  .done-title, .done-sub { position: relative; z-index: 1; }
+  .done-check::before, .done-check::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--accent); border-radius: 50%; opacity: 0; animation: ring 900ms 200ms var(--out); }
+  .done-check::after { animation-delay: 380ms; }
+  .done-page > * { animation: rise 320ms var(--out) backwards; }
+  .done-page > :nth-child(2) { animation-delay: 160ms; }
+  .done-page > :nth-child(3) { animation-delay: 220ms; }
+  .done-page > :nth-child(4) { animation-delay: 280ms; }
+  .done-page > :nth-child(5) { animation-delay: 340ms; }
+  .done-page > :nth-child(n + 6) { animation-delay: 400ms; }
+  .summary-pr { animation: from-left 320ms var(--out) backwards; animation-delay: calc(500ms + var(--i) * 90ms); }
+
+  /* Entrar en la app */
+  .login-disc { animation: roll-in 750ms var(--out) backwards; }
+  .login-name { animation: rise 400ms 280ms var(--out) backwards; }
+  .login-form > *, .login-rest > * { animation: rise 320ms var(--out) backwards; animation-delay: 380ms; }
+  .login-form > :nth-child(2) { animation-delay: 430ms; }
+  .login-form > :nth-child(3) { animation-delay: 480ms; }
+  .login-form > :nth-child(n + 4), .login-rest > * { animation-delay: 530ms; }
+  .login-form .login-error { animation: shake 320ms ease-out; }
+  .login-form .login-error:nth-child(n) { animation-delay: 0ms; }
+  .login-disc.busy .disc-spin, .loading .disc-spin { transform-origin: 50% 50%; animation: spin 1.1s linear infinite; }
+}
+
+/* Los récords, y solo ellos: discos de colores que saltan */
+.burst { position: absolute; top: 50%; left: 50%; width: 0; height: 0; pointer-events: none; }
+.burst i { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--c); opacity: 0; }
+.burst i:nth-child(3n) { border-radius: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .burst i { animation: burst 1000ms 260ms cubic-bezier(0.1, 0.8, 0.3, 1); }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes from-right { from { opacity: 0; transform: translateX(18px); } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-18px); } }
+@keyframes push { from { opacity: 0; transform: translateX(30%); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.95); } }
+@keyframes bump { from { transform: scale(0); } }
+@keyframes tick { 0% { transform: scale(0.7); } 55% { transform: scale(1.14); } }
+@keyframes glow { 0%, 35% { box-shadow: 0 0 0 3px rgba(var(--second-rgb), 0.55); } 100% { box-shadow: 0 0 0 12px rgba(var(--second-rgb), 0); } }
+@keyframes tint { 0%, 35% { background-color: rgba(var(--second-rgb), 0.22); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ring { 0% { opacity: 0.8; transform: scale(1); } 100% { opacity: 0; transform: scale(2.3); } }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@keyframes roll-in { from { opacity: 0; transform: translateX(-55vw) rotate(-300deg); } }
+@keyframes burst { 0% { opacity: 1; transform: translate(0, 0) scale(0.4); } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(200deg) scale(1); } }
