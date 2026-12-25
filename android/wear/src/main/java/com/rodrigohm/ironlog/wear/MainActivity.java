@@ -46,7 +46,6 @@ public class MainActivity extends Activity implements Store.Listener {
     private static final int BG = Color.BLACK;
     private static final int TEXT = Color.WHITE;
     private static final int DIM = 0xFF9A9A9A;
-    private static final int CARD = 0xFF1E1E1E;
     private static final int GREEN = 0xFF4ADE80;
     private static final int RED = 0xFFC62828;
     private static final long WARMUP_FLASH_MS = 900;
@@ -218,8 +217,8 @@ public class MainActivity extends Activity implements Store.Listener {
     private String skipFrom = "";
 
     private int dim() { return art != null && art.has() ? 0xFFDCDCDC : DIM; }
-    private int card() { return art != null && art.has() ? 0xC8141414 : CARD; }
-    private int accentText() { return art != null && art.has() ? light(accent()) : accent(); }
+    private int card() { return art != null && art.has() ? 0xC8141414 : store.card(); }
+    private int secondText() { return art != null && art.has() ? light(store.second()) : store.second(); }
     private int accent() { return store.accent(); }
     /** El color, aclarado: se lee encima de la carátula. */
     private static int light(int c) {
@@ -488,11 +487,11 @@ public class MainActivity extends Activity implements Store.Listener {
         column.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(rest ? 30 : 34)));
         int n = store.weekDone(), goal = store.weekGoal();
         week.set(n, goal);
-        if (store.phoneOutdated()) column.addView(text("Actualiza Iron Log en el móvil", 11, light(accent()), false));
+        if (store.phoneOutdated()) column.addView(text("Actualiza Iron Log en el móvil", 11, store.second(), false));
         else if (rest && store.waitingPhone()) column.addView(text("Ábrelo en el móvil para guardarlo", 11, DIM, false));
         else column.addView(text(n > goal ? "Esta semana: " + n : "Esta semana: " + n + " de " + goal, 11, n > 0 ? GREEN : DIM, false));
         space(8);
-        TextView go = button("Empezar", rest ? CARD : accent(), TEXT, 44);
+        TextView go = button("Empezar", rest ? store.card() : accent(), rest ? TEXT : store.onAccent(), 44);
         JSONObject start = day;
         go.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
@@ -520,7 +519,7 @@ public class MainActivity extends Activity implements Store.Listener {
         List<JSONObject> days = store.menuDays();
         for (JSONObject d : days) {
             boolean current = chosenDay < 0 ? d == days.get(0) : d.optInt("day") == chosenDay;
-            if (!current) in.addView(row(d.optString("name"), CARD, d.optInt("day")), rowParams());
+            if (!current) in.addView(row(d.optString("name"), store.card(), d.optInt("day")), rowParams());
         }
         in.addView(row("← Volver", BG, chosenDay), rowParams());
         list = new android.widget.ScrollView(this);
@@ -567,7 +566,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private void renderNoPhone(boolean canStart) {
         android.widget.ImageView icon = new android.widget.ImageView(this);
         icon.setImageResource(R.drawable.ic_no_phone);
-        icon.setColorFilter(accent());
+        icon.setColorFilter(store.second());
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(34), dp(34));
         ip.gravity = Gravity.CENTER_HORIZONTAL;
         column.addView(icon, ip);
@@ -577,7 +576,7 @@ public class MainActivity extends Activity implements Store.Listener {
         column.addView(text("Acércalo y activa el Bluetooth. Esta pantalla cambia sola.", 11, DIM, false));
         if (!canStart) return;
         space(9);
-        TextView go = button("Empezar sin móvil", CARD, TEXT, 38);
+        TextView go = button("Empezar sin móvil", store.card(), TEXT, 38);
         go.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(12));
         go.setOnClickListener(v -> { noPhone = true; render(); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(144), dp(38));
@@ -597,7 +596,7 @@ public class MainActivity extends Activity implements Store.Listener {
         column.addView(text("✓", 30, accent(), true));
         column.addView(text("Entreno completo", 16, TEXT, true));
         space(8);
-        TextView end = button("Terminar", accent(), TEXT, 46);
+        TextView end = button("Terminar", accent(), store.onAccent(), 46);
         end.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
             store.finishSession(false);
@@ -626,12 +625,12 @@ public class MainActivity extends Activity implements Store.Listener {
         if (done == 0) {
             column.addView(text("Sin series hechas", 14, TEXT, true));
             space(9);
-            column.addView(exitButton("Salir sin guardar", accent(), TEXT, v -> leave(true)), exitParams());
+            column.addView(exitButton("Salir sin guardar", accent(), store.onAccent(), v -> leave(true)), exitParams());
         } else {
             column.addView(text(left == 0 ? "Entreno completo" : done + (done == 1 ? " serie hecha" : " series hechas"), 14, TEXT, true));
             if (left > 0) column.addView(text(left == 1 ? "Queda 1" : "Quedan " + left, 11, dim(), false));
             space(7);
-            column.addView(exitButton("Guardar y terminar", accent(), TEXT, v -> leave(false)), exitParams());
+            column.addView(exitButton("Guardar y terminar", accent(), store.onAccent(), v -> leave(false)), exitParams());
             space(5);
             column.addView(exitButton("Descartar", card(), 0xFFFF8A80, v -> { discarding = true; render(); }), exitParams());
         }
@@ -691,7 +690,7 @@ public class MainActivity extends Activity implements Store.Listener {
             column.addView(t);
         }
         space(many ? 7 : 10);
-        TextView done = button("✓  Hecha", accent(), TEXT, 46);
+        TextView done = button("✓  Hecha", accent(), store.onAccent(), 46);
         done.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
             flashWarmupDone();
@@ -750,7 +749,7 @@ public class MainActivity extends Activity implements Store.Listener {
         String label = step.optString("label");
         String meta = step.optString("setText");
         if (!label.isEmpty() && !label.matches("\\d+")) meta = meta + " · " + label;
-        heading(name, text(meta, 12, accentText(), true));
+        heading(name, text(meta, 12, secondText(), true));
         space(4);
 
         // Peso × reps en grande: un toque para cambiarlos.
@@ -766,7 +765,7 @@ public class MainActivity extends Activity implements Store.Listener {
         space(8);
 
         boolean ready = !kg.isEmpty() && !reps.isEmpty();
-        TextView done = button(ready ? "✓  Hecha" : "Pon peso y reps", ready ? accent() : card(), ready ? TEXT : dim(), 48);
+        TextView done = button(ready ? "✓  Hecha" : "Pon peso y reps", ready ? accent() : card(), ready ? store.onAccent() : dim(), 48);
         done.setOnClickListener(v -> {
             if (kg.isEmpty() || reps.isEmpty()) {
                 editing = true;
@@ -802,7 +801,7 @@ public class MainActivity extends Activity implements Store.Listener {
         space(4);
         column.addView(stepper(reps, "reps", editField == 1, () -> { editField = 1; render(); }, v -> changeReps(v)));
         space(8);
-        TextView ok = button("OK", accent(), TEXT, 44);
+        TextView ok = button("OK", accent(), store.onAccent(), 44);
         ok.setOnClickListener(v -> { editing = false; render(); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(110), dp(44));
         lp.gravity = Gravity.CENTER_HORIZONTAL;
@@ -959,7 +958,7 @@ public class MainActivity extends Activity implements Store.Listener {
             column.addView(w);
         }
         space(6);
-        TextView skip = button("Saltar", accent(), TEXT, 38);
+        TextView skip = button("Saltar", accent(), store.onAccent(), 38);
         skip.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(13));
         skip.setOnClickListener(v -> store.restAction("skip"));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(100), dp(38));
@@ -985,7 +984,7 @@ public class MainActivity extends Activity implements Store.Listener {
         LinearLayout mid = new LinearLayout(this);
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.setGravity(Gravity.CENTER);
-        TextView val = text(value.isEmpty() ? "–" : value, 24, selected ? accent() : TEXT, true);
+        TextView val = text(value.isEmpty() ? "–" : value, 24, selected ? store.second() : TEXT, true);
         val.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         mid.addView(val);
         mid.addView(text(unit, 10, dim(), false));

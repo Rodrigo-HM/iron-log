@@ -30,6 +30,7 @@ import { onUser } from './adapters/auth';
 import { deletePost, postOf } from './adapters/club';
 import { closeLink, onLinkOpened, openedLink } from './adapters/links';
 import { isOn, lastScreen, rememberScreen } from './adapters/preferences';
+import { watchColors } from './domain/themes';
 import { chooseTheme, currentTheme, paintSide } from './adapters/theme';
 import {
   getAllSessions,
@@ -306,7 +307,7 @@ function Main({ user, links, onLinkClosed }) {
     const publish = () => {
       try {
         const { menu, brain } = buildWatchMenu({
-          routine: activeRoutine, sessions, opts: brainOpts(settings), weeklyGoal: settings?.weeklyGoal, deload, accent: theme.watch,
+          routine: activeRoutine, sessions, opts: brainOpts(settings), weeklyGoal: settings?.weeklyGoal, deload, accent: theme.watch, colors: watchColors(theme),
         });
         publishWatchMenu(menu, brain);
       } catch (err) {
