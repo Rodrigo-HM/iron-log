@@ -29,12 +29,12 @@ export function WeightChart({ months, goal }) {
       <div className="weight-scroll" ref={box}>
         <svg role="img" aria-label={`Peso medio de cada mes: ${known.map(m => `${m.label} ${one(m.kg)}`).join(', ')}`}
           viewBox={`0 0 ${width} ${H}`} className="weight-chart" style={{ width: `${(width / W) * 100}%` }}>
-          <polyline points={known.map(m => `${x(m.i)},${y(m.kg)}`).join(' ')} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <polyline points={known.map(m => `${x(m.i)},${y(m.kg)}`).join(' ')} fill="none" stroke="var(--second)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           {months.map((m, i) => (
             <g key={m.month} textAnchor="middle">
               {m.kg !== null && (
                 <>
-                  <circle cx={x(i)} cy={y(m.kg)} r="5.500" fill="var(--accent)" stroke="var(--bg)" strokeWidth="2" />
+                  <circle cx={x(i)} cy={y(m.kg)} r="5.500" fill="var(--second)" stroke="var(--bg)" strokeWidth="2" />
                   <text x={x(i)} y={y(m.kg) + (goalBelow ? -12 : 22)} className="strong">{one(m.kg)}</text>
                 </>
               )}

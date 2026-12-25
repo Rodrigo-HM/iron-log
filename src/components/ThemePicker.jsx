@@ -11,15 +11,14 @@ export function ThemePicker({ value, onChange }) {
             className={`theme-option ${t.id === value ? 'on' : ''}`}
             role="radio"
             aria-checked={t.id === value}
-            style={{ '--c': t.accent, '--s': t.surface2 }}
             onClick={() => onChange(t.id)}
           >
-            <span className="theme-dot">{t.id === value ? '✓' : ''}</span>
+            <span className="theme-bar">{[t.bg, t.second, t.accent].map(c => <i key={c} style={{ background: c }} />)}</span>
             {t.name}
           </button>
         ))}
       </div>
-      <div className="theme-note">También cambia en el reloj. El verde, el amarillo y el rojo se quedan igual: avisan de algo.</div>
+      <div className="theme-note">Fondo, apoyo y acento. El acento es solo para lo que toca ahora. El reloj y la notificación del descanso llevan el color del nombre, que allí se lee mejor.</div>
     </div>
   );
 }

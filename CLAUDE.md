@@ -54,7 +54,7 @@ src/
     disc.js          el disco de la barra: nombre grabado y cómo va el entreno visto desde otra pantalla
     checkin.js       preguntas del diario y ejercicio principal
     machine.js · workouts.js · exercise-library.js · exercise-guide.js · fun.js · jefit-import.js
-    themes.js        colores de la app: el único sitio donde se definen
+    themes.js        colores de la app (fondo, apoyo y acento de cada uno): el único sitio donde se definen
   adapters/    lo de fuera, un archivo por cada cosa
     supabase.js (cliente) · auth.js (cuenta) · storage.js (entrenos, rutinas, ajustes, diario, mensajes)
     account.js (de quién es lo guardado en este móvil: al cambiar de cuenta se borran las copias y lo que falte por subir espera a su dueño)
@@ -98,6 +98,7 @@ Normas (las comprueba `tests/arquitectura.test.js`):
 - Si la app guarda, enseña o manda algo nuevo, se dice en `components/PrivacyPage.jsx`.
 - En GitHub Actions, las acciones van fijadas a un commit, no a una etiqueta. `npm audit` debe salir a cero.
 - Un valor se define en un solo sitio (los colores, en `themes.js`).
+- **Tres papeles de color (60-30-10, Rodrigo, 25/12/2026):** fondo y tarjetas; `--second`, el de apoyo, para lo ya hecho y dónde estás (enlaces, pestaña, elegido, interruptores); `--accent`, solo para lo que toca ahora (disco, hoy, el ✓ de la serie y el botón principal), siempre con letra negra encima. `tests/domain/themes.test.js` cuenta las reglas con `--accent` y comprueba el contraste. Los grises de texto son `--text-dim` y `--text-faint`. El reloj y la notificación usan `watch`, porque allí la letra es blanca o el fondo claro.
 - Sin sobreingeniería: nada de clases, interfaces, inyectores ni capas nuevas para algo que tiene una sola versión. Una función con un nombre claro basta.
 - Al tocar un archivo muy grande (`SessionView.jsx`, `HistoryView.jsx`), saca a `domain` la regla que estés cambiando. No hagas grandes reescrituras sin que se pidan.
 

@@ -306,7 +306,7 @@ function Main({ user, links, onLinkClosed }) {
     const publish = () => {
       try {
         const { menu, brain } = buildWatchMenu({
-          routine: activeRoutine, sessions, opts: brainOpts(settings), weeklyGoal: settings?.weeklyGoal, deload, accent: theme.accent,
+          routine: activeRoutine, sessions, opts: brainOpts(settings), weeklyGoal: settings?.weeklyGoal, deload, accent: theme.watch,
         });
         publishWatchMenu(menu, brain);
       } catch (err) {

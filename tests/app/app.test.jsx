@@ -169,7 +169,7 @@ describe('Ajustes → Personalización', () => {
     expect(screen.getByRole('radio', { name: /Naranja/ }).getAttribute('aria-checked')).toBe('true');
     fireEvent.click(screen.getByRole('radio', { name: /Turquesa/ }));
     expect(screen.getByRole('radio', { name: /Turquesa/ }).getAttribute('aria-checked')).toBe('true');
-    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#0e9aa0');
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#1fd0c4');
     expect(phone.notificationColor).toBe('#0e9aa0');
     await waitFor(() => expect(phone.menu.accent).toBe('#0e9aa0'), soon); // sin salir de Ajustes
     app.unmount();

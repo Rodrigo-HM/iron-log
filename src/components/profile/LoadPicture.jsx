@@ -36,7 +36,7 @@ function Stack({ share }) {
         return (
           <g key={i}>
             <rect x="40" y={y} width="48" height="4.400" rx="1.200" fill="#3d3d3d" />
-            {fill > 0 && <rect x="40" y={y} width={48 * fill} height="4.400" rx="1.200" fill="var(--accent)" />}
+            {fill > 0 && <rect x="40" y={y} width={48 * fill} height="4.400" rx="1.200" fill="var(--second)" />}
           </g>
         );
       })}
