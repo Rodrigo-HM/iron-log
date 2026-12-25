@@ -32,6 +32,9 @@ describe('catálogo', () => {
     expect(planOf({ name: `${planRoutine(p).name} (2)` })).toBe(p);
     expect(planOf({ name: 'La mía' })).toBeUndefined();
   });
+  it('en las de glúteo, el glúteo es el que más series tiene', () => {
+    for (const p of catalog.filter(p => p.glute)) expect(Math.max(...Object.values(vol(planRoutine(p).days))), p.id).toBe(vol(planRoutine(p).days).Glúteo);
+  });
   it('las de empezar no llegan cerca del límite', () => {
     for (const p of catalog.filter(p => p.starter)) for (const d of planRoutine(p).days) for (const e of d.exercises) expect(e.targetRpe).toEqual([8]);
   });
@@ -67,8 +70,8 @@ describe('recomendar', () => {
     for (const days of [2, 3, 4, 5, 6]) expect(ask({ days }).days).toHaveLength(days);
   });
   it('el bíceps débil: más series, dos días por semana y delante de los demás aislamientos', () => {
-    const a = ask({ weak: ['Bíceps'], phase: 'bulk' });
-    expect(vol(a.days).Bíceps).toBeGreaterThanOrEqual(vol(ask({}).days).Bíceps + 3);
+    const a = ask({ days: 3, weak: ['Bíceps'], phase: 'bulk' });
+    expect(vol(a.days).Bíceps).toBeGreaterThanOrEqual(vol(ask({ days: 3 }).days).Bíceps + 3);
     const with_ = a.days.filter(d => d.exercises.some(e => /^Curl/.test(e.name)));
     expect(with_.length).toBeGreaterThanOrEqual(2);
     for (const d of with_) expect(d.exercises.find(e => e.type === 'iso').name).toMatch(/^Curl/);

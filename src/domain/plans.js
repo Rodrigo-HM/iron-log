@@ -14,21 +14,21 @@ const LIBRARY = Object.fromEntries(EXERCISE_LIBRARY.map(e => [e.name, e]));
 export const catalog = [
   { id: 'empezar2', name: 'Empezar', starter: true, why: 'Todo el cuerpo los dos días, casi todo en máquinas.', days: [
     ['Cuerpo A', 'Prensa 3', 'Press banca máquina 3', 'Jalón al pecho en polea 3', 'Femoral sentado 3', 'Elevaciones laterales mancuerna 3', 'Crunch máquina 2'],
-    ['Cuerpo B', 'Hip Thrust máquina 3', 'Remo sentado máquina 3', 'Press inclinado máquina 3', 'Extensión cuádriceps 3', 'Curl mancuernas 2', 'Extensión tríceps cuerda 2'],
+    ['Cuerpo B', 'Hip Thrust máquina 3', 'Remo sentado máquina 3', 'Press inclinado máquina 3', 'Extensión cuádriceps 3', 'Femoral tumbado 2', 'Curl mancuernas 2', 'Extensión tríceps cuerda 2'],
   ] },
   { id: 'empezar3', name: 'Empezar', starter: true, why: 'Todo el cuerpo los tres días, casi todo en máquinas.', days: [
-    ['Cuerpo A', 'Prensa 3', 'Press banca máquina 3', 'Jalón al pecho en polea 3', 'Femoral sentado 2', 'Elevaciones laterales mancuerna 2'],
+    ['Cuerpo A', 'Prensa 3', 'Press banca máquina 3', 'Jalón al pecho en polea 3', 'Femoral sentado 2', 'Elevaciones laterales mancuerna 3'],
     ['Cuerpo B', 'Hip Thrust máquina 3', 'Remo sentado máquina 3', 'Press hombro máquina 2', 'Extensión cuádriceps 2', 'Curl mancuernas 2', 'Extensión tríceps cuerda 2'],
-    ['Cuerpo C', 'Prensa 2', 'Press inclinado mancuernas 3', 'Remo sentado polea 3', 'Femoral tumbado 3', 'Gemelo máquina 2', 'Crunch máquina 2'],
+    ['Cuerpo C', 'Prensa 2', 'Press inclinado máquina 3', 'Remo sentado polea 3', 'Femoral tumbado 3', 'Gemelo máquina 2', 'Crunch máquina 2'],
   ] },
   { id: 'empezarg2', name: 'Empezar, glúteo y pierna', starter: true, glute: true, why: 'Todo el cuerpo los dos días, con más glúteo. Casi todo en máquinas.', days: [
     ['Cuerpo A', 'Hip Thrust máquina 4', 'Prensa 3', 'Press banca máquina 3', 'Jalón al pecho en polea 3', 'Femoral sentado 2', 'Elevaciones laterales mancuerna 3'],
     ['Cuerpo B', 'Hip Thrust máquina 4', 'Remo sentado máquina 3', 'Press inclinado máquina 3', 'Extensión cuádriceps 3', 'Femoral tumbado 2', 'Curl mancuernas 2', 'Extensión tríceps cuerda 2'],
   ] },
   { id: 'empezarg3', name: 'Empezar, glúteo y pierna', starter: true, glute: true, why: 'Dos días de glúteo y pierna y uno de parte de arriba. Casi todo en máquinas.', days: [
-    ['Glúteo y pierna A', 'Hip Thrust máquina 3', 'Prensa 3', 'Jalón al pecho en polea 3', 'Femoral sentado 3', 'Abductores máquina 2'],
-    ['Parte de arriba', 'Press banca máquina 3', 'Remo sentado máquina 3', 'Press hombro máquina 2', 'Elevaciones laterales mancuerna 2', 'Curl mancuernas 3', 'Extensión tríceps cuerda 3'],
-    ['Glúteo y pierna B', 'Hip Thrust máquina 3', 'Press inclinado máquina 3', 'Extensión cuádriceps 3', 'Femoral tumbado 3', 'Patada de glúteo polea 3'],
+    ['Glúteo y pierna A', 'Hip Thrust máquina 4', 'Prensa 3', 'Jalón al pecho en polea 3', 'Femoral sentado 2', 'Abductores máquina 2'],
+    ['Parte de arriba', 'Press banca máquina 3', 'Remo sentado máquina 3', 'Press hombro máquina 2', 'Elevaciones laterales mancuerna 3', 'Curl mancuernas 3', 'Extensión tríceps cuerda 3'],
+    ['Glúteo y pierna B', 'Hip Thrust máquina 4', 'Press inclinado máquina 3', 'Extensión cuádriceps 3', 'Femoral tumbado 2', 'Abductores máquina 2'],
   ] },
   { id: 'entero2', name: 'Cuerpo entero', why: 'Todo el cuerpo los dos días.', days: [
     ['Cuerpo A', 'Sentadilla 4', 'Press banca 4', 'Remo sentado polea 3', 'Femoral sentado 3', 'Elevaciones laterales mancuerna 4', 'Curl mancuernas 3'],
@@ -42,19 +42,19 @@ export const catalog = [
   { id: 'torso4', name: 'Torso y pierna', why: 'Dos días de parte de arriba y dos de pierna.', days: [
     ['Torso A', 'Press banca 4', 'Remo sentado polea 4', 'Press hombro máquina 2', 'Jalón al pecho en polea 2', 'Curl mancuernas 3', 'Extensión tríceps cuerda 3'],
     ['Pierna A', 'Sentadilla 4', 'Femoral sentado 4', 'Prensa 3', 'Gemelo de pie 4', 'Crunch polea 3'],
-    ['Torso B', 'Press inclinado mancuernas 4', 'Jalón al pecho en polea 4', 'Aperturas máquina 3', 'Elevaciones laterales mancuerna 4', 'Pájaros máquina 3', 'Extensión tríceps por encima polea 3'],
+    ['Torso B', 'Press inclinado mancuernas 4', 'Jalón al pecho en polea 4', 'Aperturas máquina 3', 'Elevaciones laterales mancuerna 4', 'Pájaros máquina 2', 'Curl inclinado mancuerna 2', 'Extensión tríceps por encima polea 3'],
     ['Pierna B', 'Peso muerto rumano 4', 'Hip Thrust 3', 'Extensión cuádriceps 4', 'Femoral tumbado 3', 'Gemelo sentado 3'],
   ] },
   { id: 'mixta5', name: 'Torso, pierna y empuje-tirón', why: 'Un día de torso, uno de empuje, uno de tirón y dos de pierna.', days: [
     ['Torso', 'Press banca 4', 'Remo sentado polea 4', 'Press hombro máquina 3', 'Jalón al pecho en polea 3', 'Elevaciones laterales mancuerna 3'],
     ['Pierna A', 'Sentadilla 4', 'Femoral sentado 4', 'Prensa 3', 'Gemelo de pie 4'],
     ['Empuje', 'Press inclinado mancuernas 4', 'Aperturas máquina 3', 'Elevaciones laterales polea 4', 'Extensión tríceps por encima polea 4'],
-    ['Tirón', 'Dominadas 3', 'Remo pecho apoyado mancuernas 4', 'Pájaros máquina 3', 'Curl inclinado mancuerna 4', 'Curl martillo mancuernas 2'],
+    ['Tirón', 'Jalón agarre supino 3', 'Remo pecho apoyado mancuernas 4', 'Pájaros máquina 3', 'Curl inclinado mancuerna 4', 'Curl martillo mancuernas 2'],
     ['Pierna B', 'Peso muerto rumano 4', 'Hip Thrust 3', 'Extensión cuádriceps 4', 'Femoral tumbado 3', 'Gemelo sentado 3'],
   ] },
   { id: 'ppl6', name: 'Empuje, tirón y pierna', why: 'Empuje, tirón y pierna, dos vueltas por semana.', days: [
     ['Empuje A', 'Press banca 4', 'Press hombro máquina 3', 'Aperturas máquina 3', 'Elevaciones laterales mancuerna 3', 'Extensión tríceps cuerda 3'],
-    ['Tirón A', 'Dominadas 3', 'Remo sentado polea 3', 'Pájaros máquina 3', 'Curl mancuernas 3'],
+    ['Tirón A', 'Jalón agarre supino 3', 'Remo sentado polea 3', 'Pájaros máquina 3', 'Curl mancuernas 3'],
     ['Pierna A', 'Sentadilla 4', 'Femoral sentado 3', 'Prensa 3', 'Gemelo de pie 4'],
     ['Empuje B', 'Press inclinado mancuernas 4', 'Elevaciones laterales polea 3', 'Cruce de poleas 2', 'Extensión tríceps por encima polea 3'],
     ['Tirón B', 'Jalón al pecho en polea 3', 'Remo pecho apoyado mancuernas 3', 'Face pull 2', 'Curl inclinado mancuerna 3', 'Curl martillo mancuernas 2'],
@@ -63,13 +63,13 @@ export const catalog = [
   { id: 'gluteo3', name: 'Glúteo y pierna', glute: true, why: 'Dos días de glúteo y pierna y uno de parte de arriba.', days: [
     ['Glúteo A', 'Hip Thrust 4', 'Sentadilla 3', 'Femoral sentado 3', 'Abductores máquina 3', 'Jalón al pecho en polea 3'],
     ['Torso', 'Press inclinado mancuernas 4', 'Remo sentado polea 4', 'Press hombro máquina 3', 'Elevaciones laterales mancuerna 3', 'Curl mancuernas 3', 'Extensión tríceps cuerda 2'],
-    ['Glúteo B', 'Peso muerto rumano 4', 'Sentadilla búlgara mancuernas 3', 'Extensión cuádriceps 3', 'Patada de glúteo polea 3', 'Press banca máquina 3'],
+    ['Glúteo B', 'Peso muerto rumano 4', 'Sentadilla búlgara mancuernas 3', 'Extensión cuádriceps 3', 'Patada de glúteo polea 3', 'Press banca máquina 3', 'Gemelo de pie 3'],
   ] },
   { id: 'gluteo4', name: 'Glúteo y pierna', glute: true, why: 'Dos días de glúteo y pierna y dos de parte de arriba, el último con algo más de glúteo.', days: [
     ['Glúteo A', 'Hip Thrust 4', 'Prensa 3', 'Femoral sentado 3', 'Abductores máquina 3', 'Gemelo de pie 3'],
     ['Torso A', 'Press banca máquina 4', 'Jalón al pecho en polea 4', 'Press hombro máquina 3', 'Curl mancuernas 3', 'Extensión tríceps cuerda 3'],
-    ['Glúteo B', 'Peso muerto rumano 4', 'Sentadilla búlgara mancuernas 3', 'Extensión cuádriceps 3', 'Patada de glúteo polea 3', 'Crunch polea 3'],
-    ['Torso B y glúteo', 'Hip Thrust máquina 3', 'Remo sentado polea 4', 'Press inclinado mancuernas 4', 'Elevaciones laterales mancuerna 3', 'Pájaros máquina 2'],
+    ['Glúteo B', 'Peso muerto rumano 4', 'Sentadilla búlgara mancuernas 3', 'Extensión cuádriceps 3', 'Hip Thrust máquina 3', 'Crunch polea 3'],
+    ['Torso B y glúteo', 'Remo sentado polea 4', 'Press inclinado mancuernas 4', 'Elevaciones laterales mancuerna 3', 'Pájaros máquina 2', 'Patada de glúteo polea 3'],
   ] },
   { id: 'gluteo5', name: 'Glúteo y pierna', glute: true, why: 'Tres días de glúteo y pierna y dos de parte de arriba.', days: [
     ['Glúteo A', 'Hip Thrust 4', 'Prensa 3', 'Femoral sentado 3', 'Abductores máquina 3'],
