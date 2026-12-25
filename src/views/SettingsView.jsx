@@ -4,11 +4,13 @@ import { hasUnsent } from '../adapters/storage';
 import { themeById } from '../domain/themes';
 import { useBack } from '../hooks/useBack';
 import { Icon } from '../components/Icon';
+import { PrivacyPage } from '../components/PrivacyPage';
 import { Sheet } from '../components/Sheet';
 import { ThemePicker } from '../components/ThemePicker';
 import { Wheel, range } from '../components/Wheel';
 import { AppUpdate } from '../components/settings/AppUpdate';
 import { Invites } from '../components/settings/Invites';
+import { DeleteAccount } from '../components/settings/DeleteAccount';
 import { DataSettings } from '../components/settings/DataSettings';
 import { ProgressRules } from '../components/settings/ProgressRules';
 import { RestPush } from '../components/settings/RestPush';
@@ -75,7 +77,11 @@ export function SettingsView({ sessions, routines, settings, activeRoutine, them
         <AppUpdate showToast={showToast} />
       </Group>
       <Invites showToast={showToast} />
-      <Group><Row plain danger label={leaving ? 'Cerrando sesión…' : 'Cerrar sesión'} onClick={leave} disabled={leaving} /></Group>
+      <Group title="Tu cuenta">
+        <Row label="Privacidad" onClick={() => setOpen('privacy')} />
+        <Row plain label={leaving ? 'Cerrando sesión…' : 'Cerrar sesión'} onClick={leave} disabled={leaving} />
+        <Row danger label="Borrar mi cuenta" onClick={() => setOpen('delete')} />
+      </Group>
 
       {open === 'phase' && (
         <Sheet title="Fase" onClose={close}>
@@ -93,6 +99,8 @@ export function SettingsView({ sessions, routines, settings, activeRoutine, them
           <div className="set-group-box"><SpotifySwitch /><SpotifyLogout showToast={showToast} /></div>
         </Sheet>
       )}
+      {open === 'privacy' && <PrivacyPage onBack={close} />}
+      {open === 'delete' && <DeleteAccount onBack={close} showToast={showToast} />}
       {open === 'rules' && <Sheet title="Cómo decide la app los pesos" done="Cerrar" onClose={close}><ProgressRules /></Sheet>}
     </div>
   );

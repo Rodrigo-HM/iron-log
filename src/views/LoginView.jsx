@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { onLoginError, signIn, signInWithGoogle } from '../adapters/auth';
+import { justDeleted, onLoginError, signIn, signInWithGoogle } from '../adapters/auth';
 import { acceptInvite, inviteInLink } from '../adapters/invites';
+import { PrivacyPage } from '../components/PrivacyPage';
 import { isIos, isStandalone } from '../adapters/webPush';
 
 const GoogleLogo = () => (
@@ -25,6 +26,9 @@ export function LoginView({ opened }) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
+  const [privacy, setPrivacy] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  useEffect(() => { if (justDeleted()) setDeleted(true); }, []);
   useEffect(() => onLoginError(setMessage), []);
 
   const attempt = async (action) => {
@@ -60,6 +64,7 @@ export function LoginView({ opened }) {
             <b>Te han invitado a Iron Log.</b> Escribe el correo de tu cuenta de Google: solo ese podrá usar la invitación.
           </p>
         )}
+        {deleted && <p className="login-note" role="status"><b>Cuenta borrada</b> Tu cuenta y tus datos se han borrado.</p>}
         {opened && !invite && <p className="login-note"><b>{OPENED[opened][0]}</b> {OPENED[opened][1]}</p>}
         <input
           type="email"
@@ -97,7 +102,7 @@ export function LoginView({ opened }) {
             <p className="login-note">Cuando hayas entrado, pulsa Compartir → Añadir a pantalla de inicio y abre Iron Log siempre desde ese icono.</p>
           )}
           <p className="login-note small">
-            Al continuar aceptas que se guarden tus entrenos y, solo si los apuntas, tu peso, sueño y molestias. Quien te invita ve cuántos días entrenas, y puedes pedirle que lo borre todo.
+            Al continuar aceptas que se guarden tus entrenos y, solo si los apuntas, tu peso, sueño y molestias. Quien te invita ve cuántos días entrenas, y puedes borrarlo todo cuando quieras en Ajustes.
           </p>
           <button className="login-link" onClick={() => { setInvite(null); setMessage(null); }}>Ya tengo cuenta: entrar</button>
         </>
@@ -112,6 +117,8 @@ export function LoginView({ opened }) {
           <p className="login-note">Para crear una cuenta necesitas una invitación: abre el enlace que te hayan mandado.</p>
         </>
       )}
+      <button className="login-link" onClick={() => setPrivacy(true)}>Privacidad</button>
+      {privacy && <PrivacyPage onBack={() => setPrivacy(false)} />}
     </div>
   );
 }

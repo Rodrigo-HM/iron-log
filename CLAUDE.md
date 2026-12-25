@@ -92,6 +92,8 @@ Normas (las comprueba `tests/arquitectura.test.js`):
 - El inicio de sesión va con PKCE (`supabase.js`): nunca se acepta una sesión que venga hecha en un enlace.
 - La web solo habla con las direcciones de `vercel.json` (Content-Security-Policy). Si la app usa un servicio nuevo, añádelo ahí o el navegador lo bloqueará.
 - Las cuentas nuevas necesitan invitación: lo impone la base de datos (`supabase/invitaciones.sql`, trigger en `auth.users`), no la app. El administrador está en la tabla `admins`. De cada invitado solo ve cuántos días entrena por semana (`supabase/prueba.sql`), nunca sus pesos ni su diario.
+- **Borrar la cuenta** (`supabase/cuenta.sql`, Ajustes → Borrar mi cuenta): vacía toda tabla de `public` con una columna `user_id`. Una tabla nueva con cosas de alguien lleva ese nombre de columna o `on delete cascade`. La cuenta que administra no se borra desde la app.
+- Si la app guarda, enseña o manda algo nuevo, se dice en `components/PrivacyPage.jsx`.
 - En GitHub Actions, las acciones van fijadas a un commit, no a una etiqueta. `npm audit` debe salir a cero.
 - Un valor se define en un solo sitio (los colores, en `themes.js`).
 - Sin sobreingeniería: nada de clases, interfaces, inyectores ni capas nuevas para algo que tiene una sola versión. Una función con un nombre claro basta.

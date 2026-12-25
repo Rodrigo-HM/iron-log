@@ -1,6 +1,6 @@
 // La cuenta: quién ha entrado, entrar y salir. La interfaz no habla con Supabase.
 
-import { closeAccount, openAccount } from './account';
+import { closeAccount, forgetAccount, openAccount } from './account';
 import { supabase } from './supabase';
 
 export { onLoginError, signInWithGoogle } from './nativeAuth';
@@ -27,4 +27,21 @@ export async function signOut() {
   if (error) return false;
   closeAccount();
   return true;
+}
+
+let deleted = false;
+/** ¿Se acaba de borrar la cuenta? Lo dice una vez, para la pantalla de entrar. */
+export const justDeleted = () => { const yes = deleted; deleted = false; return yes; };
+
+/**
+ * Borra la cuenta y todo lo suyo, en la nube y en este móvil. Devuelve 'ok',
+ * 'admin' (la que administra no se borra desde aquí) o 'failed'.
+ */
+export async function deleteAccount() {
+  const { error } = await supabase.rpc('delete_account');
+  if (error) return error.hint === 'admin' ? 'admin' : 'failed';
+  forgetAccount();
+  deleted = true;
+  await supabase.auth.signOut({ scope: 'local' });
+  return 'ok';
 }
