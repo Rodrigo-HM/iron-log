@@ -518,9 +518,12 @@ describe('el atrás del móvil', () => {
     await open();
     tab('Rutinas');
     fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[0]);
-    fireEvent.click(screen.getAllByTitle('Elegir de la biblioteca')[0]);
+    fireEvent.click(document.querySelector('.ex-row'));
+    fireEvent.click(button(/^Cambiar por otro/));
     back();
     expect(document.querySelector('.picker-overlay')).toBeNull();
+    back();
+    expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.change(screen.getByDisplayValue(ROUTINE.name), { target: { value: 'Otra' } });
     const ask = vi.fn(() => false);
     vi.stubGlobal('confirm', ask);

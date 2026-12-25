@@ -119,6 +119,7 @@ function Main({ user }) {
   // (ver "Entrenos empezados en el reloj", más abajo).
   const [watchRead, setWatchRead] = useState(false);
   const [progressStart, setProgressStart] = useState({}); // con qué lista o ejercicio se abre Progreso
+  const [routinesStart, setRoutinesStart] = useState(null); // abrir Rutinas en el cuestionario o creando una
   const [sessionKey, setSessionKey] = useState(0);
 
   useEffect(() => {
@@ -313,6 +314,7 @@ function Main({ user }) {
 
   const handleTabChange = (newTab) => {
     setProgressStart({});
+    setRoutinesStart(null);
     window.scrollTo(0, 0);
     setSessionDayIndex(null);
     setTab(newTab);
@@ -420,7 +422,7 @@ function Main({ user }) {
         activeRoutine={activeRoutine}
         deload={deload}
         onSettingsChange={handleSettingsChange}
-        onGoToRoutines={() => handleTabChange('routines')}
+        onGoToRoutines={(start) => { handleTabChange('routines'); setRoutinesStart(start); }}
         onOpenProgress={(start) => { handleTabChange('history'); setProgressStart(start); }}
         onOpenProfile={() => handleTabChange('settings')}
       >
@@ -449,6 +451,9 @@ function Main({ user }) {
       <RoutinesView
         routines={routines}
         activeRoutineId={activeRoutine?.id ?? null}
+        settings={settings}
+        onSettingsChange={handleSettingsChange}
+        start={routinesStart}
         onRoutinesChange={refreshRoutines}
         showToast={showToast}
       />

@@ -1,15 +1,18 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useBack } from '../../hooks/useBack';
 import { useSheet } from '../../hooks/useSheet';
-import { plain, searchExercises } from '../../domain/exercise-library';
+import { plain, searchExercises, similarExercises } from '../../domain/exercise-library';
 import { guideFor } from '../../domain/exercise-guide';
 import { ExerciseGuide } from '../ExerciseGuide';
 import { Icon } from '../Icon';
 
 const LOAD_LABEL = { bar: 'Barra', dumbbell: 'Mancuernas', machine: 'Máquina' };
 
-/** Hoja para elegir un ejercicio de la biblioteca o añadir uno propio. */
-export function ExercisePicker({ onSelect, onCancel }) {
+const SIMILAR = 5;
+
+/** Hoja para elegir un ejercicio de la biblioteca o añadir uno propio. Con `like`, primero los parecidos a ese. */
+export function ExercisePicker({ title, like, onSelect, onCancel }) {
   const [query, setQuery] = useState('');
   const [showing, setShowing] = useState(null);
   const { panel, head } = useSheet(onCancel);
@@ -17,45 +20,46 @@ export function ExercisePicker({ onSelect, onCancel }) {
   const results = searchExercises(query);
   const isNew = query.trim() && !results.some(e => plain(e.name) === plain(query));
 
+  const of = (type) => results.filter(e => e.type === type);
   const sections = [
-    { key: 'basic', label: 'Básico' },
-    { key: 'compound', label: 'Compuesto' },
-    { key: 'iso', label: 'Aislamiento' }
-  ];
+    { label: 'Parecidos', items: query.trim() ? [] : similarExercises(like).slice(0, SIMILAR) },
+    { label: 'Básico', items: of('basic') },
+    { label: 'Compuesto', items: of('compound') },
+    { label: 'Aislamiento', items: of('iso') },
+  ].filter(s => s.items.length);
 
-  return (
+  return createPortal(
     <div className="picker-overlay" onClick={onCancel}>
       <div className="picker-sheet" ref={panel} onClick={e => e.stopPropagation()}>
-        <div className="sheet-head" {...head}><div className="sheet-grip" /></div>
+        <div className="sheet-head" {...head}>
+          <div className="sheet-grip" />
+          {title && <h2 className="sheet-title">{title}</h2>}
+        </div>
         <div className="picker-header">
           <input
             className="picker-search"
             placeholder="Buscar ejercicio..."
             value={query}
             onChange={e => setQuery(e.target.value)}
-            autoFocus
+            autoFocus={!like}
           />
           <button className="picker-cancel" onClick={onCancel}>Cancelar</button>
         </div>
         <div className="picker-list">
-          {sections.map(section => {
-            const items = results.filter(e => e.type === section.key);
-            if (items.length === 0) return null;
-            return (
-              <div key={section.key}>
-                <div className="picker-section-label">{section.label}</div>
-                {items.map(ex => (
-                  <div key={ex.name} className="picker-row">
-                    <button className="picker-item" onClick={() => onSelect(ex)}>
-                      <span className="picker-item-name">{ex.name}</span>
-                      <span className="picker-item-meta">{LOAD_LABEL[ex.loadType]}</span>
-                    </button>
-                    <button className="picker-info" aria-label={`Cómo se hace ${ex.name}`} onClick={() => setShowing(ex)}><Icon name="info" size={20} /></button>
-                  </div>
-                ))}
-              </div>
-            );
-          })}
+          {sections.map(({ label, items }) => (
+            <div key={label}>
+              <div className="picker-section-label">{label}</div>
+              {items.map(ex => (
+                <div key={ex.name} className="picker-row">
+                  <button className="picker-item" onClick={() => onSelect(ex)}>
+                    <span className="picker-item-name">{ex.name}</span>
+                    <span className="picker-item-meta">{LOAD_LABEL[ex.loadType]}</span>
+                  </button>
+                  <button className="picker-info" aria-label={`Cómo se hace ${ex.name}`} onClick={() => setShowing(ex)}><Icon name="info" size={20} /></button>
+                </div>
+              ))}
+            </div>
+          ))}
           {isNew && (
             <button className="picker-custom-btn" onClick={() => onSelect({ custom: true, name: query.trim() })}>
               + Añadir «{query.trim()}»
@@ -67,6 +71,7 @@ export function ExercisePicker({ onSelect, onCancel }) {
             onDone={() => onSelect(showing)} onClose={() => setShowing(null)} />
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

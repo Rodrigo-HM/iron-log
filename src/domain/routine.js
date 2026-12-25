@@ -1,8 +1,9 @@
 // Editar la rutina: qué cambia en un ejercicio o un día con cada opción, y qué se puede guardar.
-// La pantalla es src/views/RoutinesView.jsx y src/components/routine/.
+// Las rutinas del catálogo y cuál recomendar, en plans.js. Las pantallas: src/views/RoutinesView.jsx y src/components/routine/.
 
 import { WORKOUTS } from './workouts';
 import { EXERCISE_LIBRARY } from './exercise-library';
+import { groupOf } from './week';
 
 /** Top set + back offs si no se dice otra cosa. */
 const TOPBACK = { topReps: [4, 6], backReps: [6, 8], backSets: 3 };
@@ -27,6 +28,22 @@ export function stepRange(range, steps) {
   const from = RANGES.reduce((best, r, i) => (far(r) < far(RANGES[best]) ? i : best), 0);
   return RANGES[Math.max(0, Math.min(RANGES.length - 1, from + steps))];
 }
+
+// ─── Descanso ────────────────────────────────────────────────────────────
+
+export const MIN_REST = 30;
+/** 150 → "2:30". */
+export const restText = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+/** "2:30" o "150" → 150; null si no vale o es menos de MIN_REST. */
+export function parseRest(text) {
+  const m = /^\s*(?:(\d{1,2}):([0-5]\d)|(\d{1,4}))\s*$/.exec(text);
+  if (!m) return null;
+  const seconds = m[3] ? Number(m[3]) : Number(m[1]) * 60 + Number(m[2]);
+  return seconds >= MIN_REST ? seconds : null;
+}
+/** Lo que descansa la app si el ejercicio no dice otra cosa. */
+export const restOf = (ex) => ex.restBetweenSets ?? (ex.type === 'iso' ? 120 : 150);
+export const topRestOf = (ex) => ex.restTopToBackoff ?? 240;
 
 // ─── Ejercicio ───────────────────────────────────────────────────────────
 
@@ -71,6 +88,22 @@ export function replaceExercise(ex, picked) {
   });
 }
 
+/** Todas las series, con la principal. */
+export const totalSets = (ex) => setCount(ex) + (ex.scheme === 'topback' ? 1 : 0);
+
+/** Cambiar uno por otro: mantiene series y reps. La serie principal solo sigue si el nuevo también es básico. */
+export function swapExercise(ex, picked) {
+  const next = replaceExercise(ex, picked);
+  if (!ex.name) return next;
+  if (ex.scheme === 'topback' && next.type === 'basic') return { ...next, scheme: 'topback', topReps: ex.topReps, backReps: ex.backReps, backSets: ex.backSets };
+  return { ...next, scheme: null, sets: totalSets(ex), reps: ex.scheme === 'topback' ? ex.backReps : ex.reps };
+}
+
+/** "4 × 8-10", o "1 × 4-6 y 3 × 6-8" con serie principal. */
+export const setsText = (ex) => (ex.scheme === 'topback'
+  ? `1 × ${ex.topReps.join('-')} y ${setCount(ex)} × ${ex.backReps.join('-')}`
+  : `${setCount(ex)} × ${ex.reps.join('-')}`);
+
 // ─── Día y rutina ────────────────────────────────────────────────────────
 
 /** "Pecho · Tríceps": primero los músculos principales de los ejercicios y luego los demás. */
@@ -80,7 +113,7 @@ export function inferFocus(exercises) {
 }
 
 export const withExercises = (day, exercises) => ({ ...day, exercises, focus: inferFocus(exercises) });
-export const emptyDay = () => ({ name: '', focus: '', exercises: [emptyExercise()] });
+export const emptyDay = () => ({ name: '', focus: '', exercises: [] });
 export const emptyRoutine = () => ({ name: '', days: [emptyDay()] });
 
 export function exampleRoutine(name = 'Mi rutina') {
@@ -96,6 +129,44 @@ export function exampleRoutine(name = 'Mi rutina') {
       })),
     })),
   };
+}
+
+/** Series por músculo a la semana, de más a menos: una entera para el principal y media para los que ayudan. */
+export function weeklySets(days) {
+  const sum = {};
+  const add = (muscle, n) => { sum[muscle] = (sum[muscle] ?? 0) + n; };
+  for (const ex of days.flatMap(d => d.exercises)) {
+    const def = LIBRARY[ex.name];
+    const muscle = def?.muscle ?? groupOf(ex.name).split(' ')[0];
+    if (muscle === 'Otros') continue;
+    add(muscle, totalSets(ex));
+    for (const m of def?.muscles ?? []) add(m, totalSets(ex) / 2);
+  }
+  return Object.entries(sum).map(([muscle, sets]) => ({ muscle, sets })).sort((a, b) => b.sets - a.sets);
+}
+
+/** Lo que dura un día, más o menos: 5 min de calentar y, por ejercicio, 1:30 de cambio, 40 s por serie y sus descansos. */
+export function dayMinutes(day) {
+  const seconds = day.exercises.reduce((t, ex) => {
+    const n = setCount(ex) * (40 + restOf(ex));
+    return t + 90 + n + (ex.scheme === 'topback' ? 40 + topRestOf(ex) : 0);
+  }, 300);
+  return Math.round(seconds / 60);
+}
+
+/** Si dos rutinas tienen los mismos días, ejercicios, series y reps. */
+export function sameDays(a, b) {
+  const key = (days) => JSON.stringify(days.map(d => [d.name, d.exercises.map(e => [e.name, setsText(e)])]));
+  return key(a) === key(b);
+}
+
+/** `name`, o con número detrás si ya hay una rutina que se llama así. */
+export function freeName(name, routines) {
+  const taken = (n) => routines.some(r => r.name === n);
+  if (!taken(name)) return name;
+  let n = 2;
+  while (taken(`${name} (${n})`)) n++;
+  return `${name} (${n})`;
 }
 
 const named = (x) => !!x.name?.trim();

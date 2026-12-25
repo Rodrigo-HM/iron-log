@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync } from 'node:fs';
-import { EXERCISE_LIBRARY, searchExercises } from '../../src/domain/exercise-library';
+import { EXERCISE_LIBRARY, searchExercises, similarExercises } from '../../src/domain/exercise-library';
 import { GUIDES, guideFor } from '../../src/domain/exercise-guide';
 import { groupOf } from '../../src/domain/week';
 
@@ -67,5 +67,21 @@ describe('fichas', () => {
     const used = [...new Set(Object.values(GUIDES).map(g => g.image).filter(Boolean))].flatMap(i => [`${i}-1.webp`, `${i}-2.webp`]);
     expect(used.filter(f => !existsSync(`public/exercises/${f}`))).toEqual([]);
     expect(readdirSync('public/exercises').filter(f => f.endsWith('.webp')).sort()).toEqual(used.sort());
+  });
+});
+
+describe('ejercicios parecidos', () => {
+  it('mismo músculo, y primero el mismo movimiento', () => {
+    expect(similarExercises('Hip Thrust').slice(0, 2).map(e => e.name)).toEqual(['Hip Thrust máquina', 'Hip Thrust Smith']);
+    expect(similarExercises('Elevaciones laterales polea')[0].name).toMatch(/^Elevaciones laterales/);
+    for (const e of similarExercises('Press banca')) expect(e.muscle).toBe('Pecho');
+  });
+  it('no sale el propio ni los que se dejan fuera', () => {
+    const list = similarExercises('Curl barra', ['Curl polea']).map(e => e.name);
+    expect(list).not.toContain('Curl barra');
+    expect(list).not.toContain('Curl polea');
+  });
+  it('uno que no está en la biblioteca no tiene parecidos', () => {
+    expect(similarExercises('Paseo del oso')).toEqual([]);
   });
 });

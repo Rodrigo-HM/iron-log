@@ -132,3 +132,19 @@ export function searchExercises(query) {
     .filter(e => hasWords(query, `${e.name} ${e.muscle}`))
     .sort((a, b) => TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || a.name.localeCompare(b.name));
 }
+
+/** El cambio preferido de los más comunes con barra. */
+const FIRST_SWAP = {
+  Sentadilla: 'Hack squat', 'Peso muerto rumano': 'Peso muerto rumano mancuernas', 'Press banca': 'Press banca máquina',
+  Dominadas: 'Jalón al pecho en polea', 'Hip Thrust': 'Hip Thrust máquina',
+};
+
+/** Los que trabajan el mismo músculo, del más parecido al menos: mismo tipo, mismo movimiento (la primera palabra) y máquina. Sin los de `out`. */
+export function similarExercises(name, out = []) {
+  const ex = EXERCISE_LIBRARY.find(e => e.name === name);
+  if (!ex) return [];
+  const move = (n) => n.split(' ')[0];
+  const score = (e) => (FIRST_SWAP[name] === e.name ? 9 : 0) + ((e.type === 'iso') === (ex.type === 'iso') ? 3 : 0)
+    + (move(e.name) === move(name) ? 2 : 0) + (e.loadType === 'machine' ? 1 : 0);
+  return EXERCISE_LIBRARY.filter(e => e.muscle === ex.muscle && e.name !== name && !out.includes(e.name)).sort((a, b) => score(b) - score(a));
+}
