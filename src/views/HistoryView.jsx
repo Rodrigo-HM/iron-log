@@ -7,7 +7,7 @@ import { MonthCard } from '../components/progress/MonthCard';
 import { TREND, TrendTabs } from '../components/Trends';
 import { hasWords } from '../domain/exercise-library';
 import { formerExercises, joinRenamed, routineTrends, trendsBy, verdict } from '../domain/progress';
-import { muscleGroup } from '../domain/week';
+import { muscleGroups } from '../domain/week';
 import { OwnExercises } from '../components/ownExercises';
 import { useBack } from '../hooks/useBack';
 
@@ -23,7 +23,7 @@ export function HistoryView({ sessions, routine, settings, start = {}, onCorrect
   const former = useMemo(() => formerExercises(joined, routine), [joined, routine]);
 
   const { own } = useContext(OwnExercises);
-  const muscle = (name) => muscleGroup(own.find(e => e.name === name) ?? { name });
+  const muscle = (name) => muscleGroups(own.find(e => e.name === name) ?? { name }).join(' ');
 
   const [month, setMonth] = useState(today.slice(0, 7));
   const [date, setDate] = useState(null); // el día abierto en el calendario

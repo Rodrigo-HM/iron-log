@@ -6,7 +6,7 @@ import { packRoutine } from '../../src/domain/share';
 import { weekReport } from '../../src/domain/week';
 import { same, session } from '../fakes/training';
 
-const LANDMINE = { name: 'Press landmine', type: 'compound', loadType: 'bar', muscle: 'Hombro', muscles: ['Pecho', 'Tríceps'] };
+const LANDMINE = { name: 'Press landmine', type: 'compound', loadType: 'bar', main: ['Hombro'], muscles: ['Pecho', 'Tríceps'] };
 const day = (...exercises) => [{ id: 'r1', name: 'Mía', days: [{ name: 'Lunes', focus: '', exercises }] }];
 const inRoutine = (over) => ({ ...replaceExercise(emptyExercise(), LANDMINE), ...over });
 
@@ -18,7 +18,7 @@ describe('ejercicios propios', () => {
   it('pide nombre, con qué se hace y el músculo principal', () => {
     expect(ownProblem({ ...LANDMINE, name: ' ' }, [])).toMatch(/nombre/);
     expect(ownProblem({ ...LANDMINE, loadType: null }, [])).toMatch(/con qué/);
-    expect(ownProblem({ ...LANDMINE, muscle: null }, [])).toMatch(/músculo/);
+    expect(ownProblem({ ...LANDMINE, main: [] }, [])).toMatch(/músculo/);
     expect(ownProblem(LANDMINE, [])).toBeNull();
   });
 
@@ -34,8 +34,8 @@ describe('ejercicios propios', () => {
     expect(ownProblem(LANDMINE, list, 'Landmine a una mano')).toBeNull(); // volver a su nombre de antes, sí
   });
 
-  it('el tipo que se propone: compuesto si ayuda algún otro músculo', () => {
-    expect([typeFor(['Pecho']), typeFor([])]).toEqual(['compound', 'iso']);
+  it('el tipo que se propone: compuesto si trabaja más de un músculo', () => {
+    expect([typeFor(['Hombro'], ['Pecho']), typeFor(['Hombro', 'Pecho'], []), typeFor(['Hombro'], [])]).toEqual(['compound', 'compound', 'iso']);
   });
 
   describe('al cambiarle el nombre', () => {
@@ -45,7 +45,7 @@ describe('ejercicios propios', () => {
     it('el historial se va con él, también tras dos cambios', () => {
       const S = [session('2026-06-01', 0, { 'Press landmine': same(3, 30, 8), Remo: same(3, 50, 8) })];
       expect(ownSessions(S, list)[0].exercises.map(e => e.name)).toEqual(['Landmine', 'Remo']);
-      expect(ownSessions(S, twice)[0].exercises[0]).toMatchObject({ name: 'Landmine 2', muscle: 'Hombro', sets: S[0].exercises[0].sets });
+      expect(ownSessions(S, twice)[0].exercises[0]).toMatchObject({ name: 'Landmine 2', main: ['Hombro'], sets: S[0].exercises[0].sets });
       expect(S[0].exercises[0].name).toBe('Press landmine'); // lo guardado no se toca
     });
     it('y los cambios de aquel día también', () => {
@@ -102,8 +102,19 @@ describe('se usan como los de la app', () => {
     expect(weeklySets(days)).toEqual([{ muscle: 'Hombro', sets: 4 }, { muscle: 'Pecho', sets: 2 }, { muscle: 'Tríceps', sets: 2 }]);
     expect(inferFocus(days[0].exercises)).toBe('Hombro · Pecho · Tríceps');
   });
+  it('con varios principales, cada serie les cuenta entera a todos', () => {
+    const TWO = { ...LANDMINE, main: ['Hombro', 'Pecho'], muscles: ['Tríceps'] };
+    const [{ days }] = day({ ...replaceExercise(emptyExercise(), TWO), sets: 4 });
+    expect(weeklySets(days)).toEqual([{ muscle: 'Hombro', sets: 4 }, { muscle: 'Pecho', sets: 4 }, { muscle: 'Tríceps', sets: 2 }]);
+    expect(inferFocus(days[0].exercises)).toBe('Hombro · Pecho · Tríceps');
+    expect(searchExercises('pecho', [TWO])).toContain(TWO);
+    expect(new Set(similarExercises(TWO.name, [], [TWO]).map(e => e.muscle))).toEqual(new Set(['Hombro', 'Pecho']));
+    const week = weekReport(ownSessions([session('2026-06-02', 0, { 'Press landmine': same(3, 30, 8) })], [TWO]), null, '2026-06-08');
+    expect(week.muscles).toMatchObject([{ name: 'Hombro', sets: 3 }, { name: 'Pecho', sets: 3 }]);
+    expect(week.sets).toBe(3); // las series hechas son las que son
+  });
   it('uno de la app no guarda sus músculos en la rutina: mandan los de la lista', () => {
-    expect(replaceExercise(emptyExercise(), EXERCISE_LIBRARY[0])).not.toHaveProperty('muscle');
+    expect(replaceExercise(emptyExercise(), EXERCISE_LIBRARY[0])).not.toHaveProperty('main');
   });
   it('en el informe de la semana salen en su músculo', () => {
     const S = ownSessions([session('2026-06-02', 0, { 'Press landmine': same(3, 30, 8) })], [LANDMINE]);
@@ -111,8 +122,8 @@ describe('se usan como los de la app', () => {
   });
   it('al compartir la rutina viajan sus músculos, y solo si existen', () => {
     const packed = (ex) => packRoutine(day(ex)[0])?.days[0].exercises[0];
-    expect(packed(inRoutine())).toMatchObject({ muscle: 'Hombro', muscles: ['Pecho', 'Tríceps'] });
-    expect(packed(inRoutine({ muscle: '<b>' }))).toBeUndefined();
+    expect(packed(inRoutine())).toMatchObject({ main: ['Hombro'], muscles: ['Pecho', 'Tríceps'] });
+    expect(packed(inRoutine({ main: ['<b>'] }))).toBeUndefined();
     expect(packed(inRoutine({ muscles: 'Pecho' }))).toBeUndefined();
   });
   it('los músculos que se ofrecen son los de la app', () => {

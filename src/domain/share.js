@@ -11,14 +11,14 @@ const oneOf = (...list) => (v) => list.includes(v);
 const isName = (v) => typeof v === 'string' && !!v.trim() && v.length <= MAX.name;
 const isRange = (v) => Array.isArray(v) && v.length === 2 && v.every(int(1, MAX.reps)) && v[0] <= v[1];
 const isEffort = (v) => Array.isArray(v) && [1, 2].includes(v.length) && v.every(n => typeof n === 'number' && n >= 1 && n <= 10);
-const isMuscle = oneOf(...MUSCLES);
+const areMuscles = (v) => Array.isArray(v) && v.length <= MUSCLES.length && v.every(m => MUSCLES.includes(m));
 const isSets = int(1, MAX.sets);
 const isRest = int(MIN_REST, MAX.rest);
 
 const COMMON = {
   name: isName, type: oneOf('basic', 'compound', 'iso'), loadType: oneOf('bar', 'dumbbell', 'machine'), scheme: oneOf(null, 'topback'),
 };
-const OPTIONAL = { targetRpe: isEffort, restBetweenSets: isRest, supersetNext: oneOf(true, false), muscle: isMuscle, muscles: v => Array.isArray(v) && v.every(isMuscle) }; // los músculos, solo en uno propio
+const OPTIONAL = { targetRpe: isEffort, restBetweenSets: isRest, supersetNext: oneOf(true, false), main: areMuscles, muscles: areMuscles }; // los músculos, solo en uno propio
 const STRAIGHT = { sets: isSets, reps: isRange };
 const TOPBACK = { topReps: isRange, backReps: isRange, backSets: isSets };
 

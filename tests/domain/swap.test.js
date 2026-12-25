@@ -35,7 +35,7 @@ describe('cómo sale el ejercicio nuevo', () => {
     expect(def).toMatchObject({ scheme: null, sets: 4, reps: [6, 8] });
   });
   it('uno propio y uno añadido: con lo normal', () => {
-    expect(exerciseDef({ name: 'Mi máquina', type: 'compound', loadType: 'machine', muscle: 'Espalda', muscles: [] }, {})).toMatchObject({ name: 'Mi máquina', loadType: 'machine', muscle: 'Espalda', sets: 3, reps: [8, 10] });
+    expect(exerciseDef({ name: 'Mi máquina', type: 'compound', loadType: 'machine', main: ['Espalda'], muscles: [] }, {})).toMatchObject({ name: 'Mi máquina', loadType: 'machine', main: ['Espalda'], sets: 3, reps: [8, 10] });
     expect(exerciseDef(lib('Cruce de poleas'), {})).toMatchObject({ sets: 2, reps: [10, 12] });
   });
 });

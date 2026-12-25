@@ -2,7 +2,8 @@
 //
 // Los gráficos del informe del lunes salen de los entrenos guardados en la app;
 // el entrenador solo escribe el texto. Los músculos, igual que en el repo
-// entrenador (scripts/config.json, "musculos"): cada serie cuenta para uno.
+// entrenador (scripts/config.json, "musculos"): cada serie cuenta para uno
+// (en un ejercicio propio, para cada uno de sus principales).
 
 import { fmtKg, workingSets } from './target';
 import { sessionChanges, verdict } from './progress';
@@ -24,8 +25,8 @@ const GROUPS = [
   [/crunch|colgado/i, 'Abdomen'],
 ];
 export const groupOf = (name) => GROUPS.find(([re]) => re.test(name ?? ''))?.[1] ?? 'Otros';
-/** El de un ejercicio: uno propio (own.js) dice el suyo. */
-export const muscleGroup = (ex) => ex.muscle ?? groupOf(ex.name);
+/** Los de un ejercicio: uno propio (own.js) dice los suyos. */
+export const muscleGroups = (ex) => ex.main ?? [groupOf(ex.name)];
 
 const pad = (n) => String(n).padStart(2, '0');
 const at = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -36,7 +37,7 @@ const addDays = (iso, n) => {
 };
 const mondayOf = (iso) => addDays(iso, -((at(iso).getDay() + 6) % 7));
 const isDone = (s) => [s?.kg, s?.reps].every(v => v !== '' && v != null && Number.isFinite(parseFloat(String(v).replace(',', '.'))));
-const doneSets = (session) => (session.exercises ?? []).flatMap(e => (e.sets ?? []).filter(isDone).map(s => ({ ...s, group: muscleGroup(e) })));
+const doneSets = (session) => (session.exercises ?? []).flatMap(e => (e.sets ?? []).filter(isDone).map(s => ({ ...s, groups: muscleGroups(e) })));
 
 function changeText(a, b, setsA, setsB) {
   if (a.kg !== b.kg) return `${fmtKg(a.kg)} → ${fmtKg(b.kg)} kg`;
@@ -131,7 +132,7 @@ export function weekReport(sessions, routine, refDate, { bodyWeight = 0 } = {}) 
   // Series por músculo, y la media de las 4 semanas anteriores con entrenos.
   const count = (list) => {
     const n = {};
-    for (const s of list) for (const x of doneSets(s)) n[x.group] = (n[x.group] ?? 0) + 1;
+    for (const s of list) for (const g of doneSets(s).flatMap(x => x.groups)) n[g] = (n[g] ?? 0) + 1;
     return n;
   };
   const now = count(inWeek);
@@ -141,7 +142,7 @@ export function weekReport(sessions, routine, refDate, { bodyWeight = 0 } = {}) 
     const list = (sessions ?? []).filter(s => s.date >= f && s.date <= t);
     if (list.length) prev.push(count(list));
   }
-  const planned = (routine?.days ?? []).flatMap(d => d.exercises ?? []).map(muscleGroup);
+  const planned = (routine?.days ?? []).flatMap(d => d.exercises ?? []).flatMap(muscleGroups);
   const muscles = [...new Set([...planned, ...Object.keys(now)])]
     .map(name => ({
       name, sets: now[name] ?? 0,

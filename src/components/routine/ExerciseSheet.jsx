@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { restOf, setCount, setScheme, swapExercise, topRestOf, withOption, withSetCount } from '../../domain/routine';
 import { isFixed } from '../../domain/own';
-import { EXERCISE_LIBRARY, MUSCLES } from '../../domain/exercise-library';
+import { EXERCISE_LIBRARY, mainMuscles, MUSCLES } from '../../domain/exercise-library';
 import { groupOf } from '../../domain/week';
 import { Sheet } from '../Sheet';
 import { Group, Row, SwitchRow } from '../settings/fields';
@@ -23,17 +23,19 @@ function Select({ label, hint, value, options, onChange }) {
   );
 }
 
+/** "Pecho, Hombro y Tríceps". */
+const list = (names) => names.join(', ').replace(/, ([^,]*)$/, ' y $1');
 /** Qué es: "Barra · Compuesto · Femoral, con ayuda de Glúteo". */
 function whatIs(ex) {
-  const { muscle, muscles = [] } = EXERCISE_LIBRARY.find(e => e.name === ex.name) ?? ex;
-  return [LOAD_TYPES[ex.loadType], EXERCISE_TYPES[ex.type], muscle && `${muscle}${muscles.length ? `, con ayuda de ${muscles.join(' y ')}` : ''}`].filter(Boolean).join(' · ');
+  const def = EXERCISE_LIBRARY.find(e => e.name === ex.name) ?? ex;
+  const main = list(mainMuscles(def)), help = list(def.muscles ?? []);
+  return [LOAD_TYPES[ex.loadType], EXERCISE_TYPES[ex.type], main && `${main}${help && `, con ayuda de ${help}`}`].filter(Boolean).join(' · ');
 }
 
 /** Con qué se abre el formulario de uno propio. Si es de antes de poder crearlos, el músculo sale del nombre. */
-const ownStart = ({ name, type, loadType, muscle, muscles }) => {
-  const guess = muscle ?? groupOf(name).split(' ')[0];
-  return { name, type, loadType, muscle: MUSCLES.includes(guess) ? guess : null, muscles: muscles ?? [] };
-};
+const ownStart = ({ name, type, loadType, main, muscles }) => ({
+  name, type, loadType, main: main ?? MUSCLES.filter(m => m === groupOf(name).split(' ')[0]), muscles: muscles ?? [],
+});
 
 /** Lo que no se toca casi nunca. Con lo que tenga puesto, para verlo sin abrirlo. */
 function moreHint(ex) {

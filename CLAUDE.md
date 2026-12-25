@@ -163,7 +163,7 @@ Los back offs se calculan automáticamente como % de reducción del top set seg�
 - **Propios** (`domain/own.js`, `components/routine/OwnExercise.jsx`): se crean desde el buscador y viven en `settings.profile.exercises`, sin tabla propia. Los pone `App.jsx` con el contexto `OwnExercises`.
   - No hay ID: el nombre es la clave del historial. Al cambiarlo se apunta el de antes en `was`, y `ownSessions` / `ownRoutines` lo traducen al leer. **Los entrenos guardados no se reescriben**: quien lea la tabla `sessions` por su cuenta (el repo entrenador) sigue viendo el nombre viejo.
   - Al guardar en la caché del móvil va lo leído de la base de datos (`storedSessions`), no lo traducido.
-  - Los músculos van en el ejercicio de la rutina (`muscle`, `muscles`) solo si es propio, y viajan al compartirla.
+  - Los músculos van en el ejercicio de la rutina (`main`, los principales, y `muscles`, los que ayudan; varios de cada) solo si es propio, y viajan al compartirla.
 - `domain/exercise-library.js`: los ejercicios que salen al buscar (escritos a mano, con músculo, carga, series y reps). El buscador no mira tildes ni orden, y también busca por músculo.
 - `domain/exercise-guide.js`: la ficha de cada uno («Cómo se hace» en el entreno, ⓘ en el buscador). Textos propios; un ejercicio que no está en la biblioteca no tiene ficha.
 - Dibujos de RepDB en `public/exercises` (`node scripts/dibujos.mjs` baja los que falten). Hay que citarlos (README y ficha) y mirarlos antes: si uno enseña mal el recorrido, se hace uno propio (`own-…`, SVG en `scripts/dibujos-propios.mjs`) o la ficha va sin dibujo.

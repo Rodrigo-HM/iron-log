@@ -9,6 +9,7 @@ import { Group, Row } from '../settings/fields';
 export const LOAD_TYPES = { bar: 'Barra', dumbbell: 'Mancuernas', machine: 'Máquina o polea' };
 export const EXERCISE_TYPES = { basic: 'Básico', compound: 'Compuesto', iso: 'Aislamiento' };
 const names = Object.entries;
+const toggle = (list, x) => (list.includes(x) ? list.filter(y => y !== x) : [...list, x]);
 
 function Tiles({ label, hint, options, on, onPick }) {
   return (
@@ -27,11 +28,11 @@ function Tiles({ label, hint, options, on, onPick }) {
  */
 export function OwnExercise({ start, editing = null, onDone, onClose }) {
   const { own, onSave } = useContext(OwnExercises);
-  const [ex, setEx] = useState({ name: '', loadType: null, muscle: null, muscles: [], type: null, ...start });
+  const [ex, setEx] = useState({ name: '', loadType: null, main: [], muscles: [], type: null, ...start });
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (part) => setEx({ ...ex, ...part });
-  const type = ex.type ?? typeFor(ex.muscles);
+  const type = ex.type ?? typeFor(ex.main, ex.muscles);
   const problem = ownProblem(ex, own, editing);
   const listed = editing && own.some(e => e.name === editing && !e.off);
 
@@ -61,9 +62,10 @@ export function OwnExercise({ start, editing = null, onDone, onClose }) {
         <input aria-label="Nombre del ejercicio" value={ex.name} maxLength={80} placeholder="Ej: Press landmine" onChange={e => set({ name: e.target.value })} />
       </label>
       <Tiles label="Con qué se hace" hint="Con tu peso o con lastre, elige barra." options={names(LOAD_TYPES)} on={id => ex.loadType === id} onPick={loadType => set({ loadType })} />
-      <Tiles label="Músculo principal" hint="Cada serie le cuenta entera." options={MUSCLES.map(m => [m, m])} on={m => ex.muscle === m} onPick={muscle => set({ muscle, muscles: ex.muscles.filter(m => m !== muscle) })} />
-      <Tiles label="También ayudan" hint="Si hay alguno. Cada serie les cuenta media." options={MUSCLES.filter(m => m !== ex.muscle).map(m => [m, m])} on={m => ex.muscles.includes(m)}
-        onPick={m => set({ muscles: ex.muscles.includes(m) ? ex.muscles.filter(x => x !== m) : [...ex.muscles, m] })} />
+      <Tiles label="Músculos principales" hint="Casi siempre es uno; puedes marcar varios. Cada serie les cuenta entera." options={MUSCLES.map(m => [m, m])} on={m => ex.main.includes(m)}
+        onPick={m => set({ main: toggle(ex.main, m), muscles: ex.muscles.filter(x => x !== m) })} />
+      <Tiles label="También ayudan" hint="Ninguno, uno o varios. Cada serie les cuenta media." options={MUSCLES.filter(m => !ex.main.includes(m)).map(m => [m, m])} on={m => ex.muscles.includes(m)}
+        onPick={m => set({ muscles: toggle(ex.muscles, m) })} />
       <Tiles label="Tipo" hint="Compuesto mueve varias articulaciones, como un press; aislamiento, una, como un curl. Básico es un compuesto que puede llevar serie principal." options={names(EXERCISE_TYPES)} on={id => type === id} onPick={id => set({ type: id })} />
       {listed && <Group><Row plain danger label="Quitar de tus ejercicios" onClick={remove} /></Group>}
       <button className="full-link" onClick={onClose}>Cancelar</button>

@@ -22,7 +22,7 @@ const HISTORY = [
 ];
 
 describe('ejercicios propios', () => {
-  const OWN = { name: 'Press inclinado', type: 'compound', loadType: 'bar', muscle: 'Pecho', muscles: [] };
+  const OWN = { name: 'Press inclinado', type: 'compound', loadType: 'bar', main: ['Pecho'], muscles: [] };
   const profile = () => db.tables.settings[0].profile;
   const rename = async (name) => {
     tab('Rutinas');

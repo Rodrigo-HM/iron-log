@@ -2,7 +2,7 @@
 // Las rutinas del catálogo y cuál recomendar, en plans.js. Las pantallas: src/views/RoutinesView.jsx y src/components/routine/.
 
 import { WORKOUTS } from './workouts';
-import { EXERCISE_LIBRARY } from './exercise-library';
+import { EXERCISE_LIBRARY, mainMuscles } from './exercise-library';
 import { groupOf } from './week';
 
 /** Top set + back offs si no se dice otra cosa. */
@@ -82,7 +82,7 @@ export function replaceExercise(ex, def) {
     topReps: def.topReps ?? null,
     backReps: def.backReps ?? null,
     backSets: def.backSets ?? null,
-    ...(def.muscle && !LIBRARY[def.name] ? { muscle: def.muscle, muscles: def.muscles ?? [] } : {}),
+    ...(def.main && !LIBRARY[def.name] ? { main: def.main, muscles: def.muscles ?? [] } : {}),
     ...(ex.supersetNext ? { supersetNext: true } : {}),
   });
 }
@@ -110,8 +110,8 @@ const musclesOf = (ex) => LIBRARY[ex.name] ?? ex;
 
 /** "Pecho · Tríceps": primero los músculos principales de los ejercicios y luego los demás. */
 export function inferFocus(exercises) {
-  const defs = exercises.map(musclesOf).filter(e => e?.muscle);
-  return [...new Set([...defs.map(d => d.muscle), ...defs.flatMap(d => d.muscles ?? [])])].filter(Boolean).join(' · ');
+  const defs = exercises.map(musclesOf);
+  return [...new Set([...defs.flatMap(mainMuscles), ...defs.flatMap(d => d.muscles ?? [])])].join(' · ');
 }
 
 export const withExercises = (day, exercises) => ({ ...day, exercises, focus: inferFocus(exercises) });
@@ -133,16 +133,17 @@ export function exampleRoutine(name = 'Mi rutina') {
   };
 }
 
-/** Series por músculo a la semana, de más a menos: una entera para el principal y media para los que ayudan. */
+/** Series por músculo a la semana, de más a menos: una entera para los principales y media para los que ayudan. */
 export function weeklySets(days) {
   const sum = {};
   const add = (muscle, n) => { sum[muscle] = (sum[muscle] ?? 0) + n; };
   for (const ex of days.flatMap(d => d.exercises)) {
     const def = musclesOf(ex);
-    const muscle = def?.muscle ?? groupOf(ex.name).split(' ')[0];
-    if (muscle === 'Otros') continue;
-    add(muscle, totalSets(ex));
-    for (const m of def?.muscles ?? []) add(m, totalSets(ex) / 2);
+    const main = mainMuscles(def);
+    if (!main.length) main.push(groupOf(ex.name).split(' ')[0]);
+    if (main[0] === 'Otros') continue;
+    for (const m of main) add(m, totalSets(ex));
+    for (const m of def.muscles ?? []) add(m, totalSets(ex) / 2);
   }
   return Object.entries(sum).map(([muscle, sets]) => ({ muscle, sets })).sort((a, b) => b.sets - a.sets);
 }

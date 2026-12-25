@@ -355,16 +355,19 @@ describe('editar un ejercicio', () => {
     click('Mancuernas');
     click('Crear');
     expect(screen.getByRole('alert').textContent).toMatch(/músculo principal/);
-    const main = within(screen.getByRole('group', { name: 'Músculo principal' })), help = within(screen.getByRole('group', { name: 'También ayudan' }));
+    const main = within(screen.getByRole('group', { name: 'Músculos principales' })), help = within(screen.getByRole('group', { name: 'También ayudan' }));
     fireEvent.click(main.getByRole('button', { name: 'Hombro' }));
     expect(help.queryByRole('button', { name: 'Hombro' })).toBeNull(); // el principal no se ayuda a sí mismo
     expect(screen.getByRole('button', { name: 'Aislamiento' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(help.getByRole('button', { name: 'Tríceps' }));
     expect(screen.getByRole('button', { name: 'Compuesto' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(help.getByRole('button', { name: 'Espalda' }));
+    fireEvent.click(main.getByRole('button', { name: 'Espalda' })); // de ayudar a principal: deja de ayudar
+    expect(help.queryByRole('button', { name: 'Espalda' })).toBeNull();
     await act(async () => click('Crear'));
-    expect(document.querySelector('.day-note').textContent).toMatch(/Hombro · Tríceps/);
+    expect(document.querySelector('.day-note').textContent).toMatch(/Hombro · Espalda · Tríceps/);
     await save();
-    expect(storedEx(1)).toMatchObject({ name: 'Paseo del oso', type: 'compound', loadType: 'dumbbell', muscle: 'Hombro', muscles: ['Tríceps'], sets: 3, reps: [8, 10] });
+    expect(storedEx(1)).toMatchObject({ name: 'Paseo del oso', type: 'compound', loadType: 'dumbbell', main: ['Hombro', 'Espalda'], muscles: ['Tríceps'], sets: 3, reps: [8, 10] });
   });
 
   it('las reps se pueden escribir', async () => {
@@ -623,7 +626,7 @@ describe('biblioteca', () => {
     await search('hack');
     click('Crear «hack»');
     click('Barra');
-    fireEvent.click(within(screen.getByRole('group', { name: 'Músculo principal' })).getByRole('button', { name: 'Cuádriceps' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Músculos principales' })).getByRole('button', { name: 'Cuádriceps' }));
     await act(async () => click('Crear'));
     await save();
     expect(storedEx().name).toBe('hack');

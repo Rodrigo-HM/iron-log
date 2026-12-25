@@ -1,5 +1,6 @@
 // Ejercicios propios: los que crea cada persona porque no están en la lista de la app.
-// Viven en sus ajustes: { name, type, loadType, muscle, muscles, was?, off? }.
+// Viven en sus ajustes: { name, type, loadType, main, muscles, was?, off? }.
+//   main, muscles  los principales y los que ayudan; puede haber varios de cada
 //   was  nombres que tuvo antes. Lo guardado no se reescribe: al leerlo se le pone el de ahora
 //   off  quitado de su lista; se queda para que su historial no se parta
 // Los de la app son fijos: nombre, material, tipo y músculos no se cambian.
@@ -15,8 +16,8 @@ export const isFixed = (name) => FIXED.get(plain(name)) === name;
 /** Los que se ofrecen al buscar. */
 export const shownOwn = (own) => (own ?? []).filter(e => !e.off);
 
-/** Mueve más de una articulación si ayuda algún otro músculo: es lo que se propone. */
-export const typeFor = (muscles) => (muscles.length ? 'compound' : 'iso');
+/** Mueve más de una articulación si trabaja más de un músculo: es lo que se propone. */
+export const typeFor = (main, muscles) => (main.length + muscles.length > 1 ? 'compound' : 'iso');
 
 /** Lo que falta para guardarlo, o null. `before`: cómo se llama ahora, si ya existía. */
 export function ownProblem(ex, own, before = null) {
@@ -27,13 +28,13 @@ export function ownProblem(ex, own, before = null) {
   const old = others.find(e => e.was?.some(same));
   if (old) return `«${old.name}» se llamaba así antes. Elige otro nombre.`;
   if (!ex.loadType) return 'Falta con qué se hace.';
-  if (!ex.muscle) return 'Falta el músculo principal.';
+  if (!ex.main?.length) return 'Falta el músculo principal.';
   return null;
 }
 
 /** La lista con `ex` creado o cambiado. */
-export function putOwn(own, { name, type, loadType, muscle, muscles }, before = null) {
-  const next = { name: name.trim(), type, loadType, muscle, muscles };
+export function putOwn(own, { name, type, loadType, main, muscles }, before = null) {
+  const next = { name: name.trim(), type, loadType, main, muscles };
   const old = own.find(e => e.name === before) ?? own.find(e => plain(e.name) === plain(next.name));
   const was = [...new Set([...(old?.was ?? []), old?.name ?? before])].filter(n => n && n !== next.name);
   const saved = { ...next, ...(was.length ? { was } : {}) };
@@ -48,6 +49,7 @@ const finder = (own) => {
   const by = new Map((own ?? []).flatMap(e => [e.name, ...(e.was ?? [])].map(n => [n, e])));
   return (name) => by.get(name);
 };
+const sameList = (a, b) => String(a) === String(b);
 /** Como `list.map(fn)`, pero si nada cambia devuelve la misma lista. */
 const mapSame = (list, fn) => {
   const next = list.map(fn);
@@ -58,16 +60,16 @@ const mapSame = (list, fn) => {
 function planned(ex, find) {
   const mine = find(ex.name);
   if (!mine) return ex;
-  const { name, type, loadType, muscle, muscles } = mine;
-  if (ex.name === name && ex.type === type && ex.loadType === loadType && ex.muscle === muscle && String(ex.muscles) === String(muscles)) return ex;
+  const { name, type, loadType, main, muscles } = mine;
+  if (ex.name === name && ex.type === type && ex.loadType === loadType && sameList(ex.main, main) && sameList(ex.muscles, muscles)) return ex;
   const top = ex.scheme === 'topback' && type !== 'basic' ? { scheme: null, sets: totalSets(ex), reps: ex.backReps } : {};
-  return { ...ex, ...top, name, type, loadType, muscle, muscles };
+  return { ...ex, ...top, name, type, loadType, main, muscles };
 }
 
 function done(ex, find) {
   const mine = find(ex.name), other = find(ex.insteadOf), def = ex.def && planned(ex.def, find);
-  if ((!mine || (ex.name === mine.name && ex.muscle === mine.muscle)) && (!other || other.name === ex.insteadOf) && def === ex.def) return ex;
-  return { ...ex, ...(mine ? { name: mine.name, muscle: mine.muscle } : {}), ...(other ? { insteadOf: other.name } : {}), ...(def ? { def } : {}) };
+  if ((!mine || (ex.name === mine.name && sameList(ex.main, mine.main))) && (!other || other.name === ex.insteadOf) && def === ex.def) return ex;
+  return { ...ex, ...(mine ? { name: mine.name, main: mine.main } : {}), ...(other ? { insteadOf: other.name } : {}), ...(def ? { def } : {}) };
 }
 
 const eachExercise = (list, fn) => mapSame(list, x => {
