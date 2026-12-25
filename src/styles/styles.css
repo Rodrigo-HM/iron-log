@@ -983,6 +983,7 @@ button.home-card { cursor: pointer; }
 .weekly-sets p { margin: 14px 0 0; font-size: 13px; }
 .reasons p { margin: 0; color: var(--text); }
 .reasons p + p { margin-top: 8px; }
+.received-name { margin: 0 4px 12px; font-size: 24px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 
 .name-field { display: block; margin-bottom: 14px; }
 .name-field span { display: block; margin: 0 4px 6px; font-size: 13px; color: #a8a8a8; }
