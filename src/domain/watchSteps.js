@@ -14,6 +14,9 @@ import { warmupText } from './warmup';
 
 const isDone = (s) => s.kg !== '' && s.reps !== '';
 
+/** La definición de un ejercicio del entreno: la suya si se cambió hoy (swap.js) o la de la rutina. */
+export const defOf = (defs, ex, i) => ex?.def ?? defs?.find(d => d.name === ex?.name) ?? defs?.[i] ?? {};
+
 export function supersetGroup(exercises, defAt, i) {
   const n = exercises.length;
   let start = i, end = i;
@@ -36,7 +39,8 @@ export function nextAfterSet(exercises, defAt, exIdx, isLast) {
       if (pending(i)) { target = i; break; }
     }
   }
-  if (target === null && gEnd + 1 < exercises.length) target = gEnd + 1;
+  // El siguiente de la lista, sin contar los saltados.
+  for (let i = gEnd + 1; target === null && i < exercises.length; i++) if (!exercises[i].skipped) target = i;
   return { target, rest };
 }
 

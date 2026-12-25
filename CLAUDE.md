@@ -41,6 +41,7 @@ src/
     coach.js         leer los mensajes del entrenador: series, semáforo, apartados y resumen de Inicio
     chat.js          chat con el entrenador: cómo va cada pregunta y el orden de la conversación
     session.js       cambios del entreno en curso, descanso, resumen y textos
+    swap.js          con el entreno en marcha: hacer otro ejercicio, dejarlo para luego, saltarlo o añadir uno
     routine.js       editar la rutina: tipos, reps, series, qué se puede guardar
     watchBrain.js · watchSteps.js         entreno del reloj (también con la app cerrada: dist/watch-brain.js)
     backup.js        copias: qué archivo vale, qué se pregunta y qué se añade, cambia o borra
@@ -115,6 +116,7 @@ cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # móvi
 - Solo una rutina puede estar activa (`is_active = true`)
 - La secuencia de días es automática: el día siguiente al último registrado (circular)
 - `workoutId` en sessions = índice del día dentro de la rutina (0-based)
+- Cambiar ejercicios entrenando (`domain/swap.js`) solo toca el entreno de hoy; la rutina cambia si al terminar elige «Siempre» (`keepInRoutine`). El ejercicio lleva su definición (`def`): la de un ejercicio del entreno se pide siempre con `defOf` (`watchSteps.js`), nunca por posición. Un ejercicio dejado con menos de la mitad se guarda con `cut`: suma al músculo, pero no a su historial
 - `WORKOUTS` en `domain/workouts.js` sigue existiendo como plantilla para "crear desde plantilla"
 
 ## Ejercicios — tipos y lógica de progresión

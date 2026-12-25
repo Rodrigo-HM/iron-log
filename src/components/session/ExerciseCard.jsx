@@ -13,7 +13,7 @@ import { SetRow } from './SetRow';
 import { NoteField, PrevNote, SetupLine } from './Notes';
 import { ExerciseTarget, GoalBox, LiveTip, WarmupBox } from './Notices';
 
-export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet }) {
+export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet, onChangeExercise, onResume }) {
   const [activeSet, setActiveSet] = useState(() => {
     const firstIncomplete = exercise.sets.findIndex(s => !isDone(s));
     return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
@@ -56,17 +56,29 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
 
   const doneSets = exercise.sets.filter(isDone).length;
   const totalSets = exercise.sets.length;
-  const isCompleted = doneSets === totalSets && totalSets > 0;
+  const isCompleted = doneSets === totalSets && totalSets > 0 && !exercise.skipped;
+  const setsLeft = doneSets < totalSets;
+  const collapsedText = exercise.skipped
+    ? (doneSets ? `${doneSets} ${doneSets === 1 ? 'serie hecha' : 'series hechas'}` : 'Saltado hoy')
+    : isCompleted ? <span className="collapsed-done">✓ completado</span>
+    : doneSets > 0 ? `${doneSets}/${totalSets} series`
+    : `${totalSets} ${totalSets === 1 ? 'serie' : 'series'}${exercise.later ? ' · dejado para luego' : ''}`;
 
   return (
-    <div className={`exercise-card ${expanded ? 'expanded' : 'collapsed'} ${!expanded && isActive ? 'active-collapsed' : ''} ${!expanded && isCompleted && !isActive ? 'completed-collapsed' : ''}`}>
+    <div className={`exercise-card ${expanded ? 'expanded' : 'collapsed'} ${!expanded && isActive ? 'active-collapsed' : ''} ${!expanded && isCompleted && !isActive ? 'completed-collapsed' : ''} ${exercise.skipped && !doneSets ? 'skipped' : ''}`}>
       <div className="exercise-header" onClick={onToggle} style={{ cursor: 'pointer' }}>
         <div>
           <div className="exercise-name">{exercise.name}</div>
+          {exercise.def && (exercise.insteadOf || !exercise.skipped) && (
+            <div className="superset-tag">{exercise.insteadOf ? `Hoy, en vez de ${exercise.insteadOf}` : 'Añadido hoy'}</div>
+          )}
           {supersetWith && <div className="superset-tag">⇄ Superserie con {supersetWith}</div>}
           {!expanded && (
             <div className="exercise-collapsed-info">
-              {isCompleted ? <span className="collapsed-done">✓ completado</span> : doneSets > 0 ? `${doneSets}/${totalSets} series` : `${totalSets} ${totalSets === 1 ? 'serie' : 'series'}`}
+              {collapsedText}
+              {exercise.skipped && onResume && (
+                <> · <button className="exercise-resume" onClick={e => { e.stopPropagation(); onResume(); }}>{doneSets ? 'Seguir' : 'Hacerlo'}</button></>
+              )}
               {isActive && timerSeconds !== null && <span className="collapsed-timer"> · descansando</span>}
             </div>
           )}
@@ -94,7 +106,10 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
         <div className="exercise-body">
           <div className="exercise-top">
             <ExerciseTarget exDef={exDef} deloadSets={isDeloadSession ? exercise.sets.length : undefined} />
-            {guide && <button className="guide-btn" onClick={() => setShowGuide(true)}>Cómo se hace</button>}
+            <div className="exercise-top-actions">
+              {guide && <button className="guide-btn" onClick={() => setShowGuide(true)}>Cómo se hace</button>}
+              {onChangeExercise && setsLeft && <button className="guide-btn" onClick={onChangeExercise}>Cambiar</button>}
+            </div>
           </div>
           {showGuide && <ExerciseGuide name={exercise.name} guide={guide} onClose={() => setShowGuide(false)} />}
           <WarmupBox sets={warmups} done={!!exercise.warmupDone} onDone={onWarmupDone} />

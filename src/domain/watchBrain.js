@@ -16,7 +16,7 @@ import { computeTarget } from './target';
 import { liveAdvice, limitRest, restExtra } from './live';
 import { pendingWarmup } from './warmup';
 import { deloadSetCount, deloadTarget } from './deload';
-import { nextAfterSet, buildWatchSnapshot } from './watchSteps';
+import { nextAfterSet, buildWatchSnapshot, defOf } from './watchSteps';
 
 const isDone = (s) => s.kg !== '' && s.reps !== '';
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -26,7 +26,7 @@ export const watchSid = (dayIndex, date) => `${dayIndex}-${date}`;
 
 // ─── Entreno vacío ───────────────────────────────────────────────────────
 
-function getInitialSets(exDef, isDeload = false) {
+export function initialSets(exDef, isDeload = false) {
   const sets = [];
   const count = (n) => (isDeload ? deloadSetCount(n, exDef.type) : n);
   if (exDef.scheme === 'topback') {
@@ -51,7 +51,7 @@ export function buildEmptySession(day, dayIndex, isDeload = false) {
       name: ex.name,
       type: ex.type,
       scheme: ex.scheme || null,
-      sets: getInitialSets(ex, isDeload)
+      sets: initialSets(ex, isDeload)
     }))
   };
 }
@@ -72,7 +72,12 @@ export function dayContext({ day, dayIndex, sessions, opts, names }) {
   };
 }
 
-const defFor = (ctx, session, i) => ctx.defs.find(d => d.name === session.exercises[i]?.name) ?? ctx.defs[i] ?? {};
+const defFor = (ctx, session, i) => defOf(ctx.defs, session.exercises[i], i);
+
+/** Historial de los ejercicios que no son de la rutina de ese día: va con el entreno, para seguir con la app cerrada. */
+export const extraHistories = (ctx, session) => Object.fromEntries(
+  session.exercises.filter(ex => ex.def).map(ex => [ex.name, ctx.histories[ex.name] ?? []]));
+
 const historyFor = (ctx, session, i) => ctx.histories[session.exercises[i]?.name] ?? [];
 
 /** Objetivo de hoy del ejercicio `i` según el programa (sin descarga) o null. */
@@ -157,11 +162,19 @@ export function applyTip(ctx, session, exIdx, si) {
   return { session: changed ? copy : null, extra: restExtra(tip) };
 }
 
-/** Lo que se guarda: solo las series con peso y reps. null si no hay ninguna. */
+/** Dejado (saltado o cambiado por otro) con menos de la mitad hecha: no dice cómo va ese ejercicio. */
+const isCut = ({ sets, skipped }) => !!skipped?.length && sets.filter(isDone).length < skipped.length;
+
+/**
+ * Lo que se guarda: solo las series con peso y reps. null si no hay ninguna.
+ * `cut`: las series cuentan para el músculo, pero no para su próximo objetivo.
+ */
 export function savedSession(session, durationSeconds) {
   const { fromWatch: _r, ...rest } = clone(session);
   rest.exercises = rest.exercises
-    .map(({ warmupDone: _hecha, ...ex }) => ({ ...ex, sets: ex.sets.filter(isDone) }))
+    .map(({ warmupDone: _hecha, later: _luego, skipped, ...ex }) => ({
+      ...ex, sets: ex.sets.filter(isDone), ...(isCut({ ...ex, skipped }) ? { cut: true } : {}),
+    }))
     .filter(ex => ex.sets.length > 0);
   if (!rest.exercises.length) return null;
   rest.durationSeconds = durationSeconds;
@@ -322,8 +335,12 @@ export function buildWatchMenu({ routine, sessions, opts, weeklyGoal, deload, ac
  * Devuelve { snapshot } para el reloj (null si no hay entreno en curso).
  */
 export function runClosed(brain, queue, base = null) {
-  const { active } = importWatchActions(queue, (i) => brain?.days?.[i] ?? null, base);
-  const ctx = active && brain?.days?.[active.dayIndex];
+  const at = (i) => {
+    const day = brain?.days?.[i] ?? null;
+    return day && base?.histories && base.dayIndex === i ? { ...day, histories: { ...day.histories, ...base.histories } } : day;
+  };
+  const { active } = importWatchActions(queue, at, base);
+  const ctx = active && at(active.dayIndex);
   if (!ctx) return { snapshot: null };
   return {
     snapshot: snapshotOf(ctx, active.session, {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTip, buildEmptySession, buildWatchMenu, dayContext, importWatchActions, isDiscard, mergeSaved, runClosed, savedSession, snapshotOf, watchSid } from '../../src/domain/watchBrain';
+import { applyTip, buildEmptySession, buildWatchMenu, dayContext, extraHistories, importWatchActions, isDiscard, mergeSaved, runClosed, savedSession, snapshotOf, watchSid } from '../../src/domain/watchBrain';
 import { nextAfterSet, restAfter, supersetGroup } from '../../src/domain/watchSteps';
 import { isoDaysAgo, PRESS, ROUTINE, same, session, sets } from '../fakes/training';
 
@@ -74,6 +74,28 @@ describe('entreno hecho en el reloj', () => {
     const m = mergeSaved(a, b);
     expect(m.durationSeconds).toBe(90);
     expect(m.exercises.map(e => e.sets.length)).toEqual([2, 1]);
+  });
+});
+
+describe('ejercicio cambiado en el móvil', () => {
+  const swapped = () => {
+    const s = buildEmptySession(ROUTINE.days[0], 0);
+    const def = { name: 'Press inclinado mancuernas', type: 'compound', loadType: 'dumbbell', sets: 3, reps: [8, 10], restBetweenSets: 180 };
+    s.exercises[0] = { ...s.exercises[0], name: def.name, def, insteadOf: 'Press inclinado' };
+    return s;
+  };
+  const past = [session(isoDaysAgo(9), 3, { 'Press inclinado mancuernas': same(3, 26, 9, 'hard') })];
+  const names = swapped().exercises.map(e => e.name);
+  it('el reloj propone el peso del nuevo', () => {
+    const c = dayContext({ day: ROUTINE.days[0], dayIndex: 0, sessions: past, opts, names });
+    expect(snapshotOf(c, swapped(), { sid: 'x', startIdx: 0, ack: 0 }).steps[0]).toMatchObject({ name: 'Press inclinado mancuernas', kg: '26', reps: '10', kgStep: 2 });
+  });
+  it('con la app cerrada también: su historial va con el entreno', () => {
+    const c = dayContext({ day: ROUTINE.days[0], dayIndex: 0, sessions: past, opts, names });
+    const base = { dayIndex: 0, session: swapped(), elapsed: 60, savedAt: T, histories: extraHistories(c, swapped()) };
+    expect(Object.keys(base.histories)).toEqual(['Press inclinado mancuernas']);
+    const { snapshot } = runClosed(menu().brain, [set(0, T + 1, 0, 26, 10, 'hard')], base);
+    expect(snapshot.steps[0]).toMatchObject({ set: 1, name: 'Press inclinado mancuernas', kg: '26', reps: '9', info: 'Objetivo: 26 kg × 9' });
   });
 });
 

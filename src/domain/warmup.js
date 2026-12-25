@@ -77,5 +77,5 @@ export function needsWarmup(exercises, i) {
   const muscle = muscleOf(ex?.name);
   if (!muscle || ex.type === 'iso' || (ex.sets ?? []).some(isDone)) return false;
   const big = exercises.filter(o => o.type !== 'iso' && muscleOf(o.name) === muscle);
-  return big[0] === ex && !big.some(o => (o.sets ?? []).some(isDone));
+  return big.find(o => !o.skipped) === ex && !big.some(o => (o.sets ?? []).some(isDone));
 }

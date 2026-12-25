@@ -2500,3 +2500,22 @@ form .login-note { margin: 0 0 4px; }
 .progress-list .trend-meta { font-size: 13px; color: #a8a8a8; }
 .progress-more { width: 100%; min-height: 46px; border: none; background: none; color: var(--accent); font-size: 15px; font-weight: 700; cursor: pointer; }
 .progress .trend-help { margin: 12px 4px 0; }
+
+/* Cambiar ejercicios con el entreno en marcha */
+.exercise-top-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.exercise-card.skipped { border-style: dashed; }
+.exercise-card.skipped .exercise-name { text-decoration: line-through; }
+.exercise-resume { min-height: 40px; margin: -12px 0; padding: 0 8px 0 0; background: none; border: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.add-exercise-btn { width: 100%; min-height: 48px; margin-top: 4px; background: none; border: 1px dashed var(--border); border-radius: 4px; color: var(--text-dim); font: inherit; font-size: 14px; cursor: pointer; }
+.change-options { display: grid; gap: 8px; padding: 14px 16px 16px; }
+.change-options .picker-cancel { min-height: 44px; font-size: 15px; }
+.change-option { display: grid; gap: 4px; padding: 14px; text-align: left; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font: inherit; cursor: pointer; }
+.change-option:active { border-color: var(--accent); }
+.change-option b { font-size: 15px; }
+.change-option span { font-size: 13px; line-height: 1.35; color: var(--text-dim); }
+.picker-item-last { display: block; margin-top: 3px; font-size: 12px; color: var(--accent); }
+.keep-change { margin: 16px 0; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; }
+.keep-change-text { margin-bottom: 10px; font-size: 14px; line-height: 1.45; }
+.keep-change-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.keep-change-options button { min-height: 44px; background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim); font: inherit; font-size: 14px; cursor: pointer; }
+.keep-change-options .on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.15); color: var(--text); font-weight: 600; }

@@ -20,6 +20,13 @@ export function mainExerciseName(dayExercises = []) {
   return (compound ?? dayExercises[0])?.name ?? 'el ejercicio principal';
 }
 
+/** El principal que ha hecho: el de la rutina o, si lo saltó o lo cambió, el primero grande de los hechos. */
+export function mainExerciseDone(dayExercises, exercises) {
+  const done = exercises.filter(e => !e.cut);
+  const main = mainExerciseName(dayExercises);
+  return !done.length || done.some(e => e.name === main) ? main : mainExerciseName(done);
+}
+
 /** Quita lo vacío; devuelve null si no se contestó nada. */
 export function cleanCheckin(values) {
   const out = {};

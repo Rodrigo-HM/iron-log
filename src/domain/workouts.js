@@ -323,7 +323,7 @@ export function getExerciseHistory(sessions, exerciseName, { includeDeloads = fa
   for (const session of sessions) {
     if (!includeDeloads && session.isDeload) continue;
     for (const ex of session.exercises) {
-      if (ex.name === exerciseName) {
+      if (ex.name === exerciseName && !ex.cut) { // cut: dejado a medias (swap.js)
         history.push({
           date: session.date,
           workoutId: session.workoutId,

@@ -27,6 +27,7 @@ import {
   saveSettings,
   DEFAULT_SETTINGS,
   getAllRoutines,
+  saveRoutine,
   saveAppCache,
   loadAppCache,
   flushPendingCheckins,
@@ -45,7 +46,8 @@ import './styles/styles.css';
 import { refreshPushSubscription } from './adapters/webPush';
 import { clearWatch, onWatchAction, publishWatchMenu, takeWatchStart } from './adapters/watch';
 import { buildWatchMenu, dayContext, importWatchActions, mergeSaved } from './domain/watchBrain';
-import { mainExerciseName } from './domain/checkin';
+import { mainExerciseDone } from './domain/checkin';
+import { keepInRoutine } from './domain/swap';
 
 /** Ajustes que influyen en los pesos y los avisos (src/domain/watchBrain.js). */
 const brainOpts = (settings) => ({
@@ -215,9 +217,11 @@ function Main({ user }) {
     const days = activeRoutine?.days ?? [];
     const opts = brainOpts(settings);
     const before = loadActiveSession();
+    // Con los ejercicios cambiados hoy en el móvil, que no están en la rutina.
+    const namesIn = (day, running) => [...(day.exercises ?? []), ...(running?.session?.exercises ?? [])].map(e => e.name);
     const { finished, active } = importWatchActions(
       actions,
-      (i) => (days[i] ? dayContext({ day: days[i], dayIndex: i, sessions, opts }) : null),
+      (i) => (days[i] ? dayContext({ day: days[i], dayIndex: i, sessions, opts, names: namesIn(days[i], before) }) : null),
       before,
     );
     // Se cierra la pantalla del entreno (si estaba abierta) para que no escriba encima.
@@ -229,7 +233,7 @@ function Main({ user }) {
       if (day) {
         addDiaryTodo({
           date: s.date, workoutId: s.workoutId, dayName: day.name,
-          mainExercise: mainExerciseName(day.exercises), showHunger: settings?.phase !== 'bulk',
+          mainExercise: mainExerciseDone(day.exercises, s.exercises), showHunger: settings?.phase !== 'bulk',
         });
       }
     }
@@ -366,6 +370,20 @@ function Main({ user }) {
     }
   };
 
+  // «Siempre» al terminar un entreno con ejercicios cambiados. Se parte de la rutina
+  // de la nube: el entrenador ha podido cambiarla con la app abierta.
+  const handleKeepChanges = async (dayIndex, changes) => {
+    try {
+      const routine = (await withTimeout(getAllRoutines(), 10000)).find(r => r.id === activeRoutine.id);
+      await saveRoutine({ ...routine, days: routine.days.map((d, i) => (i === dayIndex ? keepInRoutine(d, changes) : d)) });
+      await refreshRoutines();
+      showToast('Rutina cambiada ✓');
+    } catch (err) {
+      console.error(err);
+      showToast('Sin conexión: la rutina no ha cambiado. Cámbiala luego en Rutinas');
+    }
+  };
+
   const handleBackFromSession = () => {
     setTab('home');
     setSessionDayIndex(null);
@@ -408,6 +426,7 @@ function Main({ user }) {
         existingSession={existingSession}
         deload={deload}
         onSave={(s, err, o) => handleSaveSession(s && again ? mergeSaved(saved, s) : s, err, o)}
+        onKeepChanges={handleKeepChanges}
         onBack={handleBackFromSession}
         showToast={showToast}
       />

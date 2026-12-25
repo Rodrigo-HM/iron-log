@@ -59,7 +59,7 @@ export function exercisePoints(sessions, name, { dayIndex = null, bodyWeight = 0
   for (const s of sessions ?? []) {
     if (s.isDeload || (dayIndex !== null && s.workoutId !== dayIndex)) continue;
     for (const ex of s.exercises ?? []) {
-      if (ex.name !== name) continue;
+      if (ex.name !== name || ex.cut) continue;
       const p = sessionPoint({ name, date: s.date, workoutId: s.workoutId, sets: ex.sets }, bodyWeight);
       if (p) out.push(p);
     }

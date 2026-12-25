@@ -7,12 +7,16 @@ import { getExerciseHistory } from '../domain/workouts';
 import { needsWarmup } from '../domain/warmup';
 import { restWarnings } from '../domain/recovery';
 import { lastSetup } from '../domain/machine';
-import { nextAfterSet, supersetGroup } from '../domain/watchSteps';
-import { buildEmptySession, dayContext, snapshotOf, applyTip, watchSid as sidOf, isDiscard } from '../domain/watchBrain';
+import { defOf, nextAfterSet, supersetGroup } from '../domain/watchSteps';
+import { buildEmptySession, dayContext, extraHistories, snapshotOf, applyTip, watchSid as sidOf, isDiscard } from '../domain/watchBrain';
 import { addSet, isDone, markWarmup, markWatchSet, removeSet, resumedElapsed, sessionSummary, setField, setNote, setSetup, watchRest, withDeload } from '../domain/session';
+import { addExercise, alternatives, canLeaveForLater, exerciseDef, leaveForLater, resumeExercise, routineChanges, skipExercise, swapExercise } from '../domain/swap';
 import { SessionDone } from '../components/SessionDone';
-import { mainExerciseName } from '../domain/checkin';
+import { mainExerciseDone } from '../domain/checkin';
 import { ExerciseCard } from '../components/session/ExerciseCard';
+import { ChangeSheet } from '../components/session/ChangeSheet';
+import { KeepChange } from '../components/session/KeepChange';
+import { ExercisePicker } from '../components/routine/ExercisePicker';
 import { DayPicker } from '../components/session/DayPicker';
 import { RestWarning } from '../components/session/Notices';
 import { fmtTime } from '../components/session/time';
@@ -20,7 +24,7 @@ import { Icon } from '../components/Icon';
 import { useBack } from '../hooks/useBack';
 import { SessionSettings } from '../components/settings/SessionSettings';
 
-export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sessions, settings, existingSession, deload, onSave, onBack, showToast }) {
+export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sessions, settings, existingSession, deload, onSave, onKeepChanges, onBack, showToast }) {
   const [session, setSession] = useState(() =>
     existingSession ? JSON.parse(JSON.stringify(existingSession)) : buildEmptySession(day, dayIndex, !!deload)
   );
@@ -30,7 +34,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
   const timerRef = useRef(null); // { seconds, exIdx, endAt } del descanso en curso, se guarda con la sesión
   const [expandedIdx, setExpandedIdx] = useState(0);
   const [resumePrompt, setResumePrompt] = useState(null);
-  const [resumed, setResumed] = useState(0); // al retomar, las tarjetas se montan de nuevo con lo ya hecho
+  const [resumed, setResumed] = useState(0); // al retomar o cambiar ejercicios, las tarjetas se montan de nuevo con lo ya hecho
   // Avisos en directo tras cada serie (src/domain/live.js). Activados por defecto.
   const [liveEnabled, setLiveEnabled] = useState(() => isOn('live'));
   // Fechas de todas las sesiones guardadas (para detectar pausas generales en el objetivo).
@@ -46,6 +50,8 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     : []), [liveEnabled, existingSession, sessions, session.date, dayIndex, day]);
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const [summaryPrompt, setSummaryPrompt] = useState(null);
+  const [changing, setChanging] = useState(null); // ejercicio que se quiere cambiar (o 'add': añadir uno)
+  const [always, setAlways] = useState([]); // de lo cambiado hoy, lo que se queda en la rutina
   useBack(discardPrompt || !!summaryPrompt, () => { setDiscardPrompt(false); setSummaryPrompt(null); });
   const [done, setDone] = useState(null); // entreno guardado: pantalla de "¡completado!"
   const startTimeRef = useRef(null);
@@ -198,10 +204,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
   // Superseries: ejercicios seguidos unidos con "supersetNext" en la rutina.
   // Tras una serie se pasa al siguiente de la superserie sin descanso; al
   // acabar la vuelta se descansa y se vuelve al primero que tenga series.
-  const exDefAt = (i) => {
-    const ex = sessionRef.current.exercises[i];
-    return (day.exercises ?? []).find(d => d.name === ex?.name) ?? (day.exercises ?? [])[i] ?? {};
-  };
+  const exDefAt = (i) => defOf(day.exercises, sessionRef.current.exercises[i], i);
 
   // Datos de hoy para las cuentas (src/domain/watchBrain.js): las mismas aquí, en
   // el reloj y con la app cerrada.
@@ -249,6 +252,54 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     const names = [];
     for (let j = start; j <= end; j++) if (j !== i) names.push(sessionRef.current.exercises[j]?.name);
     return names.filter(Boolean).join(' y ');
+  };
+
+  // ─── Cambiar ejercicios sobre la marcha (src/domain/swap.js) ───────────
+  // El descanso en curso sigue: si era del ejercicio tocado, pasa al que toca ahora.
+  const rearrange = ({ session: next, focus }, touched) => {
+    const t = timerRef.current;
+    if (t) {
+      const [from, to] = touched === null ? [-1, -1] : supersetGroup(sessionRef.current.exercises, exDefAt, touched);
+      const { name } = sessionRef.current.exercises[t.exIdx];
+      const same = t.exIdx >= from && t.exIdx <= to ? -1 : next.exercises.findIndex(e => e.name === name);
+      const exIdx = same === -1 ? focus : same;
+      timerRef.current = { ...t, exIdx };
+      setTimerState(prev => ({ ...prev, exIdx }));
+    }
+    expandedIdxRef.current = focus;
+    setExpandedIdx(focus);
+    setForcedActive({});
+    setResumed(n => n + 1);
+    setChanging(null);
+    edit(() => next);
+  };
+  const canChange = started && !existingSession;
+  const inSession = session.exercises.map(e => e.name);
+  const pickedDef = (picked, i) => exerciseDef(picked, {
+    days: days ?? [day], day, ...(i === undefined ? {} : { old: exDefAt(i), insteadOf: session.exercises[i].insteadOf }),
+  });
+  const changeSheet = (i) => {
+    const { name, insteadOf } = session.exercises[i];
+    const original = (day.exercises ?? []).find(e => e.name === insteadOf && !inSession.includes(insteadOf));
+    const exclude = original ? [...inSession, insteadOf] : inSession;
+    const { done, similar } = alternatives(name, { sessions, exclude });
+    const later = canLeaveForLater(session, i, exDefAt) ? leaveForLater(session, i, exDefAt) : null;
+    return (
+      <ChangeSheet
+        name={name}
+        next={later && later.session.exercises[later.focus].name}
+        suggested={[
+          { label: 'El de tu rutina', items: original ? [{ ex: original }] : [] },
+          { label: 'Ya los has hecho', items: done },
+          { label: 'Parecidos', items: similar },
+        ]}
+        exclude={inSession}
+        onSwap={picked => rearrange(swapExercise(session, i, pickedDef(picked, i), exDefAt), i)}
+        onLater={() => rearrange(later, i)}
+        onSkip={() => rearrange(skipExercise(session, i), i)}
+        onClose={() => setChanging(null)}
+      />
+    );
   };
 
   // ─── RELOJ (Galaxy Watch) ──────────────────────────────────────────────
@@ -328,7 +379,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     const startIdx = timerState.exIdx ?? expandedIdx;
     syncWatch(
       snapshotOf(brain, session, { sid: watchSid, startIdx, ack: watchAck }),
-      { dayIndex, session, elapsed: elapsedRef.current, expandedIdx: startIdx },
+      { dayIndex, session, elapsed: elapsedRef.current, expandedIdx: startIdx, histories: extraHistories(brain, session) },
     );
   }, [watchOn, started, session, timerState.exIdx, expandedIdx, watchAck, brain, watchSid, dayIndex]);
 
@@ -359,8 +410,10 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
       onSave(null, 'Añade al menos una serie con datos');
       return;
     }
+    setAlways([]);
     setSummaryPrompt(data);
   };
+  const changes = summaryPrompt && !existingSession ? routineChanges(session) : [];
 
   // "Terminar" en el reloj: lo mismo que Terminar aquí, sin la confirmación
   // (ya se confirmó en el reloj). La duración, hasta que se pulsó en el reloj.
@@ -393,7 +446,11 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
 
   // Terminar: se guarda YA (primero en el móvil, luego se sube) y sale la
   // pantalla de entreno completado; el diario, ahora o más tarde.
-  const handleConfirmSave = () => confirmSave(summaryPrompt);
+  const handleConfirmSave = () => {
+    const keep = changes.filter(c => always.includes(c.def.name));
+    confirmSave(summaryPrompt);
+    if (keep.length) onKeepChanges(dayIndex, keep);
+  };
 
   const confirmSave = (data) => {
     if (!data) return;
@@ -411,7 +468,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
       date: data.filtered.date,
       workoutId: data.filtered.workoutId,
       dayName: day.name,
-      mainExercise: mainExerciseName(day.exercises),
+      mainExercise: mainExerciseDone(day.exercises, data.filtered.exercises),
       showHunger: settings?.phase !== 'bulk',
     };
     addDiaryTodo(todo);
@@ -481,7 +538,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
       )}
 
       {session.exercises.map((ex, i) => {
-        const exDef = (day.exercises ?? []).find(d => d.name === ex.name) ?? day.exercises[i];
+        const exDef = defOf(day.exercises, ex, i);
         const history = getExerciseHistory(sessions, ex.name);
         const lastSession = history.length > 0 ? history[0] : null;
         return (
@@ -500,7 +557,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
             targetsEnabled={targetsEnabled}
             liveEnabled={liveEnabled}
             warmup={warmupEnabled && !session.isDeload && needsWarmup(session.exercises, i)}
-            expanded={expandedIdx === i}
+            expanded={expandedIdx === i && !(ex.skipped && !ex.sets.length)}
             isActive={timerState.exIdx === i || (timerState.exIdx === null && expandedIdx === i)}
             onToggle={() => setExpandedIdx(expandedIdx === i ? -1 : i)}
             timerSeconds={timerState.exIdx === i ? timerState.seconds : null}
@@ -522,9 +579,17 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
             onWarmupDone={() => edit(markWarmup, i)}
             onAddSet={() => edit(addSet, i)}
             onRemoveSet={() => edit(removeSet, i)}
+            onChangeExercise={canChange ? () => setChanging(i) : undefined}
+            onResume={canChange ? () => rearrange(resumeExercise(session, i), null) : undefined}
           />
         );
       })}
+      {canChange && <button className="add-exercise-btn" onClick={() => setChanging('add')}>+ Añadir un ejercicio</button>}
+      {changing === 'add' && (
+        <ExercisePicker exclude={inSession} onCancel={() => setChanging(null)}
+          onSelect={picked => rearrange(addExercise(session, pickedDef(picked), expandedIdx), null)} />
+      )}
+      {Number.isInteger(changing) && session.exercises[changing] && changeSheet(changing)}
 
       <button className="primary-btn" onClick={handleSave} style={{ marginTop: 16 }}>
         Guardar sesión
@@ -560,6 +625,10 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
             <div className="deload-modal-text">
               {summaryPrompt.totalSets} {summaryPrompt.totalSets === 1 ? 'serie apuntada' : 'series apuntadas'}. Se guarda ahora mismo; el diario lo puedes responder ahora o más tarde.
             </div>
+            {changes.map(c => (
+              <KeepChange key={c.def.name} change={c} always={always.includes(c.def.name)}
+                onChange={on => setAlways(list => [...list.filter(n => n !== c.def.name), ...(on ? [c.def.name] : [])])} />
+            ))}
             <div className="deload-modal-buttons">
               <button className="secondary-btn" onClick={() => setSummaryPrompt(null)}>Seguir entrenando</button>
               <button className="primary-btn" onClick={handleConfirmSave}>Terminar y guardar</button>
