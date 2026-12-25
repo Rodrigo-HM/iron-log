@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { fillExercise } from '../domain/routine';
+import { sameSession } from '../domain/session';
 
 // ───────────────────────────────────────────────────────────────────────────
 //   SESSIONS
@@ -35,7 +36,6 @@ export async function getAllSessions() {
 // muestra en el historial como una sesión más.
 
 const PENDING_SESSIONS_KEY = 'iron_log_pending_sessions';
-const sameSession = (a, b) => a.date === b.date && a.workoutId === b.workoutId;
 
 export function loadPendingSessions() {
   try { return JSON.parse(localStorage.getItem(PENDING_SESSIONS_KEY) ?? '[]'); } catch { return []; }
@@ -190,9 +190,26 @@ export async function flushPendingCheckins() {
   return left.length;
 }
 
+/** Uno que ya estaba en la nube se cambia por su número. false si ya no existe. */
+async function updateById(session) {
+  const { data, error } = await supabase
+    .from('sessions')
+    .update({
+      exercises: session.exercises,
+      duration_seconds: session.durationSeconds ?? null,
+      is_deload: session.isDeload ?? false,
+      ...(session.checkin ? { checkin: session.checkin } : {}),
+    })
+    .eq('id', session.id)
+    .select('id');
+  if (error) throw error;
+  return data.length > 0;
+}
+
 export async function saveSession(session) {
   const { data: { user } } = await supabase.auth.getUser();
   const result = { checkinPending: false };
+  if (session.id && await updateById(session)) return result;
 
   const existing = await getSession(session.date, session.workoutId);
 
@@ -252,6 +269,21 @@ async function getSession(date, workoutId) {
     durationSeconds: data.duration_seconds ?? null,
     isDeload: data.is_deload ?? false
   };
+}
+
+/**
+ * Borra un entreno, con su diario. Primero de la nube: sin red falla y no se pierde nada.
+ * Luego, lo que esperaba en el móvil, que si no volvería a subirlo.
+ */
+export async function deleteSession(session) {
+  await flushPendingSessions(); // si se estaba subiendo, que acabe antes
+  const { data: { user } } = await supabase.auth.getUser();
+  const query = supabase.from('sessions').delete().eq('user_id', user.id);
+  const { error } = await (session.id ? query.eq('id', session.id) : query.eq('date', session.date).eq('workout_id', session.workoutId));
+  if (error) throw error;
+  savePendingSessions(loadPendingSessions().filter(p => !sameSession(p, session)));
+  savePendingCheckins(loadPendingCheckins().filter(p => !sameSession(p, session)));
+  removeDiaryTodo(session.date, session.workoutId);
 }
 
 export async function clearAllSessions() {

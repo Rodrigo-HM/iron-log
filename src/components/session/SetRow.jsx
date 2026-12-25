@@ -84,13 +84,13 @@ function TapInput({ value, fallback, onChange, step, move, min, inputMode, edita
   );
 }
 
-/** Una serie. Marcar el esfuerzo (o ✓, si no se pide) da por buenos el peso y las reps en gris. */
-export function SetRow({ set, si, label, showEffort, started, isActive, prev, goal, moveKg, onUpdate, onDone }) {
+/** Una serie. Marcar el esfuerzo (o ✓, si no se pide) da por buenos el peso y las reps en gris. `effortOptional`: se puede poner, pero no hace falta. */
+export function SetRow({ set, si, label, showEffort, effortOptional, started, isActive, prev, goal, moveKg, onUpdate, onDone }) {
   const editable = started && isActive;
 
   const proposed = proposedSet(goal, prev);
   const missing = acceptProposed(set, proposed);
-  const canComplete = isDone({ ...set, ...missing }) && (!showEffort || set.effort);
+  const canComplete = isDone({ ...set, ...missing }) && (!showEffort || effortOptional || set.effort);
   const accept = () => Object.entries(missing).forEach(([field, value]) => onUpdate(si, field, value));
   const isCompleted = isDone(set);
 

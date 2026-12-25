@@ -8,6 +8,9 @@ import { fmtKg } from './target';
 import { warmupText } from './warmup';
 import { buildEmptySession, savedSession } from './watchBrain';
 
+/** El mismo entreno: por su número si los dos lo tienen; si no, por fecha y día de la rutina. */
+export const sameSession = (a, b) => (a.id && b.id ? a.id === b.id : a.date === b.date && a.workoutId === b.workoutId);
+
 export const isDone = (set) => set.kg !== '' && set.reps !== '';
 
 /** Peso y reps que se enseñan en gris mientras no se tocan: el objetivo de hoy o, sin él, lo de la última vez. */
