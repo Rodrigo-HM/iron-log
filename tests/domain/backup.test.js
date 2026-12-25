@@ -24,15 +24,15 @@ describe('la pregunta antes de importar dice qué se va a perder', () => {
   const have = { sessions: 40, routines: 2 };
   it('copia entera', () => {
     const b = readBackup({ exportedAt: '2026-06-09T10:00:00Z', sessions: [press('2026-06-08', 60)], routines: [{ name: 'A', days: [] }] });
-    expect(importQuestion(b, have)).toBe('Esta copia es del 9/6/2026: 1 entreno y 1 rutina. SUSTITUIRÁ todo lo que tienes ahora (40 entrenos y 2 rutinas). ¿Continuar?');
+    expect(importQuestion(b, have)).toBe('Esta copia es del 9/6/2026: 1 entreno y 1 rutina. SUSTITUIRÁ todo lo que tienes ahora (40 entrenos y 2 rutinas).');
   });
   it('copia sin rutinas: las tuyas se quedan', () => {
     const b = readBackup({ sessions: [press('2026-06-08', 60)] });
-    expect(importQuestion(b, have)).toBe('Esta copia tiene 1 entreno. SUSTITUIRÁ todos los entrenos que tienes ahora (40 entrenos). ¿Continuar?');
+    expect(importQuestion(b, have)).toBe('Esta copia tiene 1 entreno. SUSTITUIRÁ todos los entrenos que tienes ahora (40 entrenos).');
   });
   it('añadir', () => {
     const b = readBackup({ mode: 'merge', routines: [{ name: 'A', days: [], isActive: true }], sessions: [press('2026-06-08', 60)] });
-    expect(importQuestion(b, have)).toBe('Se añadirá la rutina "A" (quedará activa) y 1 entreno; los de esas fechas se sustituyen. Lo demás no se toca. ¿Continuar?');
+    expect(importQuestion(b, have)).toBe('Se añadirá la rutina "A" (quedará activa) y 1 entreno; los de esas fechas se sustituyen. Lo demás no se toca.');
   });
 });
 

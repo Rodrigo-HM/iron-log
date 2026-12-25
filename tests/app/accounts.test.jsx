@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from '../../src/App';
+import { ask } from '../../src/components/ask';
 import { addDiaryTodo, queuePendingSession, saveActiveSession } from '../../src/adapters/storage';
 import { db, enter, OTHER, resetDb, USER } from '../fakes/supabase';
 import { phone, resetPhone } from '../fakes/capacitor';
 import { ROUTINE, session } from '../fakes/training';
 
+vi.mock('../../src/components/ask', () => ({ ask: vi.fn(async () => true) }));
 vi.mock('@capacitor/core', () => import('../fakes/capacitor'));
 vi.mock('../../src/adapters/supabase', () => import('../fakes/supabase'));
 vi.mock('react-chartjs-2', () => ({ Line: () => null, Bar: () => null, Doughnut: () => null }));
@@ -25,7 +27,7 @@ beforeEach(() => {
     coach_messages: [{ kind: 'info', title: 'Mensaje de la primera', body: 'x', created_at: '2026-06-08', read_at: null }],
   });
   vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => [] }));
-  vi.stubGlobal('confirm', vi.fn(() => true));
+  ask.mockReset();
   window.scrollTo = () => {};
   return () => vi.unstubAllGlobals();
 });
@@ -50,7 +52,7 @@ describe('cerrar sesión', () => {
     await waitFor(() => expect(phone.menu).toBeTruthy(), { timeout: 3000 }); // el menú del reloj
     await leave();
     await loginScreen();
-    expect(confirm).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
     expect(stored()).not.toMatch(/primera|Press inclinado/);
     await waitFor(() => expect(phone.menu).toBeNull());
   });
@@ -71,7 +73,7 @@ describe('cerrar sesión', () => {
     queuePendingSession(WAITING);
     await leave();
     await loginScreen();
-    expect(confirm).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
     expect(of(USER)).toEqual(['2026-06-08', '2026-06-10']);
   });
 
@@ -81,7 +83,7 @@ describe('cerrar sesión', () => {
     noUploads(true);
     await leave();
     await loginScreen();
-    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/sin subir/));
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringMatching(/sin subir/) }));
     noUploads(false);
     await act(async () => enter(OTHER));
     await screen.findByText('¿Con qué rutina empiezas?');
@@ -98,7 +100,7 @@ describe('cerrar sesión', () => {
     saveActiveSession({ dayIndex: 0, session: { exercises: WAITING.exercises }, elapsed: 60 });
     await leave();
     await loginScreen();
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(ask).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('iron_log_active_session')).toBeNull();
     await act(async () => enter(USER));
     await screen.findByText('Pierna de la primera'); // lo que toca hoy, en Inicio
@@ -109,7 +111,7 @@ describe('cerrar sesión', () => {
     await settings();
     queuePendingSession(WAITING);
     noUploads(true);
-    confirm.mockReturnValue(false);
+    ask.mockResolvedValue(false);
     await leave();
     expect(button('Cerrar sesión')).toBeTruthy();
     expect(db.user).toBe(USER);

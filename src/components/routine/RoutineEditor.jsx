@@ -4,6 +4,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } 
 import { CSS } from '@dnd-kit/utilities';
 import { cleanRoutine, dayMinutes, emptyDay, emptyExercise, replaceExercise, routineProblem, setsText, withExercises } from '../../domain/routine';
 import { useBack } from '../../hooks/useBack';
+import { ask } from '../ask';
 import { FullPage } from '../FullPage';
 import { Icon } from '../Icon';
 import { DayChips } from './DayChips';
@@ -72,15 +73,15 @@ export function RoutineEditor({ routine, onSave, onCancel, saving }) {
   const setDays = (next) => setDraft({ ...draft, days: next });
   const updateDay = (next) => setDays(days.map((d, i) => (i === selected ? next : d)));
   const addDay = () => { setDays([...days, emptyDay()]); setSelected(days.length); };
-  const removeDay = () => {
-    if (day.exercises.length && !confirm(`¿Quitar ${day.name ? `«${day.name}»` : 'este día'} con sus ejercicios?`)) return;
+  const removeDay = async () => {
+    if (day.exercises.length && !await ask({ title: `¿Quitar ${day.name ? `«${day.name}»` : 'este día'}?`, text: 'Se quita de la rutina con sus ejercicios.', yes: 'Quitar' })) return;
     setDays(days.filter((_, i) => i !== selected));
     setSelected(Math.max(0, selected - 1));
   };
 
   const problem = routineProblem(draft);
-  const cancel = () => {
-    if (JSON.stringify(draft) === JSON.stringify(routine) || confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?')) onCancel();
+  const cancel = async () => {
+    if (JSON.stringify(draft) === JSON.stringify(routine) || await ask({ title: '¿Salir sin guardar?', text: 'Se pierde lo que has cambiado en esta rutina.', yes: 'Salir', no: 'Seguir editando' })) onCancel();
   };
   useBack(true, cancel);
 

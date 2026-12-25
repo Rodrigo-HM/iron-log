@@ -85,7 +85,7 @@ export function MonthCard({ sessions, routine, goal, today, bodyWeight, month, o
                 </button>
               );
             })}
-            <span className={`month-week ${done >= goal ? 'full' : ''}`}>{done !== null && `${done}/${goal}`}</span>
+            <span className={`month-week ${done >= goal ? 'reached' : ''}`}>{done !== null && `${done}/${goal}`}</span>
           </div>
         ))}
         <div className="month-legend">

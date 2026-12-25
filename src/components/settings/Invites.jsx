@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { cancelInvite, canInvite, createInvite, inviteUsage, listInvites, sendInvite } from '../../adapters/invites';
+import { ask } from '../ask';
 import { Sheet } from '../Sheet';
 import { Group, Row } from './fields';
 
@@ -26,8 +27,8 @@ export function Invites({ showToast }) {
   const start = () => { setOpen(true); setLink(null); attempt(refresh, 'Sin conexión: no se ven las invitaciones'); };
   const create = () => attempt(async () => { setLink(await createInvite()); await refresh(); }, 'No se ha podido crear el enlace');
   const send = () => attempt(async () => { if (await sendInvite(link) === 'copied') showToast('Enlace copiado ✓'); }, 'No se ha podido copiar: mantén pulsado el enlace');
-  const cancel = (id) => {
-    if (!confirm('¿Anular esta invitación? El enlace dejará de valer.')) return;
+  const cancel = async (id) => {
+    if (!await ask({ title: '¿Anular esta invitación?', text: 'El enlace dejará de valer.', yes: 'Anular' })) return;
     attempt(async () => { await cancelInvite(id); setLink(null); await refresh(); }, 'No se ha podido anular');
   };
 

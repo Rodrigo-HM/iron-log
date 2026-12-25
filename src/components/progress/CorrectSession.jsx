@@ -13,6 +13,7 @@ import { fmtKg } from '../../domain/target';
 import { setLabel } from '../../domain/watchSteps';
 import { getExerciseHistory } from '../../domain/workouts';
 import { useBack } from '../../hooks/useBack';
+import { ask } from '../ask';
 import { ConfirmModal } from '../ConfirmModal';
 import { FullPage } from '../FullPage';
 import { OptionsSheet } from '../OptionsSheet';
@@ -45,7 +46,9 @@ export function CorrectSession({ session, name, sessions: now, routine, phase, t
   const inDraft = draft.exercises.map(e => e.name);
   const orphans = next.filter(c => !draft.exercises.some(e => e.name === c.name || e.insteadOf === c.name));
 
-  const leave = () => { if (!changed || confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?')) onClose(); };
+  const leave = async () => {
+    if (!changed || await ask({ title: '¿Salir sin guardar?', text: 'Se pierde lo que has corregido en este entreno.', yes: 'Salir', no: 'Seguir editando' })) onClose();
+  };
   useBack(true, leave);
   const edit = (d) => { setDraft(d); setOpen(null); setSheet(null); setNoting(null); };
   const openSet = (ex, set, d = draft) => setOpen({ ex, set, kg: d.exercises[ex].sets[set].kg });

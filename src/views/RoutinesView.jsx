@@ -3,6 +3,7 @@ import { saveRoutine, deleteRoutine, setActiveRoutine } from '../adapters/storag
 import { advise, catalog, planOf, planRoutine } from '../domain/plans';
 import { dayMinutes, emptyRoutine, freeName, sameDays } from '../domain/routine';
 import { wasReceived } from '../domain/share';
+import { ask } from '../components/ask';
 import { Icon } from '../components/Icon';
 import { Quiz } from '../components/routine/Quiz';
 import { RoutineDetail } from '../components/routine/RoutineDetail';
@@ -118,8 +119,8 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
     if (answers) onSettingsChange?.({ ...settings, weeklyGoal: routine.days.length, ...(answers.phase ? { phase: answers.phase } : {}) });
   });
 
-  const remove = (id) => {
-    if (!confirm('¿Eliminar esta rutina? No se puede deshacer.')) return;
+  const remove = async (id) => {
+    if (!await ask({ title: '¿Borrar esta rutina?', text: 'No se puede deshacer. Tus entrenos no se tocan.', yes: 'Borrar' })) return;
     attempt('Error', async () => {
       await deleteRoutine(id);
       home();

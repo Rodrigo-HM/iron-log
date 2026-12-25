@@ -57,7 +57,7 @@ export function fillExercise(ex) {
 }
 
 export const setScheme = (ex, scheme) => fillExercise({ ...ex, scheme });
-export const setType = (ex, type) => setScheme({ ...ex, type }, type === 'basic' ? 'topback' : null);
+export const setType = (ex, type) => setScheme({ ...ex, type }, null);
 
 /** Con top set, las series que se eligen son las back off. */
 const setsKey = (ex) => (ex.scheme === 'topback' ? 'backSets' : 'sets');

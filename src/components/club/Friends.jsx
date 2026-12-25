@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { acceptFriend, blockFriend, readFriends, removeFriend, sendFriendLink } from '../../adapters/club';
 import { groupFriends, sinceText } from '../../domain/club';
 import { useBack } from '../../hooks/useBack';
+import { ask } from '../ask';
 import { Icon } from '../Icon';
 import { OptionsSheet } from '../OptionsSheet';
 import { Avatar } from './Avatar';
@@ -39,8 +40,8 @@ function Friend({ friend, onBack, onRemove, onBlock, showToast }) {
         <OptionsSheet
           title={name} onClose={() => setOptions(false)}
           options={[
-            { title: 'Quitar de amigos', text: 'Dejáis de veros. No le llega aviso.', onClick: () => { if (confirm(`¿Quitar a ${name} de tus amigos?`)) onRemove(); } },
-            { title: 'Bloquear', text: 'Dejáis de veros y tu enlace no le vale. No le llega aviso.', danger: true, onClick: () => { if (confirm(`¿Bloquear a ${name}? Lo puedes deshacer en Perfil, aquí en el Club.`)) onBlock(); } },
+            { title: 'Quitar de amigos', text: 'Dejáis de veros. No le llega aviso.', onClick: async () => { if (await ask({ title: `¿Quitar a ${name} de tus amigos?`, text: 'Dejáis de veros. No le llega aviso.', yes: 'Quitar' })) onRemove(); } },
+            { title: 'Bloquear', text: 'Dejáis de veros y tu enlace no le vale. No le llega aviso.', danger: true, onClick: async () => { if (await ask({ title: `¿Bloquear a ${name}?`, text: 'Lo puedes deshacer en Perfil, aquí en el Club.', yes: 'Bloquear' })) onBlock(); } },
           ]}
         />
       )}

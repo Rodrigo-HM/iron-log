@@ -142,6 +142,16 @@ describe('calendario', () => {
     expect([...document.querySelectorAll('.month-week')].map(w => w.textContent)).toEqual(['2/2', '1/2', '', '', '']);
   });
 
+  it('la semana cumplida se queda en su fila: su clase no es la de una pantalla entera', () => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = readFileSync('src/styles/styles.css', 'utf8');
+    view();
+    const done = screen.getByText('2/2');
+    expect(getComputedStyle(done).position).not.toBe('fixed');
+    expect(done.className).not.toBe(screen.getByText('1/2').className);
+    style.remove();
+  });
+
   it('al tocar un día se abre lo que hizo, ejercicio a ejercicio, y al tocarlo otra vez se cierra', () => {
     view();
     const day = button(/^mar, 7 jul/);

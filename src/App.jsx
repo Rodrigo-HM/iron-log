@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { flushSync } from 'react-dom';
+import { ask } from './components/ask';
 import { Header } from './components/Header';
 import { TabBar } from './components/TabBar';
 import { WorkoutDisc } from './components/WorkoutDisc';
@@ -407,7 +408,7 @@ function Main({ user, links, onLinkClosed }) {
     if (!club.me) return;
     try {
       const id = await postOf(session);
-      if (!id || !confirm(`${text} ¿Borrar también la publicación?`)) return;
+      if (!id || !await ask({ title: '¿Borrar también la publicación?', text, yes: 'Borrar', no: 'Dejarla' })) return;
       await deletePost(id, session);
       showToast('Publicación borrada');
     } catch { showToast('Sin conexión: mira en el Club si estaba publicado'); }
