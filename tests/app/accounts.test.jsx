@@ -170,3 +170,82 @@ it('una cuenta nueva empieza sin peso, no con uno inventado', async () => {
   await waitFor(() => expect(db.tables.settings[0].body_weight).toBeGreaterThan(0));
   expect(document.querySelector('.weight-now').textContent).toMatch(/kg hoy/);
 });
+
+describe('borrar la cuenta', () => {
+  beforeEach(() => {
+    db.rpc.delete_account = () => {
+      for (const name of Object.keys(db.tables)) db.tables[name] = db.tables[name].filter(r => r.user_id !== db.user.id);
+      return null;
+    };
+  });
+  const openIt = async () => { await settings(); fireEvent.click(button('Borrar mi cuenta')); };
+  const erase = () => button('Borrar mi cuenta para siempre');
+  const type = (text) => fireEvent.change(screen.getByLabelText(/Escribe BORRAR/), { target: { value: text } });
+  const confirmIt = async () => { type('borrar '); await act(async () => { fireEvent.click(erase()); }); };
+
+  it('dice qué se borra y no deja hasta escribirlo', async () => {
+    await openIt();
+    expect(document.querySelector('.full').textContent).toMatch(/entrenos.*rutinas.*peso.*diario.*Club/);
+    expect(erase().disabled).toBe(true);
+    type('sí');
+    expect(erase().disabled).toBe(true);
+    fireEvent.click(button('Volver'));
+    expect(of(USER)).not.toEqual([]);
+    expect(button('Cerrar sesión')).toBeTruthy();
+  });
+
+  it('borra lo suyo, también lo que esperaba en el móvil, y vuelve a la entrada', async () => {
+    db.tables.sessions.push({ id: 'x', user_id: OTHER.id, date: '2026-06-01', workout_id: 0, exercises: [] });
+    await openIt();
+    queuePendingSession(WAITING);
+    await confirmIt();
+    await loginScreen();
+    expect(of(USER)).toEqual([]);
+    expect(screen.getByText(/Tu cuenta y tus datos se han borrado/)).toBeTruthy();
+    expect(of(OTHER)).toEqual(['2026-06-01']);
+    expect(stored()).not.toMatch(/primera|pending|iron_log_account/);
+    await act(async () => enter(OTHER));
+    await act(async () => enter(USER));
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    expect(of(USER)).toEqual([]);
+  });
+
+  it('si no se puede (sin red), no se pierde nada, y lo dice', async () => {
+    await openIt();
+    queuePendingSession(WAITING);
+    db.offline = true;
+    await confirmIt();
+    await toast(/No se ha podido borrar/);
+    expect(db.user).toBe(USER);
+    expect(JSON.parse(localStorage.getItem('iron_log_pending_sessions'))).toHaveLength(1);
+  });
+
+  it('la cuenta que administra no se puede borrar, y dice por qué', async () => {
+    db.rpc.delete_account = () => { throw Object.assign(new Error('no'), { code: 'P0001', hint: 'admin' }); };
+    await openIt();
+    await confirmIt();
+    await toast(/administra/);
+    expect(of(USER)).not.toEqual([]);
+  });
+});
+
+describe('privacidad', () => {
+  const page = () => document.querySelector('.full').textContent;
+
+  it('se lee desde Ajustes: qué se guarda, quién lo ve y cómo borrarlo', async () => {
+    await settings();
+    fireEvent.click(button('Privacidad'));
+    for (const text of [/correo/, /peso/, /molestias/, /Supabase/, /Club/, /Borrar mi cuenta/, /Copia de seguridad/]) expect(page()).toMatch(text);
+    fireEvent.click(button('Volver'));
+    expect(button('Cerrar sesión')).toBeTruthy();
+  });
+
+  it('y antes de tener cuenta', async () => {
+    db.user = null;
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Privacidad' }));
+    expect(page()).toMatch(/quién lo ve/i);
+    fireEvent.click(button('Volver'));
+    await loginScreen();
+  });
+});

@@ -40,6 +40,12 @@ export function openAccount(id) {
   } catch {}
 }
 
+/** La cuenta ya no existe: fuera también lo que esperaba por subir. */
+export function forgetAccount() {
+  try { UNSENT.forEach(key => localStorage.removeItem(key)); } catch {}
+  closeAccount();
+}
+
 /** Se ha cerrado sesión. */
 export function closeAccount() {
   try {
