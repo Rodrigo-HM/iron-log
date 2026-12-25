@@ -107,6 +107,29 @@ export function planRoutine(plan) {
 /** De cuál del catálogo salió una rutina guardada; undefined si se la hizo él. */
 export const planOf = (routine) => catalog.find(p => planRoutine(p).name === routine.name.replace(/ \(\d+\)$/, ''));
 
+/** El catálogo por tipos: `options`, sus variantes de menos a más días. */
+export const planTypes = [...new Set(catalog.map(p => p.name))].map(name => ({
+  name,
+  options: catalog.filter(p => p.name === name).map(plan => ({ plan, routine: planRoutine(plan) })).sort((a, b) => a.routine.days.length - b.routine.days.length),
+}));
+
+const WEEKDAYS = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
+const LOWER = ['Cuádriceps', 'Femoral', 'Glúteo', 'Gemelo', 'Aductores', 'Abductores'];
+
+/** Qué mitad del cuerpo toca un día. Menos de una cuarta parte de las series no lo cambia. */
+function dayPart(day) {
+  const sum = { upper: 0, lower: 0 };
+  for (const e of day.exercises) if (muscleOf(e) !== 'Abdomen') sum[LOWER.includes(muscleOf(e)) ? 'lower' : 'upper'] += totalSets(e);
+  const least = (sum.upper + sum.lower) / 4;
+  return sum.lower < least ? 'upper' : sum.upper < least ? 'lower' : 'both';
+}
+
+/** Un reparto posible de lunes a domingo: 'upper' | 'lower' | 'both', o null si se descansa. */
+export function weekSpread(days) {
+  const at = WEEKDAYS[days.length] ?? [];
+  return Array.from({ length: 7 }, (_, i) => (at.includes(i) ? dayPart(days[at.indexOf(i)]) : null));
+}
+
 // ─── Cuestionario ────────────────────────────────────────────────────────
 
 export const LEVELS = [

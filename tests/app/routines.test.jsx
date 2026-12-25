@@ -129,9 +129,26 @@ describe('catálogo', () => {
   it('se filtra por días', async () => {
     await open();
     tab('Catálogo');
-    expect(plans().length).toBeGreaterThanOrEqual(12);
+    expect(new Set(plans()).size).toBe(plans().length); // un tipo, una tarjeta
     click('4 días');
     expect(plans()).toEqual(['Torso y pierna', 'Glúteo y pierna']);
+    click(/^Glúteo y pierna/);
+    expect(document.querySelector('.full').textContent).toContain('Glúteo y pierna · 4 días');
+  });
+
+  it('los días se eligen dentro de la tarjeta, y esa es la que se abre', async () => {
+    await open();
+    tab('Catálogo');
+    const card = within([...document.querySelectorAll('.home-card.plan')].find(c => c.querySelector('b').textContent === 'Glúteo y pierna'));
+    expect(card.getAllByRole('button', { name: /^\d días por semana$/ }).map(b => b.textContent)).toEqual(['3', '4', '5']);
+    fireEvent.click(card.getByRole('button', { name: '5 días por semana' }));
+    fireEvent.click(card.getByRole('button', { name: /^Glúteo y pierna/ }));
+    expect(document.querySelector('.full').textContent).toContain('Glúteo y pierna · 5 días');
+  });
+
+  it('la pantalla lleva su título, como Progreso y Perfil', async () => {
+    await open();
+    screen.getByRole('heading', { level: 1, name: 'Rutinas' });
   });
 
   it('usar una guarda tu copia y la deja activa; al volver a elegirla no se repite', async () => {
@@ -208,6 +225,7 @@ describe('cuestionario', () => {
     screen.getByText('¿Cuántos días puedes ir de verdad?');
     click('Ver mi rutina');
     expect(document.querySelector('.reasons')).toBeTruthy();
+    expect(document.querySelectorAll('.reasons .week-strip .on')).toHaveLength(3); // cómo queda la semana
     click('Salir del cuestionario');
     expect(quiz()).toBeNull();
     expect(db.tables.routines).toEqual([]);

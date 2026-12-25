@@ -64,6 +64,18 @@
   .slide-pill { transition: transform var(--normal) var(--slide); }
   .checkin-bar i { transition: transform 260ms var(--out); }
 
+  .week-strip i { transition: background-color var(--normal); }
+
+  /* La rutina recomendada se monta: la semana día a día y luego los ejercicios */
+  .reasons .week-strip .on i { animation: grow 300ms calc(250ms + var(--i) * 110ms) var(--out) backwards; }
+  .made .day-chips button { animation: pop 280ms calc(500ms + var(--i) * 70ms) var(--out) backwards; }
+  .made .ex-list li { animation: from-left 280ms calc(700ms + var(--i) * 60ms) var(--out) backwards; }
+
+  /* Propuesta contestada */
+  .coach-status-accepted, .coach-status-rejected { animation: drop var(--normal) var(--out); }
+  .coach-status-accepted i { animation: tick 380ms var(--out); }
+  .coach-chevron { transition: transform var(--normal) var(--slide); }
+
   /* Calendario: el mes entra por su lado */
   .month-weeks.next { animation: from-right var(--normal) var(--out); }
   .month-weeks.prev { animation: from-left var(--normal) var(--out); }
@@ -132,6 +144,7 @@
 @keyframes clip { from, to { overflow: hidden; } }
 @keyframes fill { 0% { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); transform: scale(0.82); } 60% { transform: scale(1.18); } }
 @keyframes check { from { stroke-dashoffset: 22; } }
+@keyframes grow { from { background: var(--surface-2); transform: scaleY(0.5); } }
 @keyframes hop { 45% { transform: translateY(-6px); } }
 @keyframes glad { 0%, 45% { color: var(--second); } }
 @keyframes reveal { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px 0 -10px 0); } }

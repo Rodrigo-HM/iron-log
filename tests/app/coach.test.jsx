@@ -40,9 +40,20 @@ describe('propuestas', () => {
   it('se puede cambiar de idea', async () => {
     await open(PROPOSAL);
     await click('Aceptar');
+    expect(screen.queryByRole('button', { name: 'Rechazar' })).toBeNull(); // contestada: ya no se piden cuentas
+    await click('Cambiar mi respuesta');
     await click('Rechazar');
     expect(row().status).toBe('rejected');
     expect(status()).toBe('Rechazada');
+    await click('Cambiar mi respuesta');
+    await click('Aceptar');
+    expect(row().status).toBe('accepted');
+  });
+
+  it('aceptar es el botón principal', async () => {
+    await open(PROPOSAL);
+    expect(screen.getByRole('button', { name: 'Aceptar' }).className).toBe('primary-btn');
+    expect(screen.getByRole('button', { name: 'Rechazar' }).className).toBe('secondary-btn');
   });
 
   it('una descarga aceptada vale en el acto y también sin red', async () => {

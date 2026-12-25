@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { saveRoutine, deleteRoutine, setActiveRoutine } from '../adapters/storage';
-import { advise, catalog, planOf, planRoutine } from '../domain/plans';
+import { advise, planOf, planTypes } from '../domain/plans';
 import { dayMinutes, emptyRoutine, freeName, sameDays } from '../domain/routine';
 import { wasReceived } from '../domain/share';
 import { SlidePill } from '../components/SlidePill';
@@ -8,9 +8,9 @@ import { ask } from '../components/ask';
 import { Icon } from '../components/Icon';
 import { Quiz } from '../components/routine/Quiz';
 import { RoutineDetail } from '../components/routine/RoutineDetail';
+import { WeekStrip } from '../components/routine/WeekStrip';
 import { RoutineEditor } from '../components/routine/RoutineEditor';
 
-const PLANS = catalog.map(plan => ({ plan, routine: planRoutine(plan) }));
 const FILTERS = [
   { id: 'all', label: 'Todas', ok: () => true },
   ...[2, 3, 4, 5, 6].map(n => ({ id: n, label: `${n} días`, ok: ({ routine }) => routine.days.length === n })),
@@ -64,6 +64,29 @@ function Mine({ routines, activeId, fresh, nextDay, onOpen, onEdit, onNew, onQui
   );
 }
 
+/** Un tipo de rutina: cuántos días se elige dentro. `options`, los que pasan el filtro. */
+function PlanCard({ name, options, using, onOpen }) {
+  const [picked, setPicked] = useState(null);
+  const at = Math.max(0, options.findIndex(({ plan }) => plan === (picked ?? using)));
+  const { plan, routine } = options[at];
+  return (
+    <section className="home-card plan" style={{ '--n': options.length }}>
+      {options.length > 1 && (
+        <div className="seg plan-days">
+          <SlidePill at={at} of={options.length} />
+          {options.map(o => <button key={o.plan.id} aria-label={`${o.routine.days.length} días por semana`} aria-pressed={o.plan === plan} onClick={() => setPicked(o.plan)}>{o.routine.days.length}</button>)}
+        </div>
+      )}
+      <button className="plan-open" onClick={() => onOpen(routine)}>
+        <b>{name}</b>
+        <small>{daysText(routine)} · {minutesText(routine)}{plan === using && <em className="in-use">En uso</em>}</small>
+        <WeekStrip days={routine.days} />
+        <span className="plan-why">{plan.starter && 'Si nunca has entrenado. '}{plan.why}</span>
+      </button>
+    </section>
+  );
+}
+
 function Catalog({ activeName, onOpen, onQuiz }) {
   const [filter, setFilter] = useState('all');
   const { ok } = FILTERS.find(f => f.id === filter);
@@ -76,15 +99,9 @@ function Catalog({ activeName, onOpen, onQuiz }) {
       <div className="day-chips">
         {FILTERS.map(f => <button key={f.id} className={f.id === filter ? 'on' : ''} aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>{f.label}</button>)}
       </div>
-      {PLANS.filter(ok).map(({ plan, routine }) => (
-        <button key={plan.id} className="home-card plan" onClick={() => onOpen(routine)}>
-          <span>
-            <span className="plan-head"><b>{plan.name}</b>{plan === using && <span className="in-use">En uso</span>}</span>
-            <small>{minutesText(routine)}{plan.starter ? ' · si nunca has entrenado' : ''}</small>
-          </span>
-          <span className="plan-days"><b>{routine.days.length}</b> días</span>
-        </button>
-      ))}
+      <p className="plan-key"><i className="half upper" /> Parte de arriba <i className="half lower" /> Pierna</p>
+      {planTypes.map(({ name, options }) => ({ name, options: options.filter(ok) })).filter(t => t.options.length)
+        .map(t => <PlanCard key={t.name} {...t} using={using} onOpen={onOpen} />)}
     </>
   );
 }
@@ -162,6 +179,7 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
   return (
     <>
       <div className="page routines" hidden={open.length > 0}>
+        <h1 className="page-title">Rutinas</h1>
         <div className="seg" role="tablist">
           <SlidePill at={tab === 'mine' ? 0 : 1} of={2} />
           {[['mine', 'Mis rutinas'], ['catalog', 'Catálogo']].map(([id, label]) => (
