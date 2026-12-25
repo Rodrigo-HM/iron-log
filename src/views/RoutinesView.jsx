@@ -24,7 +24,7 @@ function minutesText({ days }) {
   return lo === hi ? `${lo} min` : `${lo}-${hi} min`;
 }
 
-function Mine({ routines, activeId, onOpen, onEdit, onNew, onQuiz }) {
+function Mine({ routines, activeId, nextDay, onOpen, onEdit, onNew, onQuiz }) {
   const active = routines.find(r => r.id === activeId);
   const others = routines.filter(r => r.id !== activeId);
   return (
@@ -41,7 +41,7 @@ function Mine({ routines, activeId, onOpen, onEdit, onNew, onQuiz }) {
           <div className="using-head"><span className="in-use">En uso</span><button className="pill-btn" onClick={() => onEdit(active)}>Editar</button></div>
           <button className="using-open" onClick={() => onOpen(active)}>
             <h2>{active.name}</h2>
-            <ul>{active.days.map((d, i) => <li key={i}><b>{d.name}</b><span>{d.exercises.length} ejercicios · {dayMinutes(d)} min</span></li>)}</ul>
+            <ul>{active.days.map((d, i) => <li key={i}><b>{d.name}{i === nextDay && <em>Te toca</em>}</b><span>{d.exercises.length} ejercicios · {dayMinutes(d)} min</span></li>)}</ul>
           </button>
         </section>
       )}
@@ -77,8 +77,11 @@ function Catalog({ activeName, onOpen, onQuiz }) {
       </div>
       {PLANS.filter(ok).map(({ plan, routine }) => (
         <button key={plan.id} className="home-card plan" onClick={() => onOpen(routine)}>
-          <span className="plan-head"><b>{plan.name}</b>{plan === using && <span className="in-use">En uso</span>}</span>
-          <small>{daysText(routine)} · {minutesText(routine)}{plan.starter ? ' · si nunca has entrenado' : ''}</small>
+          <span>
+            <span className="plan-head"><b>{plan.name}</b>{plan === using && <span className="in-use">En uso</span>}</span>
+            <small>{minutesText(routine)}{plan.starter ? ' · si nunca has entrenado' : ''}</small>
+          </span>
+          <span className="plan-days"><b>{routine.days.length}</b> días</span>
         </button>
       ))}
     </>
@@ -86,7 +89,7 @@ function Catalog({ activeName, onOpen, onQuiz }) {
 }
 
 /** `start`: 'quiz' o 'new' para entrar directamente al cuestionario o a crear una (desde Inicio). */
-export function RoutinesView({ routines, activeRoutineId, settings, onSettingsChange, onRoutinesChange, showToast, start }) {
+export function RoutinesView({ routines, activeRoutineId, settings, onSettingsChange, onRoutinesChange, showToast, start, nextDay }) {
   const [tab, setTab] = useState('mine');
   // Pantallas abiertas, una encima de otra: { type: 'quiz' | 'detail' | 'edit', … }.
   const [open, setOpen] = useState(() => (start === 'quiz' ? [{ type: 'quiz' }] : start === 'new' ? [{ type: 'edit', routine: emptyRoutine() }] : []));
@@ -159,7 +162,7 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
         </div>
         {tab === 'mine' ? (
           <Mine
-            routines={routines} activeId={activeRoutineId} onOpen={routine => push({ type: 'detail', routine })} onEdit={edit}
+            routines={routines} activeId={activeRoutineId} nextDay={nextDay} onOpen={routine => push({ type: 'detail', routine })} onEdit={edit}
             onNew={() => edit(emptyRoutine())} onQuiz={() => push({ type: 'quiz' })}
           />
         ) : (

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Line } from 'react-chartjs-2';
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Tooltip } from 'chart.js';
+import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip } from 'chart.js';
 import { currentTheme } from '../../adapters/theme';
 import { exercisePoints } from '../../domain/progress';
 import { fmtKg } from '../../domain/target';
@@ -10,13 +10,9 @@ import { GuideCard } from '../ExerciseGuide';
 import { fmtReps } from '../Trends';
 import { fullDate, MONTHS, shortDate } from './dates';
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip);
 
-function formatSet(s) {
-  let text = `${s.kg}×${s.reps}`;
-  if (s.rpe && s.rpe !== '') text += `@${s.rpe}`;
-  return text;
-}
+const formatSet = (s) => <><b>{fmtKg(s.kg)}</b>×{s.reps}{s.rpe ? `@${s.rpe}` : ''}</>;
 
 /** Fecha bajo la gráfica: si abarca varios años, solo mes y año, que si no se pisan. */
 const axisDate = (iso, points) => (points[0].date.slice(0, 4) === points[points.length - 1].date.slice(0, 4)
@@ -25,10 +21,20 @@ const axisDate = (iso, points) => (points[0].date.slice(0, 4) === points[points.
 
 const RECENT = 20;
 
-const CHART_FONT = { family: 'JetBrains Mono', size: 10 };
+const CHART_FONT = { family: 'Manrope', size: 11 };
+/** Relleno bajo la línea: del color a nada. */
+const fade = (color) => ({ chart: { ctx, chartArea: area } }) => {
+  if (!area) return 'transparent'; // aún sin medir
+  const g = ctx.createLinearGradient(0, area.top, 0, area.bottom);
+  g.addColorStop(0, `${color}4d`);
+  g.addColorStop(1, `${color}00`);
+  return g;
+};
 
-function MiniChart({ title, points, value, color, stepped, unit, showDates }) {
+function MiniChart({ title, points, value, stepped, unit, showDates }) {
+  const { second, accent, dim, border } = currentTheme();
   const vals = points.map(value);
+  const isLast = ({ dataIndex }) => dataIndex === vals.length - 1;
   const min = Math.min(...vals), max = Math.max(...vals);
   // Eje con números redondos: el menor paso que deja 4 líneas o menos.
   const step = [1, 2, 5, 10, 20, 50, 100].find(x => (Math.ceil((max + 0.1) / x) - Math.floor((min - 0.1) / x)) <= 4) ?? 200;
@@ -38,7 +44,7 @@ function MiniChart({ title, points, value, color, stepped, unit, showDates }) {
     <div className="mini-chart">
       <div className="mini-chart-head">
         <span>{title}</span>
-        <strong>{fmtReps(vals[vals.length - 1])} {unit}</strong>
+        <span><b>{fmtReps(vals[vals.length - 1])}</b> {unit}</span>
       </div>
       <div className="mini-chart-canvas" style={{ height: showDates ? 132 : 112 }}>
         <Line
@@ -46,11 +52,14 @@ function MiniChart({ title, points, value, color, stepped, unit, showDates }) {
             labels: points.map(p => axisDate(p.date, points)),
             datasets: [{
               data: vals,
-              borderColor: color,
-              backgroundColor: color,
-              borderWidth: 2,
+              borderColor: second,
+              backgroundColor: fade(second),
+              fill: 'start',
+              pointBackgroundColor: (c) => (isLast(c) ? accent : second),
+              pointBorderWidth: 0,
+              borderWidth: 2.5,
               stepped: stepped ? 'before' : false,
-              pointRadius: points.length > 30 ? 0 : 3,
+              pointRadius: (c) => (isLast(c) ? 5 : points.length > 30 ? 0 : 3),
               pointHitRadius: 14,
             }]
           }}
@@ -67,12 +76,13 @@ function MiniChart({ title, points, value, color, stepped, unit, showDates }) {
               }
             },
             scales: {
-              x: { grid: { display: false }, ticks: { display: !!showDates, align: 'inner', color: '#888', maxTicksLimit: 5, maxRotation: 0, font: CHART_FONT } },
+              x: { grid: { display: false }, ticks: { display: !!showDates, align: 'inner', color: dim, maxTicksLimit: 5, maxRotation: 0, font: CHART_FONT } },
               y: {
                 min: lo, max: hi,
-                grid: { color: '#262626' },
+                grid: { color: border },
+                border: { display: false },
                 afterFit: (axis) => { axis.width = 44; },
-                ticks: { color: '#888', stepSize: step, font: CHART_FONT, callback: (v) => fmtReps(v) }
+                ticks: { color: dim, stepSize: step, font: CHART_FONT, callback: (v) => fmtReps(v) }
               }
             }
           }}
@@ -115,8 +125,8 @@ export function ExerciseDetail({ exerciseName, initialDay = null, routine, sessi
 
       {shown.length > 0 && (
         <div className="progress-charts">
-          <MiniChart title="Peso" unit="kg" points={shown} value={p => p.kg} color={currentTheme().second} stepped />
-          <MiniChart title="Reps por serie" unit="reps" points={shown} value={p => p.reps} color="#60a5fa" showDates />
+          <MiniChart title="Peso" unit="kg" points={shown} value={p => p.kg} stepped />
+          <MiniChart title="Reps por serie" unit="reps" points={shown} value={p => p.reps} showDates />
           {points.length > 12 && (
             <button className="chart-range" onClick={() => setAll(a => !a)}>
               {all ? 'Ver solo las 12 últimas' : `Ver las ${points.length} sesiones`}
@@ -125,7 +135,7 @@ export function ExerciseDetail({ exerciseName, initialDay = null, routine, sessi
         </div>
       )}
 
-      <div className="section-label">Historial</div>
+      <h2 className="history-title">Historial</h2>
       {!history.length && <p className="trend-help">Aún no lo has hecho.</p>}
       {history.slice(0, whole ? undefined : RECENT).map((h, i) => {
         const setsStr = h.sets.map((s, idx) => {
