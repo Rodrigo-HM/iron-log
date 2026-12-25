@@ -47,8 +47,11 @@ function Avoid({ list, onChange }) {
   );
 }
 
-/** Las preguntas para recomendar una rutina: más cuanta más experiencia. `onDone` recibe lo que pide advise() de domain/plans.js. */
-export function Quiz({ hidden, onDone, onBack }) {
+/** La X: fuera del cuestionario de golpe, sin pasar por cada pregunta. También en la rutina recomendada. */
+export const ExitQuiz = ({ onClick }) => <button className="round-btn clear" aria-label="Salir del cuestionario" onClick={onClick}><Icon name="close" /></button>;
+
+/** Las preguntas para recomendar una rutina: más cuanta más experiencia. `onDone` recibe lo que pide advise() de domain/plans.js. `onBack`, desde la primera; `onExit`, salir desde cualquiera. */
+export function Quiz({ hidden, onDone, onBack, onExit }) {
   const [a, setA] = useState({ level: null, days: null, focus: null, weak: null, phase: null, avoid: [] });
   const [step, setStep] = useState(0);
   const set = (part) => setA({ ...a, ...part });
@@ -76,6 +79,7 @@ export function Quiz({ hidden, onDone, onBack }) {
     <FullPage
       hidden={hidden} onBack={back}
       title={<div className="quiz-steps" role="img" aria-label={`Paso ${step + 1} de ${steps.length}`}>{steps.map((s, i) => <i key={s} className={i <= step ? 'on' : ''} />)}</div>}
+      right={<ExitQuiz onClick={onExit} />}
       footer={<button className="big-btn" disabled={!ready} onClick={next}>{last ? 'Ver mi rutina' : 'Siguiente'}</button>}
     >
       <div className="quiz" key={now}>

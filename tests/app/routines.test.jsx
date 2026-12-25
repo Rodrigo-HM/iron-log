@@ -182,6 +182,31 @@ describe('cuestionario', () => {
   const off = (name) => screen.getByRole('button', { name }).disabled;
   const start = async () => { await open(); click('Recomiéndame una'); };
 
+  it('la X sale de golpe, a media pregunta o con la rutina ya recomendada; la flecha va una a una', async () => {
+    const quiz = () => document.querySelector('.quiz, .reasons');
+    await open();
+    tab('Catálogo');
+    click(/^Recomiéndame una/);
+    click(/^Nunca/);
+    next();
+    click('Salir del cuestionario');
+    expect(quiz()).toBeNull();
+    expect(plans().length).toBeGreaterThan(0); // donde estabas
+    click(/^Recomiéndame una/);
+    click(/^Nunca/);
+    next();
+    click('3');
+    click('Todo por igual');
+    click('Ver mi rutina');
+    click('Volver');
+    screen.getByText('¿Cuántos días puedes ir de verdad?');
+    click('Ver mi rutina');
+    expect(document.querySelector('.reasons')).toBeTruthy();
+    click('Salir del cuestionario');
+    expect(quiz()).toBeNull();
+    expect(db.tables.routines).toEqual([]);
+  });
+
   it('quien nunca ha entrenado: aviso de salud, dos pasos y su rutina con el porqué', async () => {
     await start();
     expect(off('Siguiente')).toBe(true);

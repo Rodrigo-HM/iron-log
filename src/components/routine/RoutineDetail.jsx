@@ -2,17 +2,18 @@ import { useState } from 'react';
 import { useBack } from '../../hooks/useBack';
 import { FullPage } from '../FullPage';
 import { Icon } from '../Icon';
+import { ExitQuiz } from './Quiz';
 import { RoutineDays } from './RoutineDays';
 import { ShareRoutine } from './ShareRoutine';
 
-/** Una rutina por dentro: la del catálogo, la recomendada (`reasons`) o una guardada (`onDelete`), que se puede compartir. */
-export function RoutineDetail({ routine, inUse, reasons, busy, hidden, onUse, onEdit, onDelete, onCatalog, onBack, showToast }) {
+/** Una rutina por dentro: la del catálogo, la recomendada (`reasons`, con `onExit` para salir del cuestionario) o una guardada (`onDelete`), que se puede compartir. */
+export function RoutineDetail({ routine, inUse, reasons, busy, hidden, onUse, onEdit, onDelete, onCatalog, onBack, onExit, showToast }) {
   const [sharing, setSharing] = useState(false);
   useBack(true, onBack);
   return (
     <FullPage
       title={routine.name} hidden={hidden} onBack={onBack}
-      right={onDelete && (
+      right={onExit ? <ExitQuiz onClick={onExit} /> : onDelete && (
         <>
           <button className="round-btn clear" aria-label="Compartir rutina" onClick={() => setSharing(true)}><Icon name="share" /></button>
           <button className="round-btn clear" aria-label="Borrar rutina" onClick={onDelete}><Icon name="trash" /></button>
