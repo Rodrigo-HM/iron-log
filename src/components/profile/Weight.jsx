@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { currentWeight, monthlyWeight, weightChange } from '../../domain/profile';
 import { fmtKg } from '../../domain/target';
+import { CountUp } from '../CountUp';
 import { Sheet } from '../Sheet';
 import { Wheel, range } from '../Wheel';
 import { LogWeight } from './LogWeight';
@@ -32,7 +33,7 @@ export function Weight({ settings, today, onChange }) {
       <div className="profile-title"><h2>Tu peso</h2></div>
       <div className="weight-card">
         <div className="weight-now">
-          <p>{now.kg ? <><b>{one(now.kg)}</b> kg{when && <small>{when}</small>}</> : 'Sin apuntar'}</p>
+          <p>{now.kg ? <><b><CountUp value={now.kg} format={one} /></b> kg{when && <small>{when}</small>}</> : 'Sin apuntar'}</p>
           <button className="pill" onClick={() => setOpen('log')}>Apuntar peso</button>
         </div>
         {months.length > 0

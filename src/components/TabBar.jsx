@@ -21,12 +21,17 @@ function Tab({ tab, active, onChange }) {
   );
 }
 
+/** En qué orden está una pestaña: para saber hacia qué lado se va. */
+export const tabOrder = (id) => TABS.findIndex(t => t.id === id);
+
 /** Barra de abajo. `children`: el disco del entreno, en el centro. `club`: la del Club. */
 export function TabBar({ active, onChange, club, children }) {
   const side = club ? 1 : 2; // cuántas van a la izquierda del disco
   const tabs = (club ? CLUB_TABS : TABS).map(t => <Tab key={t.id} tab={t} active={active === t.id} onChange={onChange} />);
+  const at = club ? -1 : tabOrder(active);
   return (
     <div className={`tab-bar ${club ? 'club' : ''}`}>
+      {at >= 0 && <i className="tab-mark" style={{ transform: `translateX(${(at < side ? at : at + 1) * 100}%)` }} />}
       {tabs.slice(0, side)}
       {children}
       {tabs.slice(side)}

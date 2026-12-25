@@ -126,7 +126,10 @@ button { font-family: inherit; }
 }
 
 .tab.active { color: var(--second); }
-.tab.active::before {
+/* La raya de la pestaña: en el Club, fija; en lo demás se desliza (motion.css) */
+.tab-mark { position: absolute; top: 0; left: 0; width: 20%; height: 2px; }
+.tab-mark::before { content: ''; display: block; width: 30px; height: 2px; margin: 0 auto; background: var(--second); }
+.tab-bar.club .tab.active::before {
   content: '';
   position: absolute;
   top: 0;
@@ -161,12 +164,12 @@ button { font-family: inherit; }
 }
 .tab-disc:active .disc { transform: scale(0.94); }
 .disc svg { display: block; width: 100%; height: 100%; }
-.disc text { text-anchor: middle; font-family: 'Bebas Neue', sans-serif; fill: var(--text); }
+.disc text, .disc-spin text { text-anchor: middle; font-family: 'Bebas Neue', sans-serif-condensed, 'Avenir Next Condensed', 'Arial Narrow', sans-serif; fill: var(--text); }
 .disc-plate { fill: var(--disc, var(--accent)); }
 .disc-hole { fill: var(--surface-2); stroke: rgba(0, 0, 0, 0.6); stroke-width: 1.5; }
 .disc-hub { fill: var(--bg); stroke: #d4d4d4; stroke-width: 2; }
-.disc .disc-name { fill: #0a0a0a; letter-spacing: 0.02em; text-transform: uppercase; }
-.disc .disc-name.low { letter-spacing: 0.13em; } /* en el arco de abajo las letras se juntan por dentro */
+.disc .disc-name, .disc-spin .disc-name { fill: #0a0a0a; letter-spacing: 0.02em; text-transform: uppercase; }
+.disc .disc-name.low, .disc-spin .disc-name.low { letter-spacing: 0.13em; } /* en el arco de abajo las letras se juntan por dentro */
 .disc-track, .disc-rim { fill: none; stroke-width: 7; }
 .disc-track { stroke: var(--border); }
 .disc-rim { stroke: var(--disc, var(--accent)); }
@@ -2573,3 +2576,18 @@ form .login-note { margin: 0 0 4px; }
 .done-publish small { display: block; font-size: 13px; color: var(--text-dim); }
 .done-publish-text { margin: 18px 0 0; text-align: center; font-weight: 600; }
 .publish-box { margin: 16px 0 14px; }
+
+/* ─── ENTRAR ─────────────────────────────────────────────── */
+.login { display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; min-height: 100vh; padding: 24px; overflow: hidden; }
+.login-disc { width: 112px; height: 112px; margin: 0 auto 14px; }
+.disc-spin, .disc-spin svg { display: block; width: 100%; height: 100%; }
+.login-name { margin-bottom: 34px; font-size: 44px; text-align: center; }
+.login-form { display: flex; flex-direction: column; gap: 12px; }
+.login-form .setting-input { box-sizing: border-box; width: 100%; padding: 15px 16px; border-radius: 16px; font-size: 16px; }
+.login-form .primary-btn { margin: 4px 0 0; }
+.login-error { padding: 4px 0; font-size: 14px; text-align: center; color: #ff6b6b; }
+.login-rest { text-align: center; }
+.login-or { display: flex; align-items: center; gap: 12px; margin: 18px 0; font-size: 13px; color: var(--text-dim); }
+.login-or::before, .login-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.loading { display: grid; place-items: center; min-height: 100vh; background: var(--bg); }
+.loading .disc-spin { width: 72px; height: 72px; }

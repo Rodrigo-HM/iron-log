@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { currentWeight, monthlyWeight } from '../../domain/profile';
+import { CountUp } from '../CountUp';
 import { LogWeight } from '../profile/LogWeight';
 import { one } from '../profile/WeightChart';
 
@@ -32,7 +33,7 @@ export function WeightCard({ settings, today, onChange, onOpen }) {
       <div className="home-title"><h2>Tu peso</h2></div>
       <div className="home-card home-weight">
         <button className="home-weight-now" aria-label="Ver tu peso en Perfil" onClick={onOpen}>
-          <span>{kg ? <><b>{one(Number(kg))}</b> kg</> : 'Sin apuntar'}{when && <small>{when}</small>}</span>
+          <span>{kg ? <><b><CountUp value={Number(kg)} format={one} /></b> kg</> : 'Sin apuntar'}{when && <small>{when}</small>}</span>
           {months.length > 1 && <MonthLine months={months} />}
         </button>
         <button className="home-plus" aria-label="Apuntar peso" onClick={() => setLogging(true)}>+</button>

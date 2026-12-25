@@ -54,10 +54,11 @@ export const ExitQuiz = ({ onClick }) => <button className="round-btn clear" ari
 export function Quiz({ hidden, onDone, onBack, onExit }) {
   const [a, setA] = useState({ level: null, days: null, focus: null, weak: null, phase: null, avoid: [] });
   const [step, setStep] = useState(0);
+  const [backing, setBacking] = useState(false); // la pregunta entra por el lado al que se va
   const set = (part) => setA({ ...a, ...part });
   const steps = STEPS[a.level] ?? STEPS.old;
   const now = steps[step];
-  const back = () => (step ? setStep(step - 1) : onBack());
+  const back = () => { setBacking(true); if (step) setStep(step - 1); else onBack(); };
   useBack(true, back);
 
   // Lo que ya tiene prioridad no se ofrece como débil; si cambia los días o la prioridad, se queda lo que siga valiendo.
@@ -70,6 +71,7 @@ export function Quiz({ hidden, onDone, onBack, onExit }) {
   const ready = { level: a.level, days: a.days && a.focus, phase: a.phase && (!asksWeak || weak), avoid: true }[now];
   const last = step === steps.length - 1;
   const next = () => {
+    setBacking(false);
     if (!last) { setStep(step + 1); return; }
     const old = a.level === 'old';
     onDone({ level: a.level, days: a.days, focus, weak: old ? weak ?? [] : [], phase: a.level === 'new' || a.phase === 'unknown' ? null : a.phase, avoid: old ? a.avoid : [] });
@@ -82,7 +84,7 @@ export function Quiz({ hidden, onDone, onBack, onExit }) {
       right={<ExitQuiz onClick={onExit} />}
       footer={<button className="big-btn" disabled={!ready} onClick={next}>{last ? 'Ver mi rutina' : 'Siguiente'}</button>}
     >
-      <div className="quiz" key={now}>
+      <div className={`quiz ${backing ? 'back' : ''}`} key={now}>
         {now === 'level' && (
           <>
             <h2>¿Cuánto llevas entrenando con pesas?</h2>

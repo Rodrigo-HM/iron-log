@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Burst } from './Burst';
+import { CountUp } from './CountUp';
 import { CheckInForm } from './CheckInForm';
 import { cleanCheckin } from '../domain/checkin';
 import { isSessionPending, saveDiary } from '../adapters/storage';
@@ -12,6 +14,8 @@ function fmtTime(sec) {
   const s = sec % 60;
   return h ? `${h}h ${String(m).padStart(2, '0')}min` : `${m}:${String(s).padStart(2, '0')}`;
 }
+
+const whole = (n) => String(Math.round(n));
 
 /** ¿Ya está en la nube? Se mira cada segundo (lo sube App en segundo plano). */
 export function useUploaded(date, workoutId) {
@@ -48,6 +52,7 @@ export function SessionDone({ data, sessions, onExit, publish }) {
     return { total, count, name: MONTHS[Number(ym.slice(5, 7)) - 1] };
   }, [sessions, todo, data.totalVolume]);
 
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, []); // se viene de «Guardar sesión», abajo del todo
   const answer = cleanCheckin(values);
 
   const handleSaveDiary = async () => {
@@ -61,7 +66,7 @@ export function SessionDone({ data, sessions, onExit, publish }) {
   return (
     <div className="page done-page">
       <div className="done-hero">
-        <div className="done-check">✓</div>
+        <div className="done-check">✓{data.prs.length > 0 && <Burst />}</div>
         <div className="done-title">¡Entreno completado!</div>
         <div className="done-sub">{todo.dayName}</div>
         <div className={`done-status ${uploaded ? 'ok' : ''}`}>
@@ -83,20 +88,20 @@ export function SessionDone({ data, sessions, onExit, publish }) {
         {data.durationSeconds !== null && data.durationSeconds !== undefined && (
           <div className="summary-stat">
             <span className="summary-stat-label">Duración</span>
-            <span className="summary-stat-value">{fmtTime(data.durationSeconds)}</span>
+            <span className="summary-stat-value"><CountUp from={0} value={data.durationSeconds} format={s => fmtTime(Math.round(s))} /></span>
           </div>
         )}
         <div className="summary-stat">
           <span className="summary-stat-label">Volumen</span>
-          <span className="summary-stat-value">{data.totalVolume.toLocaleString('es-ES')} <small>kg</small></span>
+          <span className="summary-stat-value"><CountUp from={0} value={data.totalVolume} format={kg => (kg === data.totalVolume ? kg : Math.round(kg)).toLocaleString('es-ES')} /> <small>kg</small></span>
         </div>
         <div className="summary-stat">
           <span className="summary-stat-label">Series</span>
-          <span className="summary-stat-value">{data.totalSets}</span>
+          <span className="summary-stat-value"><CountUp from={0} value={data.totalSets} format={whole} /></span>
         </div>
         <div className="summary-stat">
           <span className="summary-stat-label">Reps totales</span>
-          <span className="summary-stat-value">{data.totalReps}</span>
+          <span className="summary-stat-value"><CountUp from={0} value={data.totalReps} format={whole} /></span>
         </div>
       </div>
 
@@ -104,7 +109,7 @@ export function SessionDone({ data, sessions, onExit, publish }) {
         <div className="summary-prs">
           <div className="summary-prs-title">🏆 Récords nuevos</div>
           {data.prs.map((pr, i) => (
-            <div key={i} className="summary-pr">
+            <div key={i} className="summary-pr" style={{ '--i': i }}>
               <span className="summary-pr-name">{pr.name}</span>
               <span className="summary-pr-value">{pr.type === 'weight' ? `${pr.value} kg` : `${pr.value} reps`}</span>
             </div>

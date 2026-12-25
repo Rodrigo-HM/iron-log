@@ -1,6 +1,7 @@
-import { useContext, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBack } from '../../hooks/useBack';
+import { SHEET_OUT, useExit } from '../../hooks/useExit';
 import { useSheet } from '../../hooks/useSheet';
 import { plain, searchExercises, similarExercises } from '../../domain/exercise-library';
 import { guideFor } from '../../domain/exercise-guide';
@@ -25,6 +26,8 @@ export function ExercisePicker({ title, like, suggested = [], exclude = [], onSe
   const [form, setForm] = useState(null); // { start, editing? }: creando o cambiando uno propio
   const mine = shownOwn(useContext(OwnExercises).own);
   const { panel, head } = useSheet(onCancel);
+  const back = useRef(null);
+  useExit(back, ...SHEET_OUT);
   useBack(true, onCancel);
   const [all, setAll] = useState(false);
   const groups = suggested.filter(g => g.items.length);
@@ -51,7 +54,7 @@ export function ExercisePicker({ title, like, suggested = [], exclude = [], onSe
   );
 
   return createPortal(
-    <div className="picker-overlay" onClick={onCancel}>
+    <div className="picker-overlay" ref={back} onClick={onCancel}>
       <div className="picker-sheet" ref={panel} onClick={e => e.stopPropagation()}>
         <div className="sheet-head" {...head}>
           <div className="sheet-grip" />
