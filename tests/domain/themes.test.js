@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { DEFAULT_THEME, THEMES, themeById, themeVars } from '../../src/domain/themes';
+import { AVATARS, CLUB_VARS, DEFAULT_THEME, THEMES, themeById, themeVars } from '../../src/domain/themes';
 
 const lum = (hex) => {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -42,6 +42,13 @@ describe('colores de la app', () => {
       expect(contrast('#ffffff', t.accent), t.id).toBeGreaterThanOrEqual(3);
       expect(contrast(t.accent, '#0a0a0a'), t.id).toBeGreaterThanOrEqual(4);
     }
+  });
+
+  it('en el Club se lee bien, y los círculos de los nombres también', () => {
+    expect(contrast(CLUB_VARS['--text-dim'], CLUB_VARS['--surface'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#0a0a0a', CLUB_VARS['--accent'])).toBeGreaterThanOrEqual(7);
+    expect(CLUB_VARS['--bg']).not.toBe('#0a0a0a');
+    for (const color of AVATARS) expect(contrast('#0a0a0a', color), color).toBeGreaterThanOrEqual(7);
   });
 
   it('nadie escribe el naranja a mano: solo themes.js y el arranque de styles.css', () => {

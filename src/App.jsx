@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { Header } from './components/Header';
 import { TabBar } from './components/TabBar';
@@ -11,6 +11,9 @@ import { HistoryView } from './views/HistoryView';
 import { ProfileView } from './views/ProfileView';
 import { RoutinesView } from './views/RoutinesView';
 import { ReceivedRoutine } from './components/routine/ReceivedRoutine';
+import { FriendLink } from './components/club/FriendLink';
+import { useClub } from './components/club/useClub';
+import { ClubView } from './views/ClubView';
 import { LoginView } from './views/LoginView';
 import { SpotifyMiniPlayer } from './components/SpotifyMiniPlayer';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -20,9 +23,9 @@ import { deloadWeek } from './domain/deload';
 import { DiaryTodoCard } from './components/DiaryTodo';
 import { handleAuthCallback, isLoggedIn as spotifyLogged } from './adapters/spotify';
 import { onUser } from './adapters/auth';
-import { closeShare, onShareOpened, openedShare } from './adapters/share';
+import { closeLink, onLinkOpened, openedLink } from './adapters/links';
 import { isOn, lastScreen, rememberScreen } from './adapters/preferences';
-import { chooseTheme, currentTheme } from './adapters/theme';
+import { chooseTheme, currentTheme, paintSide } from './adapters/theme';
 import {
   getAllSessions,
   getSettings,
@@ -83,21 +86,26 @@ const Loading = () => (
 /** Quién ha entrado. Cada cuenta tiene su propia pantalla (`key`): al cambiar no queda nada de la anterior. */
 export default function App() {
   const [user, setUser] = useState(undefined);
-  const [share, setShare] = useState(openedShare); // rutina de un enlace, por ver
+  // Códigos de los enlaces abiertos y aún por ver: de una rutina y de un amigo.
+  const [links, setLinks] = useState(() => ({ rutina: openedLink('rutina'), amigo: openedLink('amigo') }));
+  const setLink = (kind, code) => setLinks(all => ({ ...all, [kind]: code }));
 
   useEffect(() => {
     handleAuthCallback();
     return onUser(setUser);
   }, []);
-  useEffect(() => onShareOpened(setShare), []);
+  useEffect(() => {
+    const off = ['rutina', 'amigo'].map(kind => onLinkOpened(kind, code => setLink(kind, code)));
+    return () => off.forEach(stop => stop());
+  }, []);
   useEffect(() => { if (user === null) publishWatchMenu(null, null); }, [user]);
 
   if (user === undefined) return <Loading />;
-  if (user === null) return <LoginView shared={!!share} />;
-  return <Main key={user.id} user={user} share={share} onShareClosed={() => { closeShare(); setShare(null); }} />;
+  if (user === null) return <LoginView opened={links.rutina ? 'rutina' : links.amigo ? 'amigo' : null} />;
+  return <Main key={user.id} user={user} links={links} onLinkClosed={kind => { closeLink(kind); setLink(kind, null); }} />;
 }
 
-function Main({ user, share, onShareClosed }) {
+function Main({ user, links, onLinkClosed }) {
   const [tab, setTab] = useState(() => lastScreen().tab);
   const [sessionDayIndex, setSessionDayIndex] = useState(() => lastScreen().day);
   const [theme, setTheme] = useState(() => currentTheme());
@@ -118,6 +126,9 @@ function Main({ user, share, onShareClosed }) {
   const { toast, showToast, hideToast } = useToast();
   const coach = useCoachMessages();
   const coachChat = useCoachChat(coach.refresh);
+  const club = useClub();
+  const [side, setSide] = useState('log'); // siempre se abre en entrenar
+  const [clubTab, setClubTab] = useState('friends');
   const [coachStart, setCoachStart] = useState('read');
   const deload = deloadWeek(coach.messages); // semana de descarga aceptada, o null
   const showToastRef = useRef(showToast);
@@ -322,7 +333,17 @@ function Main({ user, share, onShareClosed }) {
     setTheme(currentTheme());
   };
 
+  const goSide = (to) => { setSide(to); setClubTab('friends'); window.scrollTo(0, 0); };
+  const handleClubSwitch = async () => {
+    try {
+      const me = await club.refresh();
+      if (me) await club.save({ active: !club.on });
+      else goSide('club'); // lo primero, crear el perfil
+    } catch { showToast('No se ha podido: mira la conexión y prueba otra vez'); }
+  };
+
   const handleTabChange = (newTab) => {
+    setSide('log');
     setProgressStart({});
     setRoutinesStart(null);
     window.scrollTo(0, 0);
@@ -345,6 +366,7 @@ function Main({ user, share, onShareClosed }) {
       showToast('Ya tienes un entreno en curso');
       return;
     }
+    setSide('log');
     setSessionDayIndex(dayIndex);
     setTab('session');
     rememberScreen('session', dayIndex);
@@ -423,12 +445,16 @@ function Main({ user, share, onShareClosed }) {
 
   // Entrenando no hay barra: se sale con «← Atrás» o con el atrás del móvil, y el entreno sigue.
   const inSession = tab === 'session' && sessionDayIndex !== null && !!activeRoutine;
-  const inCoach = tab === 'coach';
+  // Entrenando no hay Club. Con él apagado solo se entra a crear el perfil.
+  const inClub = side === 'club' && !inSession && (club.on || !club.me);
+  const inCoach = tab === 'coach' && !inClub;
+  useLayoutEffect(() => { paintSide(inClub); return () => paintSide(false); }, [inClub, theme]);
   const handleOpenCoach = (start) => { setCoachStart(start); setTab('coach'); rememberScreen('coach'); };
-  const showRoutines = () => { onShareClosed(); handleTabChange('routines'); };
+  const showRoutines = () => { onLinkClosed('rutina'); handleTabChange('routines'); };
   // El atrás del móvil: de cualquier pantalla a Inicio, si no hay dentro nada abierto que cerrar antes.
   useBack(true, () => {
     if (inSession) handleBackFromSession();
+    else if (inClub) goSide('log');
     else if (tab !== 'home') handleTabChange('home');
   });
 
@@ -463,6 +489,8 @@ function Main({ user, share, onShareClosed }) {
         showToast={showToast}
       />
     );
+  } else if (inClub) {
+    currentView = <ClubView club={club} tab={clubTab} onLeave={() => goSide('log')} showToast={showToast} />;
   } else if (tab === 'home') {
     currentView = (
       <HomeView
@@ -518,6 +546,8 @@ function Main({ user, share, onShareClosed }) {
         onThemeChange={handleThemeChange}
         onSettingsChange={handleSettingsChange}
         onDataChange={refreshAll}
+        clubOn={club.on}
+        onClubSwitch={handleClubSwitch}
         showToast={showToast}
       />
     );
@@ -525,11 +555,11 @@ function Main({ user, share, onShareClosed }) {
 
   return (
     <>
-      {!inCoach && <Header />}
+      {!inCoach && <Header side={inClub ? 'club' : 'log'} onSide={club.on && !inSession ? goSide : null} />}
       {currentView}
       {inSession && spotifyEnabled && spotifyLogged() && <SpotifyMiniPlayer />}
-      {!inSession && !inCoach && (
-        <TabBar active={tab} onChange={handleTabChange}>
+      {!inSession && !inCoach && !(inClub && !club.me) && (
+        <TabBar club={inClub} active={inClub ? clubTab : tab} onChange={inClub ? setClubTab : handleTabChange}>
           <WorkoutDisc
             days={activeRoutine?.days ?? []}
             dayIndex={nextDayIndex}
@@ -540,13 +570,23 @@ function Main({ user, share, onShareClosed }) {
           />
         </TabBar>
       )}
-      {share && (
+      {links.rutina && (
         <ReceivedRoutine
-          key={share}
-          token={share}
+          key={links.rutina}
+          token={links.rutina}
           onCopied={() => { showRoutines(); showToast('Copiada a tus rutinas ✓'); refreshRoutines().catch(() => {}); }}
           onRoutines={showRoutines}
-          onClose={onShareClosed}
+          onClose={() => onLinkClosed('rutina')}
+          showToast={showToast}
+        />
+      )}
+      {links.amigo && (
+        <FriendLink
+          key={links.amigo}
+          code={links.amigo}
+          club={club}
+          onFriends={() => { onLinkClosed('amigo'); setTab('home'); goSide('club'); }}
+          onClose={() => onLinkClosed('amigo')}
           showToast={showToast}
         />
       )}

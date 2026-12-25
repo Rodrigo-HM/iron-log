@@ -2,29 +2,8 @@
 // de la rutina y solo la enseña a quien tiene cuenta y el enlace.
 
 import { packRoutine } from '../domain/share';
-import { call, linkTo, sendLink, tokenInLink } from './links';
+import { call, linkTo, sendLink } from './links';
 import { supabase } from './supabase';
-
-// Mientras esta pestaña siga abierta: entrar con Google sale de la página y vuelve sin el enlace.
-const OPENED = 'iron_log_shared_routine';
-
-/** Código de la rutina que se ha abierto con un enlace y aún no se ha cerrado, o null. */
-export function openedShare() {
-  const token = tokenInLink('rutina');
-  if (token) {
-    sessionStorage.setItem(OPENED, token);
-    window.history.replaceState(null, '', window.location.pathname);
-  }
-  return sessionStorage.getItem(OPENED);
-}
-export const closeShare = () => sessionStorage.removeItem(OPENED);
-
-/** Avisa si se abre otro enlace con la app ya abierta. Devuelve cómo dejar de escuchar. */
-export function onShareOpened(fn) {
-  const check = () => { if (tokenInLink('rutina')) fn(openedShare()); };
-  window.addEventListener('hashchange', check);
-  return () => window.removeEventListener('hashchange', check);
-}
 
 /** La rutina del enlace, o null si ya no vale. */
 export const readShare = async (token) => packRoutine(await call('shared_routine', { p_token: token }));

@@ -396,6 +396,13 @@ export function saveAppCache(data) {
   } catch {}
 }
 
+/** Tu perfil del Club, para saber sin red si está encendido. undefined: aún no se sabe; null: no tienes. */
+const CLUB_KEY = 'iron_log_club';
+export const saveClubCache = (me) => { try { localStorage.setItem(CLUB_KEY, JSON.stringify(me)); } catch {} };
+export function loadClubCache() {
+  try { return JSON.parse(localStorage.getItem(CLUB_KEY) ?? undefined); } catch { return undefined; }
+}
+
 export function loadAppCache() {
   try {
     const raw = localStorage.getItem(APP_CACHE_KEY);
@@ -542,4 +549,4 @@ export async function markCoachChatRead(ids) {
 /** Lo que aún no está en la cuenta: no se puede perder. */
 export const UNSENT = [PENDING_SESSIONS_KEY, PENDING_CHECKINS_KEY, DIARY_TODO_KEY, ACTIVE_SESSION_KEY];
 /** Copias de lo que ya está en la cuenta. */
-export const LOCAL_COPIES = [APP_CACHE_KEY, COACH_CACHE_KEY, COACH_CHAT_KEY];
+export const LOCAL_COPIES = [APP_CACHE_KEY, COACH_CACHE_KEY, COACH_CHAT_KEY, CLUB_KEY];

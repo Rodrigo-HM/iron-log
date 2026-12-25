@@ -25,7 +25,7 @@ select 'Reglas abiertas a todo el mundo', coalesce('MAL: ' || string_agg(tablena
 from pg_policies
 where schemaname = 'public' and permissive = 'PERMISSIVE' and (btrim(qual, '() ') = 'true' or btrim(with_check, '() ') = 'true')
 union all
--- Las del entrenador piden su token y las de invitar y compartir miran quién llama; cualquier otra con permisos de administrador sobra.
+-- Las del entrenador piden su token y las de invitar, compartir y el Club miran quién llama; cualquier otra con permisos de administrador sobra.
 select 'Funciones con permisos de administrador a la vista', coalesce('REVISAR: ' || string_agg(proname, ', '), 'BIEN')
 from pg_proc
 where pronamespace = 'public'::regnamespace and prosecdef and prorettype <> 'trigger'::regtype
@@ -34,7 +34,9 @@ where pronamespace = 'public'::regnamespace and prosecdef and prorettype <> 'tri
                       'coach_routines', 'coach_update_routine_days',
                       'has_coach', 'coach_chat_list', 'coach_chat_answer',
                       'can_invite', 'create_invite', 'list_invites', 'cancel_invite', 'claim_invite', 'invite_usage',
-                      'share_routine', 'shared_routine')
+                      'share_routine', 'shared_routine',
+                      'club_me', 'club_save', 'club_delete', 'club_list', 'club_peek', 'club_ask', 'club_accept',
+                      'club_remove', 'club_block', 'club_block_list', 'club_unblock')
 union all
 select 'Funciones de administrador sin ruta fija', coalesce('REVISAR: ' || string_agg(proname, ', '), 'BIEN')
 from pg_proc

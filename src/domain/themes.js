@@ -20,6 +20,15 @@ export const THEMES = [
 
 export const themeById = (id) => THEMES.find(t => t.id === id) ?? THEMES.find(t => t.id === DEFAULT_THEME);
 
+/** El Club, en gris y blanco para que se note que es otro lado. No cambia con el color elegido. */
+export const CLUB_VARS = {
+  '--bg': '#1d1d20', '--surface': '#2a2a2e', '--surface-2': '#38383d', '--border': '#434349',
+  '--accent': '#f5f5f5', '--accent-rgb': '245, 245, 245', '--accent-dim': '#d4d4d4',
+  '--text-dim': '#b0b0b0', '--text-faint': '#9a9a9f',
+};
+/** Círculos con la inicial de cada persona del Club. */
+export const AVATARS = ['#f0a6c8', '#9cc9f5', '#f5d38a', '#a8e0c0', '#c9b5f5', '#f5b49c'];
+
 const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ');
 
 /** Variables de styles.css que cambian con el color. */
