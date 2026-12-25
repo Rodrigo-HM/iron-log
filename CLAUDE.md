@@ -16,7 +16,7 @@ App PWA de tracking de gimnasio. Diseñada para usarse desde el móvil añadida 
 ## Supabase
 - **Project URL:** `https://gjyfttaymjefvzulrbia.supabase.co`
 - **Región:** EU West (Ireland)
-- **Tablas:** `sessions`, `settings`, `routines`, `coach_messages`, `coach_chat`
+- **Tablas:** `sessions`, `settings`, `routines`, `coach_messages`, `coach_chat`, `shared_routines`
 - **Auth:** email/contraseña con RLS activado — cada usuario solo ve sus propios datos
 - **Keys:** en `src/adapters/supabase.js` (publishable key, segura para el frontend con RLS)
 
@@ -44,6 +44,7 @@ src/
     swap.js          con el entreno en marcha: hacer otro ejercicio, dejarlo para luego, saltarlo o añadir uno
     correct.js       corregir un entreno ya guardado: borrador, qué ha cambiado, cómo cambia el próximo objetivo y qué se pierde al borrarlo
     routine.js       editar la rutina: tipos, reps, series, qué se puede guardar, series por músculo y lo que dura un día
+    share.js         compartir una rutina: qué campos viajan y qué se acepta de lo que llega
     plans.js         catálogo de rutinas y cuál recomendar según el cuestionario (`advise`)
     watchBrain.js · watchSteps.js         entreno del reloj (también con la app cerrada: dist/watch-brain.js)
     backup.js        copias: qué archivo vale, qué se pregunta y qué se añade, cambia o borra
@@ -55,6 +56,7 @@ src/
   adapters/    lo de fuera, un archivo por cada cosa
     supabase.js (cliente) · auth.js (cuenta) · storage.js (entrenos, rutinas, ajustes, diario, mensajes)
     account.js (de quién es lo guardado en este móvil: al cambiar de cuenta se borran las copias y lo que falte por subir espera a su dueño)
+    links.js (enlaces que se mandan) · invites.js (invitaciones) · share.js (rutinas por enlace)
     voice.js (dictar con el reconocimiento de voz del móvil, VoicePlugin.java) ·
     backup.js (exportar e importar) · saveFile.js (guardar un archivo en Descargas)
     preferences.js (interruptores, color y última pantalla, solo en este móvil) · theme.js (pinta el color)
@@ -73,7 +75,7 @@ src/
     components/OptionsSheet.jsx · ConfirmModal.jsx   panel con opciones explicadas y pregunta antes de borrar
     components/Sheet.jsx · Wheel.jsx   panel que sube desde abajo (hooks/useSheet.js: se cierra arrastrando y el fondo no se mueve) y rueda para elegir números
     components/FullPage.jsx   pantalla que tapa cabecera y barra: cuestionario, detalle y editor de rutinas
-    components/routine/   piezas de Rutinas: Quiz (cuestionario), RoutineDetail, RoutineEditor y ExerciseSheet (un ejercicio), biblioteca y campos
+    components/routine/   piezas de Rutinas: Quiz (cuestionario), RoutineDetail, RoutineEditor, ExerciseSheet (un ejercicio), ShareRoutine y ReceivedRoutine (mandar y recibir por enlace), biblioteca y campos
 android/       app del móvil (app) y del reloj (wear)
 tests/         domain · adapters · app (la app entera) · fakes (Supabase y Android de mentira)
 ```
@@ -121,6 +123,7 @@ cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # móvi
 - La secuencia de días es automática: el día siguiente al último registrado (circular)
 - `workoutId` en sessions = índice del día dentro de la rutina (0-based)
 - Cambiar ejercicios entrenando (`domain/swap.js`) solo toca el entreno de hoy; la rutina cambia si al terminar elige «Siempre» (`keepInRoutine`). El ejercicio lleva su definición (`def`): la de un ejercicio del entreno se pide siempre con `defOf` (`watchSteps.js`), nunca por posición. Un ejercicio dejado con menos de la mitad se guarda con `cut`: suma al músculo, pero no a su historial
+- **Compartir por enlace** (`#rutina=…`, `supabase/compartir.sql`): la base de datos guarda una copia de la rutina al crear el enlace y solo la huella del código. Viajan solo los campos de `domain/share.js`, y lo que llega pasa por el mismo filtro: un campo nuevo de la rutina no se comparte hasta que se añada ahí. La copia llega sin activar y con `received` en sus días
 - Corregir un entreno pasado (Progreso → un día → «Corregir este entreno») nunca toca la rutina. Se cambia por su `id` (`saveSession`) y sin red espera en el móvil; borrarlo pide red. En `HistoryView` se corrige el entreno guardado, no el de nombres unidos (`joinRenamed`)
 - `WORKOUTS` en `domain/workouts.js` es la rutina de ejemplo del catálogo
 - **Catálogo** (`domain/plans.js`): cada rutina son días con 'Ejercicio series'; las reps salen de la biblioteca. Al usar una se guarda una copia en `routines`; de cuál salió se sabe por el nombre (`planOf`). Las pruebas recorren todas las respuestas del cuestionario: ningún músculo sin trabajar y ningún día de más de 75 min. Los motivos, en el repo entrenador (`investigacion/2026-12-25-rutinas-y-cuestionario.md`)

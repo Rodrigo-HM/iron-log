@@ -10,6 +10,7 @@ import { SessionView } from './views/SessionView';
 import { HistoryView } from './views/HistoryView';
 import { ProfileView } from './views/ProfileView';
 import { RoutinesView } from './views/RoutinesView';
+import { ReceivedRoutine } from './components/routine/ReceivedRoutine';
 import { LoginView } from './views/LoginView';
 import { SpotifyMiniPlayer } from './components/SpotifyMiniPlayer';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -19,6 +20,7 @@ import { deloadWeek } from './domain/deload';
 import { DiaryTodoCard } from './components/DiaryTodo';
 import { handleAuthCallback, isLoggedIn as spotifyLogged } from './adapters/spotify';
 import { onUser } from './adapters/auth';
+import { closeShare, onShareOpened, openedShare } from './adapters/share';
 import { isOn, lastScreen, rememberScreen } from './adapters/preferences';
 import { chooseTheme, currentTheme } from './adapters/theme';
 import {
@@ -81,19 +83,21 @@ const Loading = () => (
 /** Quién ha entrado. Cada cuenta tiene su propia pantalla (`key`): al cambiar no queda nada de la anterior. */
 export default function App() {
   const [user, setUser] = useState(undefined);
+  const [share, setShare] = useState(openedShare); // rutina de un enlace, por ver
 
   useEffect(() => {
     handleAuthCallback();
     return onUser(setUser);
   }, []);
+  useEffect(() => onShareOpened(setShare), []);
   useEffect(() => { if (user === null) publishWatchMenu(null, null); }, [user]);
 
   if (user === undefined) return <Loading />;
-  if (user === null) return <LoginView />;
-  return <Main key={user.id} user={user} />;
+  if (user === null) return <LoginView shared={!!share} />;
+  return <Main key={user.id} user={user} share={share} onShareClosed={() => { closeShare(); setShare(null); }} />;
 }
 
-function Main({ user }) {
+function Main({ user, share, onShareClosed }) {
   const [tab, setTab] = useState(() => lastScreen().tab);
   const [sessionDayIndex, setSessionDayIndex] = useState(() => lastScreen().day);
   const [theme, setTheme] = useState(() => currentTheme());
@@ -421,6 +425,7 @@ function Main({ user }) {
   const inSession = tab === 'session' && sessionDayIndex !== null && !!activeRoutine;
   const inCoach = tab === 'coach';
   const handleOpenCoach = (start) => { setCoachStart(start); setTab('coach'); rememberScreen('coach'); };
+  const showRoutines = () => { onShareClosed(); handleTabChange('routines'); };
   // El atrás del móvil: de cualquier pantalla a Inicio, si no hay dentro nada abierto que cerrar antes.
   useBack(true, () => {
     if (inSession) handleBackFromSession();
@@ -534,6 +539,16 @@ function Main({ user }) {
             onPick={handleOpenWorkout}
           />
         </TabBar>
+      )}
+      {share && (
+        <ReceivedRoutine
+          key={share}
+          token={share}
+          onCopied={() => { showRoutines(); showToast('Copiada a tus rutinas ✓'); refreshRoutines().catch(() => {}); }}
+          onRoutines={showRoutines}
+          onClose={onShareClosed}
+          showToast={showToast}
+        />
       )}
       <Toast message={toast.message} show={toast.show} onHide={hideToast} />
     </>

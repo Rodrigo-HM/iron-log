@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { saveRoutine, deleteRoutine, setActiveRoutine } from '../adapters/storage';
 import { advise, catalog, planOf, planRoutine } from '../domain/plans';
 import { dayMinutes, emptyRoutine, freeName, sameDays } from '../domain/routine';
+import { wasReceived } from '../domain/share';
 import { Icon } from '../components/Icon';
 import { Quiz } from '../components/routine/Quiz';
 import { RoutineDetail } from '../components/routine/RoutineDetail';
@@ -15,6 +16,7 @@ const FILTERS = [
   { id: 'starter', label: 'Para empezar', ok: ({ plan }) => plan.starter },
 ];
 
+const originText = (r) => (planOf(r) ? 'Del catálogo' : wasReceived(r) ? 'Te la pasaron' : 'La creaste tú');
 const daysText = ({ days }) => `${days.length} ${days.length === 1 ? 'día' : 'días'}`;
 function minutesText({ days }) {
   const all = days.map(dayMinutes), [lo, hi] = [Math.min(...all), Math.max(...all)];
@@ -48,7 +50,7 @@ function Mine({ routines, activeId, onOpen, onEdit, onNew, onQuiz }) {
           <div className="set-group-box">
             {others.map(r => (
               <button key={r.id} className="line" onClick={() => onOpen(r)}>
-                <span className="line-label">{r.name}<small>{planOf(r) ? 'Del catálogo' : 'La creaste tú'} · {daysText(r)}</small></span>
+                <span className="line-label">{r.name}<small>{originText(r)} · {daysText(r)}</small></span>
                 <span className="line-next"><Icon name="next" size={18} /></span>
               </button>
             ))}
@@ -140,7 +142,7 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
       <RoutineDetail
         key={i} hidden={hidden} routine={routine} reasons={reasons} busy={busy} inUse={!!routine.id && routine.id === activeRoutineId}
         onUse={() => use(routine, answers)} onEdit={() => edit(routine)} onBack={pop}
-        onDelete={routine.id && (() => remove(routine.id))} onCatalog={answers && (() => home('catalog'))}
+        onDelete={routine.id && (() => remove(routine.id))} onCatalog={answers && (() => home('catalog'))} showToast={showToast}
       />
     );
   };
