@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useBack } from '../../hooks/useBack';
+import { ConfirmModal } from '../ConfirmModal';
 import { Sheet } from '../Sheet';
 import { Row } from './fields';
 import { parseJefitCSV } from '../../domain/jefit-import';
@@ -7,21 +8,6 @@ import { importQuestion, readBackup } from '../../domain/backup';
 import { addMissingSessions, exportAllData, importAllData } from '../../adapters/backup';
 import { saveTextFile } from '../../adapters/saveFile';
 import { clearAllSessions } from '../../adapters/storage';
-
-function ConfirmModal({ message, onConfirm, onCancel }) {
-  useBack(true, onCancel);
-  return (
-    <div className="deload-modal-overlay over-sheet" onClick={onCancel}>
-      <div className="deload-modal" onClick={e => e.stopPropagation()}>
-        <div className="deload-modal-text">{message}</div>
-        <div className="deload-modal-buttons">
-          <button className="secondary-btn" onClick={onCancel}>Cancelar</button>
-          <button className="secondary-btn danger-btn" onClick={onConfirm}>Borrar</button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function parseBackup(text) {
   let data;

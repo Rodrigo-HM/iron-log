@@ -2512,3 +2512,28 @@ form .login-note { margin: 0 0 4px; }
 .keep-change-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .keep-change-options button { min-height: 44px; background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim); font: inherit; font-size: 14px; cursor: pointer; }
 .keep-change-options .on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.15); color: var(--text); font-weight: 600; }
+
+/* ─── Corregir un entreno guardado (components/progress/CorrectSession.jsx) ─── */
+.month-correct { width: 100%; min-height: 44px; margin-top: 10px; border: 1px solid var(--border); border-radius: 12px; background: none; color: var(--accent); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.fix-card { margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.fix-card header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.fix-card h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }
+.fix-card h2 small { display: block; font-size: 13px; font-weight: 500; color: #a8a8a8; }
+.fix-card header button { flex: none; width: 44px; height: 44px; margin-right: -10px; border: none; background: none; color: #a8a8a8; font-size: 22px; cursor: pointer; }
+.fix-set { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; width: 100%; min-height: 44px; padding: 0; border: none; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; font-variant-numeric: tabular-nums; cursor: pointer; }
+.fix-set span, .fix-set small { font-size: 14px; color: #a8a8a8; }
+.fix-set b { font-size: 15px; font-weight: 600; }
+.fix-set.changed b { color: var(--accent); }
+.fix-open { padding: 10px 0 2px; border-top: 1px solid var(--border); }
+.fix-open .set-row { grid-template-columns: 24px 1fr 1fr 44px; }
+.fix-open .set-effort-row { padding: 10px 0 0; }
+.fix-open .effort-selector { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; margin: 0; }
+.fix-open .effort-btn { min-height: 44px; padding: 4px 0; font-size: 12px; justify-content: center; }
+.fix-same { width: 100%; min-height: 44px; margin-top: 4px; border: 1px solid var(--accent); border-radius: 10px; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.fix-remove { width: 100%; min-height: 44px; border: none; background: none; color: #ff6b6b; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.fix-next { margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; background: rgba(var(--accent-rgb), 0.12); font-size: 14px; line-height: 1.45; color: #cfcfcf; }
+.fix-next b { color: var(--text); }
+.fix-add { width: 100%; min-height: 48px; margin: 2px 0 8px; border: 1px dashed #4a4a4a; border-radius: 12px; background: none; color: var(--accent); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.sheet-done[aria-disabled='true'] { opacity: 0.4; }
+.change-option.danger b { color: #ff6b6b; }
+.confirm-title { display: block; margin-bottom: 8px; font-size: 17px; line-height: 1.35; }

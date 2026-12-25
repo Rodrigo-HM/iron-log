@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
+import { CorrectSession } from '../components/progress/CorrectSession';
 import { ExerciseDetail } from '../components/progress/ExerciseDetail';
 import { ExerciseRow, FormerRow } from '../components/progress/ExerciseRow';
 import { MonthCard } from '../components/progress/MonthCard';
@@ -12,8 +13,8 @@ import { useBack } from '../hooks/useBack';
 const SHOWN = 5;
 const GOING = { up: ', avanza', same: ', sigue igual', down: ', baja' };
 
-/** El calendario y tus ejercicios. `start`: con qué lista o ejercicio se abre, si se llega desde un atajo de Inicio. */
-export function HistoryView({ sessions, routine, settings, start = {} }) {
+/** El calendario y tus ejercicios. `start`: con qué lista o ejercicio se abre, si se llega desde un atajo de Inicio. `onDelete` devuelve si lo ha borrado. */
+export function HistoryView({ sessions, routine, settings, start = {}, onCorrect, onDelete }) {
   const today = new Date().toISOString().slice(0, 10);
   const bodyWeight = parseFloat(settings?.bodyWeight) || 0;
   const joined = useMemo(() => joinRenamed(sessions, routine), [sessions, routine]);
@@ -22,6 +23,7 @@ export function HistoryView({ sessions, routine, settings, start = {} }) {
 
   const [month, setMonth] = useState(today.slice(0, 7));
   const [date, setDate] = useState(null); // el día abierto en el calendario
+  const [correcting, setCorrecting] = useState(null); // { session, name }: el entreno que se corrige
   const [day, setDay] = useState(null); // día de la rutina; null, todos
   const initial = rows.some(r => r.status !== 'new') ? 'up' : null; // quien empieza ve todos los suyos
   const [status, setStatus] = useState(start.status ?? initial); // null: estén como estén
@@ -111,6 +113,7 @@ export function HistoryView({ sessions, routine, settings, start = {} }) {
           <MonthCard
             sessions={joined} routine={routine} goal={settings?.weeklyGoal || 4} today={today} bodyWeight={bodyWeight}
             month={month} onMonth={setMonth} selected={date} onSelect={setDate}
+            onCorrect={(s, name) => setCorrecting({ session: sessions[joined.indexOf(s)], name })} // el guardado, sin nombres unidos
           />
           <h2>Tus ejercicios</h2>
         </>
@@ -130,6 +133,14 @@ export function HistoryView({ sessions, routine, settings, start = {} }) {
         </label>
       </div>
       {searching ? results() : list()}
+      {correcting && (
+        <CorrectSession
+          {...correcting} sessions={sessions} routine={routine} phase={settings?.phase} today={today}
+          onSave={s => { onCorrect(s); setCorrecting(null); }}
+          onDelete={async s => { const ok = await onDelete(s); if (ok) { setCorrecting(null); setDate(null); } return ok; }}
+          onClose={() => setCorrecting(null)}
+        />
+      )}
     </div>
   );
 }

@@ -33,6 +33,7 @@ import {
   flushPendingCheckins,
   flushPendingSessions,
   queuePendingSession,
+  deleteSession,
   withPendingSessions,
   withTimeout,
   loadPendingSessions,
@@ -47,6 +48,7 @@ import { refreshPushSubscription } from './adapters/webPush';
 import { clearWatch, onWatchAction, publishWatchMenu, takeWatchStart } from './adapters/watch';
 import { buildWatchMenu, dayContext, importWatchActions, mergeSaved } from './domain/watchBrain';
 import { mainExerciseDone } from './domain/checkin';
+import { sameSession } from './domain/session';
 import { keepInRoutine } from './domain/swap';
 
 /** Ajustes que influyen en los pesos y los avisos (src/domain/watchBrain.js). */
@@ -372,6 +374,29 @@ function Main({ user }) {
     }
   };
 
+  // Corregir o borrar un entreno de otro día, desde Progreso.
+  const handleCorrectSession = (session) => {
+    handleSaveSession(session, null, { stay: true });
+    showToast('Entreno corregido ✓');
+  };
+  const handleDeleteSession = async (session) => {
+    try {
+      await withTimeout(deleteSession(session), 25000);
+    } catch (err) {
+      console.error(err);
+      showToast('Sin conexión: el entreno no se ha borrado');
+      return false;
+    }
+    setSessions(prev => {
+      const next = prev.filter(s => !sameSession(s, session));
+      saveAppCache({ sessions: next, routines: routinesRef.current, settings: settingsRef.current });
+      return next;
+    });
+    showToast('Entreno borrado');
+    refreshSessions().catch(() => {});
+    return true;
+  };
+
   // «Siempre» al terminar un entreno con ejercicios cambiados. Se parte de la rutina
   // de la nube: el entrenador ha podido cambiarla con la app abierta.
   const handleKeepChanges = async (dayIndex, changes) => {
@@ -464,7 +489,7 @@ function Main({ user }) {
       />
     );
   } else if (tab === 'history') {
-    currentView = <HistoryView sessions={sessions} routine={activeRoutine} settings={settings} start={progressStart} />;
+    currentView = <HistoryView sessions={sessions} routine={activeRoutine} settings={settings} start={progressStart} onCorrect={handleCorrectSession} onDelete={handleDeleteSession} />;
   } else if (tab === 'routines') {
     currentView = (
       <RoutinesView

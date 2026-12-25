@@ -56,8 +56,8 @@ export function PrevNote({ history, setup, onKeep }) {
   );
 }
 
-export function NoteField({ value, onChange }) {
-  const [open, setOpen] = useState(!!value);
+export function NoteField({ value, onChange, startOpen = false }) {
+  const [open, setOpen] = useState(!!value || startOpen);
   const [draft, setDraft] = useState(value);
   useEffect(() => { setDraft(value); if (value) setOpen(true); }, [value]);
   if (!open) {

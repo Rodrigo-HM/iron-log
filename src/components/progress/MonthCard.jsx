@@ -16,7 +16,7 @@ const move = (month, n) => {
 };
 
 /** Lo que se hizo en un entreno, con una flecha por ejercicio: de ahí sale el color del día. */
-function Session({ session, name, sessions, bodyWeight }) {
+function Session({ session, name, sessions, bodyWeight, onCorrect }) {
   const changes = sessionChanges(session, sessions, { bodyWeight });
   return (
     <div className="month-session">
@@ -42,12 +42,13 @@ function Session({ session, name, sessions, bodyWeight }) {
           </div>
         );
       })}
+      <button className="month-correct" onClick={onCorrect}>Corregir este entreno</button>
     </div>
   );
 }
 
 /** El mes: qué se entrenó cada día, cómo fue (la raya) y cuántos entrenos lleva cada semana. */
-export function MonthCard({ sessions, routine, goal, today, bodyWeight, month, onMonth, selected, onSelect }) {
+export function MonthCard({ sessions, routine, goal, today, bodyWeight, month, onMonth, selected, onSelect, onCorrect }) {
   const { weeks, trainings } = useMemo(
     () => monthCalendar(sessions, routine, { month, goal, today, bodyWeight }),
     [sessions, routine, month, goal, today, bodyWeight],
@@ -91,7 +92,7 @@ export function MonthCard({ sessions, routine, goal, today, bodyWeight, month, o
           {Object.entries(MARKS).map(([key, text]) => <span key={key}><i className={`going ${key}`} />{text}</span>)}
           {days.some(d => d.deload) && <span><i className="going deload" />Descarga</span>}
         </div>
-        {open?.sessions.map((s, i) => <Session key={i} session={s} name={open.names[i]} sessions={sessions} bodyWeight={bodyWeight} />)}
+        {open?.sessions.map((s, i) => <Session key={i} session={s} name={open.names[i]} sessions={sessions} bodyWeight={bodyWeight} onCorrect={() => onCorrect(s, open.names[i])} />)}
       </div>
     </section>
   );

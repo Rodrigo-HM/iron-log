@@ -96,3 +96,39 @@ describe('rutinas y ajustes', () => {
     expect((await storage.getSettings()).profile).toEqual(profile);
   });
 });
+
+describe('corregir y borrar un entreno de otro día', () => {
+  it('uno que ya está en la nube se corrige por su número, aunque ese día haya dos', async () => {
+    resetDb({ sessions: [
+      { date: '2026-06-08', workout_id: null, exercises: [], checkin: null },
+      { date: '2026-06-08', workout_id: null, exercises: [], checkin: { sueno: 'mal' } },
+    ] });
+    const [, second] = await storage.readSessions();
+    storage.queuePendingSession({ ...second, exercises: one().exercises });
+    expect(storage.withPendingSessions(await storage.readSessions())).toHaveLength(2);
+    expect(await storage.flushPendingSessions()).toBe(0);
+    expect(rows().map(r => r.exercises.length)).toEqual([0, 1]);
+    expect(rows()[1].checkin).toEqual({ sueno: 'mal' });
+  });
+  it('borrar se lleva el entreno, y lo que esperaba en el móvil no lo devuelve', async () => {
+    await storage.saveSession(one());
+    await storage.saveSession(session('2026-06-10', 1, { Curl: [[20, 10, 'hard']] }));
+    const target = (await storage.readSessions()).find(s => s.date === '2026-06-08');
+    storage.addDiaryTodo({ date: '2026-06-08', workoutId: 0 });
+    db.offline = true;
+    storage.queuePendingSession({ ...target, durationSeconds: 5 });
+    await expect(storage.deleteSession(target)).rejects.toThrow();
+    expect(storage.loadPendingSessions()).toHaveLength(1); // sin red no se pierde nada
+    db.offline = false;
+    await storage.deleteSession(target);
+    expect(rows().map(r => r.date)).toEqual(['2026-06-10']);
+    expect([storage.loadPendingSessions(), storage.loadDiaryTodos()]).toEqual([[], []]);
+    await storage.flushPendingSessions();
+    expect(rows()).toHaveLength(1);
+  });
+  it('uno que aún no se había subido también se borra', async () => {
+    storage.queuePendingSession(one());
+    await storage.deleteSession(storage.loadPendingSessions()[0]);
+    expect([rows(), storage.loadPendingSessions()]).toEqual([[], []]);
+  });
+});
