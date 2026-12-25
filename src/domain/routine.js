@@ -57,7 +57,6 @@ export function fillExercise(ex) {
 }
 
 export const setScheme = (ex, scheme) => fillExercise({ ...ex, scheme });
-export const setType = (ex, type) => setScheme({ ...ex, type }, null);
 
 /** Con top set, las series que se eligen son las back off. */
 const setsKey = (ex) => (ex.scheme === 'topback' ? 'backSets' : 'sets');
@@ -71,11 +70,10 @@ export function withOption(ex, key, value) {
 }
 
 /** Otro ejercicio en el mismo sitio: solo hereda la superserie. El salto de peso, las libras, el esfuerzo y el descanso eran del anterior. */
-export function replaceExercise(ex, picked) {
-  const def = picked.custom ? {} : picked;
+export function replaceExercise(ex, def) {
   return fillExercise({
     ...emptyExercise(),
-    name: picked.name,
+    name: def.name,
     type: def.type ?? 'compound',
     loadType: def.loadType ?? 'bar',
     sets: def.sets ?? 3,
@@ -84,6 +82,7 @@ export function replaceExercise(ex, picked) {
     topReps: def.topReps ?? null,
     backReps: def.backReps ?? null,
     backSets: def.backSets ?? null,
+    ...(def.muscle && !LIBRARY[def.name] ? { muscle: def.muscle, muscles: def.muscles ?? [] } : {}),
     ...(ex.supersetNext ? { supersetNext: true } : {}),
   });
 }
@@ -106,9 +105,12 @@ export const setsText = (ex) => (ex.scheme === 'topback'
 
 // ─── Día y rutina ────────────────────────────────────────────────────────
 
+/** Quién dice qué músculos trabaja: la lista de la app o, si es propio, él mismo. */
+const musclesOf = (ex) => LIBRARY[ex.name] ?? ex;
+
 /** "Pecho · Tríceps": primero los músculos principales de los ejercicios y luego los demás. */
 export function inferFocus(exercises) {
-  const defs = exercises.map(e => LIBRARY[e.name]).filter(Boolean);
+  const defs = exercises.map(musclesOf).filter(e => e?.muscle);
   return [...new Set([...defs.map(d => d.muscle), ...defs.flatMap(d => d.muscles ?? [])])].filter(Boolean).join(' · ');
 }
 
@@ -136,7 +138,7 @@ export function weeklySets(days) {
   const sum = {};
   const add = (muscle, n) => { sum[muscle] = (sum[muscle] ?? 0) + n; };
   for (const ex of days.flatMap(d => d.exercises)) {
-    const def = LIBRARY[ex.name];
+    const def = musclesOf(ex);
     const muscle = def?.muscle ?? groupOf(ex.name).split(' ')[0];
     if (muscle === 'Otros') continue;
     add(muscle, totalSets(ex));

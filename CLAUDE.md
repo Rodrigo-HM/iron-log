@@ -44,6 +44,7 @@ src/
     swap.js          con el entreno en marcha: hacer otro ejercicio, dejarlo para luego, saltarlo o añadir uno
     correct.js       corregir un entreno ya guardado: borrador, qué ha cambiado, cómo cambia el próximo objetivo y qué se pierde al borrarlo
     routine.js       editar la rutina: tipos, reps, series, qué se puede guardar, series por músculo y lo que dura un día
+    own.js           ejercicios propios: qué se puede guardar, cambiarles el nombre sin perder el historial y leer lo guardado con los datos de ahora
     share.js         compartir una rutina: qué campos viajan y qué se acepta de lo que llega
     club.js          el Club: nombre que vale, círculo con la inicial, amigos por grupos y qué se publica (`packPost`)
     plans.js         catálogo de rutinas y cuál recomendar según el cuestionario (`advise`)
@@ -132,7 +133,7 @@ cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # móvi
 - Corregir un entreno pasado (Progreso → un día → «Corregir este entreno») nunca toca la rutina. Se cambia por su `id` (`saveSession`) y sin red espera en el móvil; borrarlo pide red. En `HistoryView` se corrige el entreno guardado, no el de nombres unidos (`joinRenamed`)
 - `WORKOUTS` en `domain/workouts.js` es la rutina de ejemplo del catálogo
 - **Catálogo** (`domain/plans.js`): cada rutina son días con 'Ejercicio series'; las reps salen de la biblioteca. Al usar una se guarda una copia en `routines`; de cuál salió se sabe por el nombre (`planOf`). Las pruebas recorren todas las respuestas del cuestionario: ningún músculo sin trabajar y ningún día de más de 75 min. Los motivos, en el repo entrenador (`investigacion/2026-12-25-rutinas-y-cuestionario.md`)
-- **Editor:** en el panel del ejercicio, series, reps y descanso; lo demás, en «Más opciones» (superserie, serie principal, esfuerzo, salto, libras, tipo, carga y nombre). `tests/app/routines.test.jsx` tiene una prueba por opción: no quitar ninguna sin que lo pida Rodrigo. La serie principal (top set y back offs) nunca viene puesta al añadir un ejercicio o cambiarle el tipo: la enciende quien la quiere
+- **Editor:** en el panel del ejercicio, series, reps y descanso; lo demás, en «Más opciones» (superserie, serie principal, esfuerzo, salto y libras). `tests/app/routines.test.jsx` tiene una prueba por opción: no quitar ninguna sin que lo pida Rodrigo. La serie principal (top set y back offs) nunca viene puesta al añadir un ejercicio o cambiarle el tipo: la enciende quien la quiere
 
 ## El Club (parte social)
 - Dos lados: IRON/LOG y IRON/CLUB, arriba. **Apagado de serie: apagado no sale en ningún sitio** salvo su interruptor en Ajustes. La app abre siempre en entrenar y durante el entreno no hay Club.
@@ -158,6 +159,11 @@ Apuntar son dos toques: marcar el esfuerzo da por buenos el peso y las reps que 
 Los back offs se calculan automáticamente como % de reducción del top set según esfuerzo.
 
 ## Biblioteca y fichas de ejercicios
+- **Los de la biblioteca son fijos** (Rodrigo, 25/12/2026): nombre, material, tipo y músculos no se cambian desde la app. Lo que diga la rutina guardada se respeta y no se corrige solo.
+- **Propios** (`domain/own.js`, `components/routine/OwnExercise.jsx`): se crean desde el buscador y viven en `settings.profile.exercises`, sin tabla propia. Los pone `App.jsx` con el contexto `OwnExercises`.
+  - No hay ID: el nombre es la clave del historial. Al cambiarlo se apunta el de antes en `was`, y `ownSessions` / `ownRoutines` lo traducen al leer. **Los entrenos guardados no se reescriben**: quien lea la tabla `sessions` por su cuenta (el repo entrenador) sigue viendo el nombre viejo.
+  - Al guardar en la caché del móvil va lo leído de la base de datos (`storedSessions`), no lo traducido.
+  - Los músculos van en el ejercicio de la rutina (`muscle`, `muscles`) solo si es propio, y viajan al compartirla.
 - `domain/exercise-library.js`: los ejercicios que salen al buscar (escritos a mano, con músculo, carga, series y reps). El buscador no mira tildes ni orden, y también busca por músculo.
 - `domain/exercise-guide.js`: la ficha de cada uno («Cómo se hace» en el entreno, ⓘ en el buscador). Textos propios; un ejercicio que no está en la biblioteca no tiene ficha.
 - Dibujos de RepDB en `public/exercises` (`node scripts/dibujos.mjs` baja los que falten). Hay que citarlos (README y ficha) y mirarlos antes: si uno enseña mal el recorrido, se hace uno propio (`own-…`, SVG en `scripts/dibujos-propios.mjs`) o la ficha va sin dibujo.

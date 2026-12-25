@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { RoutinesView } from '../../src/views/RoutinesView';
 import { SessionView } from '../../src/views/SessionView';
+import { OwnExercises } from '../../src/components/ownExercises';
+import { hideOwn, putOwn } from '../../src/domain/own';
 import { getAllRoutines } from '../../src/adapters/storage';
 import { db, resetDb } from '../fakes/supabase';
 import { resetPhone } from '../fakes/capacitor';
@@ -20,8 +22,10 @@ beforeEach(() => { resetPhone({ native: false }); toast = vi.fn(); });
 let settings;
 function Screen({ start, from }) {
   const [routines, setRoutines] = useState(start);
-  return <RoutinesView routines={routines} activeRoutineId={routines.find(r => r.isActive)?.id ?? null} showToast={toast} start={from}
-    settings={{ phase: 'bulk', weeklyGoal: 4 }} onSettingsChange={settings} onRoutinesChange={async () => setRoutines(await getAllRoutines())} />;
+  const [own, setOwn] = useState([]);
+  const exercises = useMemo(() => ({ own, onSave: async (ex, before, { off } = {}) => { setOwn(off ? hideOwn(own, before) : putOwn(own, ex, before)); return true; } }), [own]);
+  return <OwnExercises.Provider value={exercises}><RoutinesView routines={routines} activeRoutineId={routines.find(r => r.isActive)?.id ?? null} showToast={toast} start={from}
+    settings={{ phase: 'bulk', weeklyGoal: 4 }} onSettingsChange={settings} onRoutinesChange={async () => setRoutines(await getAllRoutines())} /></OwnExercises.Provider>;
 }
 async function open(...routines) {
   settings = vi.fn();
@@ -48,6 +52,8 @@ const drag = (el, px) => {
 /** Responde a la pregunta de la app. */
 const answer = (name) => act(async () => { fireEvent.click(within(document.querySelector('.deload-modal')).getByRole('button', { name })); });
 const asking = () => document.querySelector('.deload-modal')?.textContent ?? null;
+/** Dentro del panel de un ejercicio tuyo: cambia el material, el tipo… */
+const change = async (...names) => { click(/^Editar ejercicio/); names.forEach(n => click(n)); await act(async () => click('Guardar')); };
 const save = async () => { click('Guardar rutina'); await waitFor(() => expect(toast).toHaveBeenCalledWith('Rutina guardada ✓')); };
 const stored = (i = 0) => db.tables.routines[i];
 const storedEx = (i = 0) => stored().days[0].exercises[i];
@@ -311,7 +317,7 @@ describe('editar un ejercicio', () => {
 
   it('pasarlo a Básico no pone la serie principal; al ponerla sale con sus reps, y el entreno se abre', async () => {
     await edit(PRESS);
-    set(field('Tipo'), 'basic');
+    await change('Básico');
     expect(field('Series').value).toBe(String(PRESS.sets));
     flip('Serie principal y back offs');
     await save();
@@ -342,9 +348,23 @@ describe('editar un ejercicio', () => {
     click('Listo');
     click('Añadir ejercicio');
     find('Paseo del oso');
-    click('+ Añadir «Paseo del oso»');
+    click('Crear «Paseo del oso»');
+    expect(field('Nombre del ejercicio').value).toBe('Paseo del oso');
+    click('Crear');
+    expect(screen.getByRole('alert').textContent).toMatch(/con qué se hace/);
+    click('Mancuernas');
+    click('Crear');
+    expect(screen.getByRole('alert').textContent).toMatch(/músculo principal/);
+    const main = within(screen.getByRole('group', { name: 'Músculo principal' })), help = within(screen.getByRole('group', { name: 'También ayudan' }));
+    fireEvent.click(main.getByRole('button', { name: 'Hombro' }));
+    expect(help.queryByRole('button', { name: 'Hombro' })).toBeNull(); // el principal no se ayuda a sí mismo
+    expect(screen.getByRole('button', { name: 'Aislamiento' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(help.getByRole('button', { name: 'Tríceps' }));
+    expect(screen.getByRole('button', { name: 'Compuesto' }).getAttribute('aria-pressed')).toBe('true');
+    await act(async () => click('Crear'));
+    expect(document.querySelector('.day-note').textContent).toMatch(/Hombro · Tríceps/);
     await save();
-    expect(storedEx(1)).toMatchObject({ name: 'Paseo del oso', type: 'compound', sets: 3, reps: [8, 10] });
+    expect(storedEx(1)).toMatchObject({ name: 'Paseo del oso', type: 'compound', loadType: 'dumbbell', muscle: 'Hombro', muscles: ['Tríceps'], sets: 3, reps: [8, 10] });
   });
 
   it('las reps se pueden escribir', async () => {
@@ -426,7 +446,7 @@ describe('editar un ejercicio', () => {
     await edit(PRESS);
     expect(screen.queryByRole('switch', { name: 'Serie principal y back offs' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Pila en libras' })).toBeNull();
-    set(field('Carga'), 'machine');
+    await change('Máquina o polea');
     flip('Pila en libras');
     await save();
     expect(storedEx()).toMatchObject({ loadType: 'machine', stack: 'lb' });
@@ -441,11 +461,45 @@ describe('editar un ejercicio', () => {
     expect(storedEx()).toMatchObject({ sets: 4, reps: [10, 12], restBetweenSets: PRESS.restBetweenSets - 15 });
   });
 
-  it('el nombre se puede escribir a mano', async () => {
-    await edit(PRESS);
-    set(field('Nombre del ejercicio'), 'Press de mi gimnasio');
+  it('uno de la app: se ve qué es, y nombre, material, tipo y músculos no se tocan', async () => {
+    await edit(HACK);
+    expect(document.querySelector('.sheet-sub').textContent).toBe('Máquina o polea · Compuesto · Cuádriceps, con ayuda de Glúteo');
+    for (const label of ['Nombre del ejercicio', 'Tipo', 'Carga']) expect(screen.queryByLabelText(label)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Editar ejercicio/ })).toBeNull();
+    click('Más: Series');
     await save();
-    expect(storedEx().name).toBe('Press de mi gimnasio');
+    expect(storedEx()).toEqual({ ...HACK, sets: 5 });
+  });
+
+  it('uno tuyo se puede cambiar de nombre, y cambia en todos los días', async () => {
+    await open({ ...one(PRESS), days: [{ name: 'Lunes', focus: '', exercises: [PRESS] }, { name: 'Jueves', focus: '', exercises: [DIPS, PRESS] }] });
+    click('Editar');
+    openEx();
+    click(/^Editar ejercicio/);
+    set(field('Nombre del ejercicio'), 'sentadilla');
+    click('Guardar');
+    expect(screen.getByRole('alert').textContent).toMatch(/Ya hay/);
+    set(field('Nombre del ejercicio'), 'Press de mi gimnasio');
+    await act(async () => click('Guardar'));
+    expect(screen.getByRole('dialog', { name: 'Press de mi gimnasio' })).toBeTruthy();
+    await save();
+    expect(stored().days.map(d => d.exercises.map(e => e.name))).toEqual([['Press de mi gimnasio'], ['Fondos lastrados', 'Press de mi gimnasio']]);
+    expect(storedEx()).toMatchObject({ sets: PRESS.sets, reps: PRESS.reps, targetRpe: PRESS.targetRpe });
+  });
+
+  it('los tuyos salen los primeros al buscar; se cambian y se quitan de la lista desde ahí', async () => {
+    await edit(PRESS);
+    await change('Compuesto');
+    click('Listo');
+    click('Añadir ejercicio');
+    expect(document.querySelector('.picker-section-label').textContent).toBe('Tuyos');
+    expect(document.querySelector('.picker-item-name').textContent).toBe('Press inclinado');
+    click('Editar Press inclinado');
+    click(/^Quitar de tus ejercicios/);
+    await answer('Quitar');
+    expect(document.querySelector('.picker-section-label').textContent).not.toBe('Tuyos');
+    click('Cancelar');
+    expect(rows()[0].textContent).toContain('Press inclinado'); // en la rutina sigue
   });
 
   it('quitarlo de la rutina', async () => {
@@ -466,8 +520,8 @@ describe('editar un ejercicio', () => {
 
 describe('días', () => {
   it('un ejercicio sin nombre no se guarda', async () => {
-    await edit(PRESS, DIPS);
-    set(field('Nombre del ejercicio'), '');
+    await open(one({ ...PRESS, name: '' }, DIPS));
+    click('Editar');
     await save();
     expect(stored().days[0].exercises.map(e => e.name)).toEqual(['Fondos lastrados']);
   });
@@ -503,7 +557,9 @@ describe('días', () => {
 
   it('el foco del día sale de sus ejercicios', async () => {
     await edit(PRESS);
-    set(field('Nombre del ejercicio'), 'Curl barra');
+    click(/^Cambiar por otro/);
+    find('curl barra');
+    fireEvent.click(document.querySelector('.picker-item'));
     await save();
     expect(stored().days[0].focus).toBe('Bíceps');
   });
@@ -565,13 +621,16 @@ describe('biblioteca', () => {
 
   it('deja añadir uno propio aunque salgan parecidos, pero no si ya existe con ese nombre', async () => {
     await search('hack');
-    fireEvent.click(screen.getByText('+ Añadir «hack»'));
+    click('Crear «hack»');
+    click('Barra');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Músculo principal' })).getByRole('button', { name: 'Cuádriceps' }));
+    await act(async () => click('Crear'));
     await save();
     expect(storedEx().name).toBe('hack');
   });
 
   it('no ofrece crear uno que ya está', async () => {
     await search('HACK SQUAT');
-    expect(screen.queryByText(/Añadir «/)).toBeNull();
+    expect(screen.queryByText(/Crear «/)).toBeNull();
   });
 });

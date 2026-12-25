@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { CorrectSession } from '../components/progress/CorrectSession';
 import { ExerciseDetail } from '../components/progress/ExerciseDetail';
@@ -7,7 +7,8 @@ import { MonthCard } from '../components/progress/MonthCard';
 import { TREND, TrendTabs } from '../components/Trends';
 import { hasWords } from '../domain/exercise-library';
 import { formerExercises, joinRenamed, routineTrends, trendsBy, verdict } from '../domain/progress';
-import { groupOf } from '../domain/week';
+import { muscleGroup } from '../domain/week';
+import { OwnExercises } from '../components/ownExercises';
 import { useBack } from '../hooks/useBack';
 
 const SHOWN = 5;
@@ -20,6 +21,9 @@ export function HistoryView({ sessions, routine, settings, start = {}, onCorrect
   const joined = useMemo(() => joinRenamed(sessions, routine), [sessions, routine]);
   const rows = useMemo(() => routineTrends(joined, routine, { bodyWeight, today }), [joined, routine, bodyWeight, today]);
   const former = useMemo(() => formerExercises(joined, routine), [joined, routine]);
+
+  const { own } = useContext(OwnExercises);
+  const muscle = (name) => muscleGroup(own.find(e => e.name === name) ?? { name });
 
   const [month, setMonth] = useState(today.slice(0, 7));
   const [date, setDate] = useState(null); // el día abierto en el calendario
@@ -58,8 +62,8 @@ export function HistoryView({ sessions, routine, settings, start = {}, onCorrect
   const old = (e) => <FormerRow key={e.name} {...e} onOpen={open} />;
 
   const results = () => {
-    const mine = rows.filter(r => hasWords(query, `${r.name} ${groupOf(r.name)} ${r.dayName}`));
-    const others = former.filter(e => hasWords(query, `${e.name} ${groupOf(e.name)}`));
+    const mine = rows.filter(r => hasWords(query, `${r.name} ${muscle(r.name)} ${r.dayName}`));
+    const others = former.filter(e => hasWords(query, `${e.name} ${muscle(e.name)}`));
     return (
       <>
         {mine.length > 0 && <div className="progress-list">{mine.map(r => row(r, true))}</div>}

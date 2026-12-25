@@ -21,6 +21,46 @@ const HISTORY = [
   session(isoDaysAgo(8), 1, { Sentadilla: same(3, 100, 7, 'hard') }),
 ];
 
+describe('ejercicios propios', () => {
+  const OWN = { name: 'Press inclinado', type: 'compound', loadType: 'bar', muscle: 'Pecho', muscles: [] };
+  const profile = () => db.tables.settings[0].profile;
+  const rename = async (name) => {
+    tab('Rutinas');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[0]);
+    fireEvent.click(document.querySelector('.ex-row'));
+    fireEvent.click(button(/^Editar ejercicio/));
+    fireEvent.change(screen.getByLabelText('Nombre del ejercicio'), { target: { value: name } });
+    await act(async () => { fireEvent.click(button('Guardar')); });
+  };
+
+  it('al cambiar el nombre, el historial y el peso propuesto siguen; los entrenos guardados no se reescriben', async () => {
+    db.tables.settings[0].profile = { marks: [{ name: OWN.name, goal: 90 }] };
+    await open();
+    await rename('Press de casa');
+    await waitFor(() => expect(profile().exercises).toEqual([{ ...OWN, name: 'Press de casa', was: [OWN.name] }]), soon);
+    expect(profile().marks).toEqual([{ name: 'Press de casa', goal: 90 }]);
+    fireEvent.click(button('Listo'));
+    fireEvent.click(button('Volver')); // sin guardar la rutina: el nombre ya ha cambiado en todas partes
+    tab('Progreso');
+    fireEvent.click(document.querySelector('.month-day.done') ?? button('Mes anterior'));
+    fireEvent.focus(screen.getByLabelText('Buscar ejercicio o músculo'));
+    fireEvent.change(screen.getByLabelText('Buscar ejercicio o músculo'), { target: { value: 'press' } });
+    expect([...document.querySelectorAll('.trend-name')].map(x => x.textContent)).toEqual(['Press de casa']);
+    expect(db.tables.sessions[0].exercises[0].name).toBe(OWN.name);
+  });
+
+  it('sin conexión no se cambia el nombre: ni aquí ni a medias', async () => {
+    await open();
+    tab('Rutinas');
+    db.offline = true;
+    await rename('Press de casa');
+    expect(document.querySelector('.toast').textContent).toMatch(/Sin conexión/);
+    expect(screen.getByLabelText('Nombre del ejercicio').value).toBe('Press de casa'); // sigues en el formulario
+    fireEvent.click(button('Cancelar'));
+    expect(document.querySelector('.ex-row').textContent).toMatch(/^Press inclinado/);
+  });
+});
+
 beforeEach(() => {
   resetPhone();
   resetDb({

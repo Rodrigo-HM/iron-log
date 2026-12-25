@@ -24,6 +24,8 @@ const GROUPS = [
   [/crunch|colgado/i, 'Abdomen'],
 ];
 export const groupOf = (name) => GROUPS.find(([re]) => re.test(name ?? ''))?.[1] ?? 'Otros';
+/** El de un ejercicio: uno propio (own.js) dice el suyo. */
+export const muscleGroup = (ex) => ex.muscle ?? groupOf(ex.name);
 
 const pad = (n) => String(n).padStart(2, '0');
 const at = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -34,7 +36,7 @@ const addDays = (iso, n) => {
 };
 const mondayOf = (iso) => addDays(iso, -((at(iso).getDay() + 6) % 7));
 const isDone = (s) => [s?.kg, s?.reps].every(v => v !== '' && v != null && Number.isFinite(parseFloat(String(v).replace(',', '.'))));
-const doneSets = (session) => (session.exercises ?? []).flatMap(e => (e.sets ?? []).filter(isDone).map(s => ({ ...s, group: groupOf(e.name) })));
+const doneSets = (session) => (session.exercises ?? []).flatMap(e => (e.sets ?? []).filter(isDone).map(s => ({ ...s, group: muscleGroup(e) })));
 
 function changeText(a, b, setsA, setsB) {
   if (a.kg !== b.kg) return `${fmtKg(a.kg)} → ${fmtKg(b.kg)} kg`;
@@ -139,7 +141,7 @@ export function weekReport(sessions, routine, refDate, { bodyWeight = 0 } = {}) 
     const list = (sessions ?? []).filter(s => s.date >= f && s.date <= t);
     if (list.length) prev.push(count(list));
   }
-  const planned = (routine?.days ?? []).flatMap(d => d.exercises ?? []).map(e => groupOf(e.name));
+  const planned = (routine?.days ?? []).flatMap(d => d.exercises ?? []).map(muscleGroup);
   const muscles = [...new Set([...planned, ...Object.keys(now)])]
     .map(name => ({
       name, sets: now[name] ?? 0,

@@ -10,7 +10,7 @@ export function PrivacyPage({ onBack }) {
         <h2>Qué se guarda</h2>
         <ul>
           <li>Tu correo, para entrar. Si entras con Google, también el nombre y la foto que manda Google.</li>
-          <li>Tus rutinas, tus entrenos y tus ajustes.</li>
+          <li>Tus rutinas, los ejercicios que crees, tus entrenos y tus ajustes.</li>
           <li>Solo si los apuntas: tu peso, tu altura, tus notas y el diario (sueño, energía, molestias…). Son datos de salud: puedes usar la app sin ponerlos.</li>
           <li>Si enciendes el Club: tu nombre, tus amigos y lo que publiques.</li>
         </ul>

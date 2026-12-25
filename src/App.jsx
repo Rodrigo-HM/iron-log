@@ -1,6 +1,8 @@
-import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ask } from './components/ask';
+import { OwnExercises } from './components/ownExercises';
+import { hideOwn, ownMarks, ownRoutines, ownSessions, putOwn } from './domain/own';
 import { Header } from './components/Header';
 import { TabBar } from './components/TabBar';
 import { WorkoutDisc } from './components/WorkoutDisc';
@@ -113,18 +115,22 @@ function Main({ user, links, onLinkClosed }) {
   const [sessionDayIndex, setSessionDayIndex] = useState(() => lastScreen().day);
   const [theme, setTheme] = useState(() => currentTheme());
   const cache = loadAppCache();
-  const [sessions, setSessions] = useState(cache?.sessions ?? []);
+  const [storedSessions, setSessions] = useState(cache?.sessions ?? []);
   const [settings, setSettings] = useState(cache?.settings ?? DEFAULT_SETTINGS);
-  const [routines, setRoutines] = useState(cache?.routines ?? []);
-  const [activeRoutine, setActiveRoutine] = useState(cache?.routines?.find(r => r.isActive) ?? null);
+  const [storedRoutines, setRoutines] = useState(cache?.routines ?? []);
+  // Lo guardado, con los ejercicios propios como son ahora (nombre, material, músculos).
+  const own = settings.profile?.exercises;
+  const sessions = useMemo(() => ownSessions(storedSessions, own), [storedSessions, own]);
+  const routines = useMemo(() => ownRoutines(storedRoutines, own), [storedRoutines, own]);
+  const activeRoutine = routines.find(r => r.isActive) ?? null;
   const [loading, setLoading] = useState(!cache);
   const [dataRead, setDataRead] = useState(!!cache); // ya hay rutina y sesiones (o se ha intentado)
-  const sessionsRef = useRef(sessions);
+  const sessionsRef = useRef(storedSessions);
   const settingsRef = useRef(settings);
-  const routinesRef = useRef(routines);
-  sessionsRef.current = sessions;
+  const routinesRef = useRef(storedRoutines);
+  sessionsRef.current = storedSessions;
   settingsRef.current = settings;
-  routinesRef.current = routines;
+  routinesRef.current = storedRoutines;
   const [spotifyEnabled, setSpotifyEnabledState] = useState(() => isOn('spotify'));
   const { toast, showToast, hideToast } = useToast();
   const coach = useCoachMessages();
@@ -153,8 +159,6 @@ function Main({ user, links, onLinkClosed }) {
   const refreshRoutines = useCallback(async () => {
     const all = await getAllRoutines();
     setRoutines(all);
-    const active = all.find(r => r.isActive) ?? null;
-    setActiveRoutine(active);
     saveAppCache({ sessions: sessionsRef.current, settings: settingsRef.current, routines: all });
   }, []);
 
@@ -175,9 +179,7 @@ function Main({ user, links, onLinkClosed }) {
         ]);
         if (cancelled) return;
         setSessions(allSessions);
-        const active = allRoutines.find(r => r.isActive) ?? null;
         setRoutines(allRoutines);
-        setActiveRoutine(active);
         const newSettings = await getSettings();
         if (cancelled) return;
         setSettings(newSettings);
@@ -331,6 +333,27 @@ function Main({ user, links, onLinkClosed }) {
     }
   };
 
+  /** Crear o cambiar un ejercicio propio. El nombre de una marca va con él, en el mismo guardado. */
+  const handleSaveOwn = async (ex, before, { off } = {}) => {
+    const { profile } = settingsRef.current, list = profile?.exercises ?? [];
+    const renamed = before && before !== ex.name.trim();
+    if (renamed && loadActiveSession()) { showToast('Termina el entreno en marcha antes de cambiarle el nombre'); return false; }
+    const exercises = off ? hideOwn(list, before) : putOwn(list, ex, before);
+    const next = { ...settingsRef.current, profile: { ...profile, exercises, ...(renamed && profile?.marks ? { marks: ownMarks(profile.marks, exercises) } : {}) } };
+    // Al cambiar uno, primero se guarda: si falla, la rutina y el historial se quedarían con nombres distintos.
+    if (!before) setSettings(next);
+    try {
+      await withTimeout(saveSettings(next), 10000);
+      if (before) setSettings(next);
+      saveAppCache({ sessions: sessionsRef.current, routines: routinesRef.current, settings: next });
+      return true;
+    } catch {
+      showToast(before ? 'Sin conexión: el ejercicio no ha cambiado' : 'Sin conexión: puedes usarlo ya, pero no sale aún en tus ejercicios');
+      return false;
+    }
+  };
+  const ownExercises = { own: own ?? [], onSave: handleSaveOwn };
+
   const handleThemeChange = (id) => {
     chooseTheme(id);
     setTheme(currentTheme());
@@ -443,7 +466,7 @@ function Main({ user, links, onLinkClosed }) {
   // de la nube: el entrenador ha podido cambiarla con la app abierta.
   const handleKeepChanges = async (dayIndex, changes) => {
     try {
-      const routine = (await withTimeout(getAllRoutines(), 10000)).find(r => r.id === activeRoutine.id);
+      const routine = ownRoutines(await withTimeout(getAllRoutines(), 10000), settingsRef.current.profile?.exercises).find(r => r.id === activeRoutine.id);
       await saveRoutine({ ...routine, days: routine.days.map((d, i) => (i === dayIndex ? keepInRoutine(d, changes) : d)) });
       await refreshRoutines();
       showToast('Rutina cambiada ✓');
@@ -571,7 +594,7 @@ function Main({ user, links, onLinkClosed }) {
   }
 
   return (
-    <>
+    <OwnExercises.Provider value={ownExercises}>
       {!inCoach && <Header side={inClub ? 'club' : 'log'} onSide={club.on && !inSession ? goSide : null} />}
       {currentView}
       {inSession && spotifyEnabled && spotifyLogged() && <SpotifyMiniPlayer />}
@@ -608,6 +631,6 @@ function Main({ user, links, onLinkClosed }) {
         />
       )}
       <Toast message={toast.message} show={toast.show} onHide={hideToast} />
-    </>
+    </OwnExercises.Provider>
   );
 }

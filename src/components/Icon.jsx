@@ -4,6 +4,8 @@ const PATHS = {
   next: 'M9 5l7 7-7 7',
   open: 'M5 9l7 7 7-7',
   close: 'M6 6l12 12M18 6L6 18',
+  edit: 'M4 20h4L19 9l-4-4L4 16v4zM13.500 6.500l4 4',
+  plus: 'M12 5v14M5 12h14',
   check: 'M5 12.5l4.500 4.500L19 7.500',
   down: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14',
   up: 'M12 15V4m0 0L8 8m4-4l4 4M5 20h14',

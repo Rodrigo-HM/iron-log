@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cleanRoutine, dayMinutes, emptyDay, emptyExercise, replaceExercise, routineProblem, setsText, withExercises } from '../../domain/routine';
+import { ownRoutines } from '../../domain/own';
 import { useBack } from '../../hooks/useBack';
 import { ask } from '../ask';
 import { FullPage } from '../FullPage';
 import { Icon } from '../Icon';
+import { OwnExercises } from '../ownExercises';
 import { DayChips } from './DayChips';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseSheet } from './ExerciseSheet';
@@ -68,7 +70,7 @@ function DayExercises({ day, onChange }) {
 export function RoutineEditor({ routine, onSave, onCancel, saving }) {
   const [draft, setDraft] = useState(() => structuredClone(routine));
   const [selected, setSelected] = useState(0);
-  const { days } = draft;
+  const [{ days }] = ownRoutines([draft], useContext(OwnExercises).own); // si aquí mismo se cambia uno propio, ya sale cambiado
   const day = days[selected];
   const setDays = (next) => setDraft({ ...draft, days: next });
   const updateDay = (next) => setDays(days.map((d, i) => (i === selected ? next : d)));
@@ -91,7 +93,7 @@ export function RoutineEditor({ routine, onSave, onCancel, saving }) {
       footer={(
         <>
           {problem && <p className="full-note">{problem}</p>}
-          <button className="big-btn" onClick={() => onSave(cleanRoutine(draft))} disabled={!!problem || saving}>{saving ? 'Guardando…' : 'Guardar rutina'}</button>
+          <button className="big-btn" onClick={() => onSave(cleanRoutine({ ...draft, days }))} disabled={!!problem || saving}>{saving ? 'Guardando…' : 'Guardar rutina'}</button>
         </>
       )}
     >
