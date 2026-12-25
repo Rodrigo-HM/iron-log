@@ -60,7 +60,7 @@ describe('cerrar sesión', () => {
     await leave();
     await loginScreen();
     await act(async () => enter(OTHER));
-    await screen.findByText(/No hay ninguna rutina activa/);
+    await screen.findByText('¿Con qué rutina empiezas?');
     expect(document.body.textContent).not.toMatch(/primera/);
     fireEvent.click(button('Perfil'));
     expect((await screen.findByText('entrenos en 12 meses')).parentElement.textContent).toMatch(/^0 /);
@@ -84,7 +84,7 @@ describe('cerrar sesión', () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/sin subir/));
     noUploads(false);
     await act(async () => enter(OTHER));
-    await screen.findByText(/No hay ninguna rutina activa/);
+    await screen.findByText('¿Con qué rutina empiezas?');
     await act(async () => { window.dispatchEvent(new Event('online')); });
     expect(of(OTHER)).toEqual([]);
     await act(async () => enter(null));
@@ -135,7 +135,7 @@ describe('cambia la cuenta sin haber cerrado sesión', () => {
     await act(async () => enter(OTHER));
     noUploads(false);
     fireEvent.click(await screen.findByRole('button', { name: 'Inicio' }));
-    await screen.findByText(/No hay ninguna rutina activa/);
+    await screen.findByText('¿Con qué rutina empiezas?');
     await act(async () => { window.dispatchEvent(new Event('online')); });
     expect(of(OTHER)).toEqual([]);
     expect(document.body.textContent).not.toMatch(/primera/);

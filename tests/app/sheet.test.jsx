@@ -73,8 +73,8 @@ describe('paneles que suben desde abajo', () => {
   });
   it('el de elegir ejercicio de la rutina se cierra igual', () => {
     const onCancel = vi.fn();
-    const { container } = render(<ExercisePicker onSelect={() => {}} onCancel={onCancel} />);
-    drag(container.querySelector('.sheet-head'), 200);
+    render(<ExercisePicker onSelect={() => {}} onCancel={onCancel} />);
+    drag(document.querySelector('.sheet-head'), 200);
     vi.runAllTimers();
     expect(onCancel).toHaveBeenCalledTimes(1);
   });

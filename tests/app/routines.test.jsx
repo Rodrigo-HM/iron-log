@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { RoutinesView } from '../../src/views/RoutinesView';
 import { SessionView } from '../../src/views/SessionView';
 import { getAllRoutines } from '../../src/adapters/storage';
@@ -17,20 +17,26 @@ let toast;
 
 beforeEach(() => { resetPhone({ native: false }); toast = vi.fn(); vi.stubGlobal('confirm', vi.fn(() => true)); return () => vi.unstubAllGlobals(); });
 
-function Screen({ start }) {
+let settings;
+function Screen({ start, from }) {
   const [routines, setRoutines] = useState(start);
-  return <RoutinesView routines={routines} activeRoutineId={routines.find(r => r.isActive)?.id ?? null} showToast={toast}
-    onRoutinesChange={async () => setRoutines(await getAllRoutines())} />;
+  return <RoutinesView routines={routines} activeRoutineId={routines.find(r => r.isActive)?.id ?? null} showToast={toast} start={from}
+    settings={{ phase: 'bulk', weeklyGoal: 4 }} onSettingsChange={settings} onRoutinesChange={async () => setRoutines(await getAllRoutines())} />;
 }
 async function open(...routines) {
+  settings = vi.fn();
   resetDb({ routines: routines.map((r, i) => ({ name: r.name, days: r.days, is_active: !!r.isActive, created_at: String(i) })) });
   return render(<Screen start={await getAllRoutines()} />);
 }
 const one = (...exercises) => ({ name: 'La mía', isActive: true, days: [{ name: 'Lunes', focus: '', exercises }] });
-const edit = async (...exercises) => { await open(one(...exercises)); click('Editar'); };
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
-const ex = (i = 0) => document.querySelectorAll('.routine-exercise-row')[i];
-const field = (label, i = 0) => within(ex(i)).getByText(label).parentElement.querySelector('input, select');
+const rows = () => [...document.querySelectorAll('.ex-list .ex-row')];
+const openEx = (i = 0) => fireEvent.click(rows()[i]);
+const more = () => click(/^Más opciones/);
+/** Abre el editor y el panel del primer ejercicio, con «Más opciones» desplegado. */
+const edit = async (...exercises) => { await open(one(...exercises)); click('Editar'); openEx(); more(); };
+const field = (label) => screen.getByLabelText(label);
+const flip = (name) => fireEvent.click(screen.getByRole('switch', { name }));
 const set = (el, value) => fireEvent.change(el, { target: { value } });
 /** Escribir como en el teclado: borra todo y va letra a letra sobre lo que quede. */
 const type = (el, text) => { fireEvent.focus(el); set(el, ''); for (const c of text) set(el, el.value + c); fireEvent.blur(el); };
@@ -42,43 +48,56 @@ const drag = (el, px) => {
 const save = async () => { click('Guardar rutina'); await waitFor(() => expect(toast).toHaveBeenCalledWith('Rutina guardada ✓')); };
 const stored = (i = 0) => db.tables.routines[i];
 const storedEx = (i = 0) => stored().days[0].exercises[i];
-const cards = () => [...document.querySelectorAll('.routine-card')].map(c => `${c.querySelector('.routine-card-name').textContent}${c.classList.contains('active') ? ' (activa)' : ''}`);
+/** Mis rutinas: la que usas, y las otras. */
+const active = () => document.querySelector('.using h2')?.textContent ?? null;
+const others = () => [...document.querySelectorAll('.routines .line-label')].map(l => l.firstChild.textContent);
+const tab = (name) => fireEvent.click(screen.getByRole('tab', { name }));
+const plans = () => [...document.querySelectorAll('.home-card.plan')].map(c => c.querySelector('b').textContent);
+const find = (text) => set(screen.getByPlaceholderText('Buscar ejercicio...'), text);
 
-describe('lista de rutinas', () => {
+describe('mis rutinas', () => {
   const TWO = [{ ...ROUTINE, name: 'Verano' }, { ...ROUTINE, name: 'Invierno', isActive: false }];
 
-  it('sin ninguna, la de ejemplo se crea ya activa', async () => {
-    await open();
-    click('Usar rutina de ejemplo');
-    await waitFor(() => expect(cards()).toEqual(['Rutina ejemplo PPL (activa)']));
-    expect(stored().days[0].exercises.length).toBeGreaterThan(3);
+  it('la que usas, arriba con sus días; las otras, debajo', async () => {
+    await open(...TWO);
+    expect(active()).toBe('Verano');
+    expect(document.querySelector('.using').textContent).toContain(ROUTINE.days[0].name);
+    expect(others()).toEqual(['Invierno']);
+    expect(document.querySelector('.routines .line-label').textContent).toContain('La creaste tú');
   });
 
   it('la primera que te creas queda activa; las siguientes no quitan la que usas', async () => {
     const create = async (name) => {
-      click('Crear desde plantilla PPL (editable)');
-      set(screen.getByDisplayValue('Mi rutina'), name);
+      click('Crear una desde cero');
+      set(field('Nombre de la rutina'), name);
+      set(field('Nombre del día'), 'Lunes');
+      click('Añadir ejercicio');
+      find('sentadilla');
+      fireEvent.click(document.querySelector('.picker-item'));
       await save();
     };
     await open();
     await create('La mía');
-    await waitFor(() => expect(cards()).toEqual(['La mía (activa)']));
+    await waitFor(() => expect(active()).toBe('La mía'));
     await create('Otra');
-    await waitFor(() => expect(cards()).toHaveLength(2));
-    expect(cards()).toContain('La mía (activa)');
-    expect(cards()).toContain('Otra');
+    await waitFor(() => expect(others()).toEqual(['Otra']));
+    expect(active()).toBe('La mía');
   });
 
   it('cambiar de rutina deja activa solo la nueva', async () => {
     await open(...TWO);
+    click(/^Invierno/);
     click('Usar esta');
-    await waitFor(() => expect(cards()).toEqual(['Verano', 'Invierno (activa)']));
+    await waitFor(() => expect(active()).toBe('Invierno'));
+    expect(others()).toEqual(['Verano']);
     expect(db.tables.routines.map(r => r.is_active)).toEqual([false, true]);
+    expect(settings).not.toHaveBeenCalled();
   });
 
   it('si la red falla al cambiar, no te quedas sin rutina', async () => {
     await open(...TWO);
     db.fail = (_, action, row) => action === 'update' && row.is_active === true;
+    click(/^Invierno/);
     click('Usar esta');
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('Error')));
     expect(db.tables.routines.map(r => r.is_active)).toEqual([true, false]);
@@ -86,17 +105,157 @@ describe('lista de rutinas', () => {
 
   it('borrar pregunta antes', async () => {
     await open(...TWO);
+    click(/^Invierno/);
     confirm.mockReturnValueOnce(false);
-    fireEvent.click(screen.getAllByRole('button', { name: '×' })[1]);
+    click('Borrar rutina');
     expect(db.tables.routines).toHaveLength(2);
-    fireEvent.click(screen.getAllByRole('button', { name: '×' })[1]);
-    await waitFor(() => expect(cards()).toEqual(['Verano (activa)']));
+    click('Borrar rutina');
+    await waitFor(() => expect(others()).toEqual([]));
+    expect(active()).toBe('Verano');
+  });
+});
+
+describe('catálogo', () => {
+  it('se filtra por días', async () => {
+    await open();
+    tab('Catálogo');
+    expect(plans().length).toBeGreaterThanOrEqual(12);
+    click('4 días');
+    expect(plans()).toEqual(['Torso y pierna', 'Glúteo y pierna']);
+  });
+
+  it('usar una guarda tu copia y la deja activa; al volver a elegirla no se repite', async () => {
+    await open(one(PRESS));
+    const useIt = async () => { tab('Catálogo'); click(/^Torso y pierna/); click('Usar esta'); await waitFor(() => expect(active()).toBe('Torso y pierna · 4 días')); };
+    await useIt();
+    expect(others()).toEqual(['La mía']);
+    click(/^La mía/);
+    click('Usar esta');
+    await waitFor(() => expect(active()).toBe('La mía'));
+    expect(document.querySelector('.routines .line-label').textContent).toContain('Del catálogo');
+    await useIt();
+    expect(db.tables.routines).toHaveLength(2);
+  });
+
+  it('si falla a medias, al repetir no se guarda dos veces', async () => {
+    await open(one(PRESS));
+    db.fail = (_, action, row) => action === 'update' && row.is_active === true;
+    tab('Catálogo');
+    click(/^Torso y pierna/);
+    click('Usar esta');
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('Error')));
+    db.fail = null;
+    click('Usar esta');
+    await waitFor(() => expect(active()).toBe('Torso y pierna · 4 días'));
+    expect(db.tables.routines).toHaveLength(2);
+  });
+
+  it('se puede cambiar antes de usarla, también la de ejemplo', async () => {
+    await open();
+    tab('Catálogo');
+    click(/^Push, pull, pierna y máquinas/);
+    click('Editar');
+    expect(rows().length).toBeGreaterThan(3);
+    set(field('Nombre de la rutina'), 'Mi rutina');
+    await save();
+    await waitFor(() => expect(active()).toBe('Mi rutina'));
+  });
+
+  it('dentro se ve cada día y cómo se hace cada ejercicio', async () => {
+    await open();
+    tab('Catálogo');
+    click(/^Torso y pierna/);
+    const first = rows()[0].textContent;
+    click('Pierna A');
+    expect(rows()[0].textContent).not.toBe(first);
+    click('Cómo se hace Sentadilla');
+    expect(screen.getByRole('dialog').getAttribute('aria-label')).toBe('Sentadilla');
+  });
+});
+
+describe('cuestionario', () => {
+  const next = () => click('Siguiente');
+  const off = (name) => screen.getByRole('button', { name }).disabled;
+  const start = async () => { await open(); click('Recomiéndame una'); };
+
+  it('quien nunca ha entrenado: aviso de salud, dos pasos y su rutina con el porqué', async () => {
+    await start();
+    expect(off('Siguiente')).toBe(true);
+    click(/^Nunca/);
+    expect(document.body.textContent).toMatch(/lesión, dolor en el pecho/);
+    next();
+    click('5');
+    expect(off('Ver mi rutina')).toBe(true);
+    click('Glúteo y pierna');
+    click('Ver mi rutina');
+    expect(document.querySelector('.reasons').textContent).toMatch(/Dos días de glúteo.*con 3 días basta/);
+    click('Usar esta');
+    await waitFor(() => expect(active()).toMatch(/3 días/));
+    expect(settings).toHaveBeenCalledWith({ phase: 'bulk', weeklyGoal: 3 });
+  });
+
+  it('con experiencia: varias prioridades y débiles, etapa y lo que no quiere hacer', async () => {
+    await start();
+    click(/^Más de un año/);
+    next();
+    click('4');
+    click('Pecho');
+    click('Hombro');
+    expect(off('Brazos')).toBe(true);
+    next();
+    expect(screen.queryByRole('button', { name: 'Pecho' })).toBeNull(); // ya tiene prioridad
+    click('Bíceps');
+    click('Gemelo');
+    expect(off('Femoral')).toBe(true);
+    click('Definición');
+    next();
+    click('Sentadilla');
+    set(field('Buscar un ejercicio'), 'dominadas');
+    click('Dominadas');
+    click('Ver mi rutina');
+    const why = document.querySelector('.reasons').textContent;
+    expect(why).toContain('Hack squat en vez de Sentadilla');
+    expect(why).toContain('Bíceps');
+    click('Usar esta');
+    await waitFor(() => expect(active()).toBe('Torso y pierna · 4 días'));
+    const all = stored().days.flatMap(d => d.exercises.map(e => e.name));
+    expect(all).not.toContain('Sentadilla');
+    expect(all).not.toContain('Dominadas');
+    expect(settings).toHaveBeenCalledWith({ phase: 'cut', weeklyGoal: 4 });
+  });
+
+  it('«Todo por igual» quita las demás, y «No lo sé» no toca tu etapa', async () => {
+    await start();
+    click(/^Menos de un año/);
+    next();
+    click('3');
+    click('Pecho');
+    click('Todo por igual');
+    expect(screen.getByRole('button', { name: 'Pecho' }).getAttribute('aria-pressed')).toBe('false');
+    next();
+    expect(document.body.textContent).not.toMatch(/se te quedan atrás/);
+    click('No lo sé');
+    click('Ver mi rutina');
+    click('Usar esta');
+    await waitFor(() => expect(settings).toHaveBeenCalledWith({ phase: 'bulk', weeklyGoal: 3 }));
+  });
+
+  it('se puede volver a las preguntas sin perder lo marcado', async () => {
+    await start();
+    click(/^Nunca/);
+    next();
+    click('2');
+    click('Todo por igual');
+    click('Ver mi rutina');
+    fireEvent.click(document.querySelector('.full:not([hidden]) [aria-label="Volver"]'));
+    expect(screen.getByRole('button', { name: '2' }).getAttribute('aria-pressed')).toBe('true');
   });
 });
 
 describe('editar un ejercicio', () => {
   it('guardar sin tocar nada no cambia nada', async () => {
     await edit(HACK, DIPS, PRESS);
+    click('Listo');
     await save();
     expect(stored().days[0].exercises).toEqual([HACK, DIPS, PRESS]);
   });
@@ -114,7 +273,6 @@ describe('editar un ejercicio', () => {
     set(field('Tipo'), 'basic');
     await save();
     expect(storedEx()).toMatchObject({ type: 'basic', scheme: 'topback', topReps: [4, 6], backReps: [6, 8], backSets: 3 });
-    screen.getByRole('button', { name: 'Editar' });
     const view = render(<SessionView day={stored().days[0]} dayIndex={0} sessions={[]} settings={{}} onSave={() => {}} onBack={() => {}} />);
     expect(view.container.querySelector('.exercise-target').textContent).toContain('Top 4-6 · Back 6-8 × 3');
   });
@@ -128,19 +286,19 @@ describe('editar un ejercicio', () => {
 
   it('cambiar de ejercicio no arrastra el salto, las libras, el esfuerzo ni el descanso del anterior', async () => {
     await edit(HACK, PRESS);
-    fireEvent.click(within(ex()).getByTitle('Elegir de la biblioteca'));
-    fireEvent.change(screen.getByPlaceholderText('Buscar ejercicio...'), { target: { value: 'press inclinado manc' } });
+    click(/^Cambiar por otro/);
+    find('press inclinado manc');
     fireEvent.click(document.querySelector('.picker-item'));
     await save();
-    expect(storedEx()).toMatchObject({ name: 'Press inclinado mancuernas', loadType: 'dumbbell', sets: 3, reps: [8, 10], supersetNext: true });
+    expect(storedEx()).toMatchObject({ name: 'Press inclinado mancuernas', loadType: 'dumbbell', sets: 4, reps: [6, 8], supersetNext: true });
     for (const k of ['increment', 'stack', 'targetRpe', 'restBetweenSets']) expect(storedEx()).not.toHaveProperty(k);
   });
 
   it('un ejercicio que no está en la biblioteca se añade con su nombre', async () => {
     await edit(PRESS);
-    click('+ Ejercicio');
-    fireEvent.focus(within(ex(1)).getByPlaceholderText('Nombre del ejercicio'));
-    fireEvent.change(screen.getByPlaceholderText('Buscar ejercicio...'), { target: { value: 'Paseo del oso' } });
+    click('Listo');
+    click('Añadir ejercicio');
+    find('Paseo del oso');
     click('+ Añadir «Paseo del oso»');
     await save();
     expect(storedEx(1)).toMatchObject({ name: 'Paseo del oso', type: 'compound', sets: 3, reps: [8, 10] });
@@ -148,8 +306,8 @@ describe('editar un ejercicio', () => {
 
   it('las reps se pueden escribir', async () => {
     await edit(PRESS);
-    type(field('Reps'), '10-14');
-    expect(field('Reps').value).toBe('10-14');
+    type(field('Repeticiones'), '10-14');
+    expect(field('Repeticiones').value).toBe('10-14');
     await save();
     expect(storedEx().reps).toEqual([10, 14]);
   });
@@ -157,8 +315,8 @@ describe('editar un ejercicio', () => {
   it('unas reps sin sentido no se guardan: vuelve lo que había', async () => {
     await edit(PRESS);
     for (const bad of ['8', '12-8', '0-5', 'hola']) {
-      type(field('Reps'), bad);
-      expect(field('Reps').value, bad).toBe('8-10');
+      type(field('Repeticiones'), bad);
+      expect(field('Repeticiones').value, bad).toBe('8-10');
     }
     await save();
     expect(storedEx().reps).toEqual([8, 10]);
@@ -166,16 +324,17 @@ describe('editar un ejercicio', () => {
 
   it('arrastrar las reps parte de las que tienes, aunque no estén en la lista', async () => {
     await edit({ ...PRESS, reps: [10, 14] });
-    drag(field('Reps'), 20);
-    expect(field('Reps').value).toBe('12-15');
-    drag(field('Reps'), -40);
-    expect(field('Reps').value).toBe('8-10');
+    drag(field('Repeticiones'), 20);
+    expect(field('Repeticiones').value).toBe('12-15');
+    drag(field('Repeticiones'), -40);
+    expect(field('Repeticiones').value).toBe('8-10');
   });
 
   it('series, descanso y salto se pueden borrar y volver a escribir', async () => {
     await edit(PRESS);
     type(field('Series'), '4');
-    type(field('Descanso (seg)'), '200');
+    type(field('Descanso'), '200');
+    expect(field('Descanso').value).toBe('3:20');
     type(field('Salto de peso (kg)'), '0,5');
     await save();
     expect(storedEx()).toMatchObject({ sets: 4, restBetweenSets: 200, increment: 0.5 });
@@ -193,59 +352,133 @@ describe('editar un ejercicio', () => {
   it('esfuerzo objetivo, superserie y pila en libras', async () => {
     await edit({ ...PRESS, loadType: 'machine' });
     set(field('Esfuerzo objetivo'), '9-10');
-    fireEvent.click(screen.getByLabelText('Superserie con el siguiente ejercicio'));
-    fireEvent.click(screen.getByLabelText(/Pila en libras/));
+    flip('Superserie con el siguiente');
+    flip('Pila en libras');
     await save();
     expect(storedEx()).toMatchObject({ targetRpe: [9, 10], supersetNext: true, stack: 'lb' });
+    await waitFor(() => expect(active()).toBe('La mía'));
     click('Editar');
+    openEx();
+    more();
     set(field('Esfuerzo objetivo'), '');
-    fireEvent.click(screen.getByLabelText(/Pila en libras/));
+    flip('Pila en libras');
     click('Guardar rutina');
     await waitFor(() => expect(storedEx()).not.toHaveProperty('stack'));
     expect(storedEx()).not.toHaveProperty('targetRpe');
+  });
+
+  it('serie principal y back offs: reps, series y los dos descansos', async () => {
+    await edit(DIPS);
+    flip('Serie principal y back offs');
+    type(field('Reps de la principal'), '3-5');
+    type(field('Reps back off'), '6-9');
+    type(field('Series back off'), '2');
+    type(field('Descanso tras la principal'), '4:30');
+    type(field('Descanso'), '2:15');
+    await save();
+    expect(storedEx()).toMatchObject({ scheme: 'topback', topReps: [3, 5], backReps: [6, 9], backSets: 2, restTopToBackoff: 270, restBetweenSets: 135 });
+  });
+
+  it('la serie principal solo se ofrece en los básicos, y las libras, en las máquinas', async () => {
+    await edit(PRESS);
+    expect(screen.queryByRole('switch', { name: 'Serie principal y back offs' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Pila en libras' })).toBeNull();
+    set(field('Carga'), 'machine');
+    flip('Pila en libras');
+    await save();
+    expect(storedEx()).toMatchObject({ loadType: 'machine', stack: 'lb' });
+  });
+
+  it('con − y +, sin teclado', async () => {
+    await edit(PRESS);
+    click('Más: Series');
+    click('Más: Repeticiones');
+    click('Menos: Descanso');
+    await save();
+    expect(storedEx()).toMatchObject({ sets: 4, reps: [10, 12], restBetweenSets: PRESS.restBetweenSets - 15 });
+  });
+
+  it('el nombre se puede escribir a mano', async () => {
+    await edit(PRESS);
+    set(field('Nombre del ejercicio'), 'Press de mi gimnasio');
+    await save();
+    expect(storedEx().name).toBe('Press de mi gimnasio');
+  });
+
+  it('quitarlo de la rutina', async () => {
+    await edit(PRESS, DIPS);
+    click('Quitar de la rutina');
+    expect(rows()).toHaveLength(1);
+    await save();
+    expect(stored().days[0].exercises).toEqual([DIPS]);
+  });
+
+  it('al cambiarlo, primero los del mismo músculo', async () => {
+    await edit(HACK);
+    click(/^Cambiar por otro/);
+    expect(document.querySelector('.picker-section-label').textContent).toBe('Parecidos');
+    expect(document.querySelector('.picker-item-name').textContent).toBe('Prensa');
   });
 });
 
 describe('días', () => {
   it('un ejercicio sin nombre no se guarda', async () => {
-    await edit(PRESS);
-    click('+ Ejercicio');
+    await edit(PRESS, DIPS);
+    set(field('Nombre del ejercicio'), '');
     await save();
-    expect(stored().days[0].exercises.map(e => e.name)).toEqual(['Press inclinado']);
+    expect(stored().days[0].exercises.map(e => e.name)).toEqual(['Fondos lastrados']);
   });
 
   it('no deja guardar una rutina sin nombre, con un día sin nombre o sin ejercicios', async () => {
     await open();
-    click('Crear en blanco');
+    click('Crear una desde cero');
     const can = () => !screen.getByRole('button', { name: 'Guardar rutina' }).disabled;
     expect(can()).toBe(false);
-    set(screen.getByPlaceholderText(/PPL Volumen/), 'Nueva');
-    set(screen.getByPlaceholderText(/Nombre del día/), 'Lunes');
+    set(field('Nombre de la rutina'), 'Nueva');
+    set(field('Nombre del día'), 'Lunes');
     expect(can()).toBe(false);
-    set(screen.getByPlaceholderText('Nombre del ejercicio'), 'Sentadilla');
+    click('Añadir ejercicio');
+    find('sentadilla');
+    fireEvent.click(document.querySelector('.picker-item'));
     expect(can()).toBe(true);
-    click('+ Día');
+    click('Añadir un día');
     expect(can()).toBe(false);
+  });
+
+  it('quitar un día con ejercicios pregunta antes; el último no se puede quitar', async () => {
+    await open(ROUTINE);
+    click('Editar');
+    const n = ROUTINE.days.length;
+    confirm.mockReturnValueOnce(false);
+    click('Quitar este día');
+    expect(document.querySelectorAll('.day-chips [aria-pressed]')).toHaveLength(n);
+    for (let i = 1; i < n; i++) click('Quitar este día');
+    expect(screen.queryByRole('button', { name: 'Quitar este día' })).toBeNull();
+    await save();
+    expect(stored().days).toEqual([ROUTINE.days.at(-1)]);
   });
 
   it('el foco del día sale de sus ejercicios', async () => {
     await edit(PRESS);
-    set(within(ex()).getByPlaceholderText('Nombre del ejercicio'), 'Curl barra');
+    set(field('Nombre del ejercicio'), 'Curl barra');
     await save();
     expect(stored().days[0].focus).toBe('Bíceps');
   });
 
   it('salir con cambios sin guardar pregunta; sin cambios, no', async () => {
     await edit(PRESS);
-    click('← Atrás');
+    click('Listo');
+    click('Volver');
     expect(confirm).not.toHaveBeenCalled();
     click('Editar');
+    openEx();
     type(field('Series'), '5');
+    click('Listo');
     confirm.mockReturnValueOnce(false);
-    click('← Atrás');
-    expect(field('Series').value).toBe('5');
-    click('← Atrás');
-    expect(cards()).toEqual(['La mía (activa)']);
+    click('Volver');
+    expect(rows()[0].textContent).toContain('5 × 8-10');
+    click('Volver');
+    expect(active()).toBe('La mía');
     expect(storedEx().sets).toBe(3);
   });
 
@@ -262,16 +495,16 @@ describe('días', () => {
 describe('biblioteca', () => {
   const search = async (text) => {
     await edit(PRESS);
-    fireEvent.click(within(ex()).getByTitle('Elegir de la biblioteca'));
-    set(screen.getByPlaceholderText('Buscar ejercicio...'), text);
+    click(/^Cambiar por otro/);
+    find(text);
   };
 
   it('se puede ver cómo se hace antes de elegirlo, y elegirlo desde la ficha', async () => {
     await search('hack');
     click('Cómo se hace Hack squat');
-    expect(field('Carga').value).toBe('bar');
     click('Elegir');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('.picker-overlay')).toBeNull();
+    expect(screen.getByRole('dialog').getAttribute('aria-label')).toBe('Hack squat');
     await save();
     expect(storedEx()).toMatchObject({ name: 'Hack squat', loadType: 'machine' });
   });

@@ -10,7 +10,7 @@ import { lastSetup } from '../domain/machine';
 import { defOf, nextAfterSet, supersetGroup } from '../domain/watchSteps';
 import { buildEmptySession, dayContext, extraHistories, snapshotOf, applyTip, watchSid as sidOf, isDiscard } from '../domain/watchBrain';
 import { addSet, isDone, markWarmup, markWatchSet, removeSet, resumedElapsed, sessionSummary, setField, setNote, setSetup, watchRest, withDeload } from '../domain/session';
-import { addExercise, alternatives, canLeaveForLater, exerciseDef, leaveForLater, resumeExercise, routineChanges, skipExercise, swapExercise } from '../domain/swap';
+import { addExercise, alternatives, canLeaveForLater, exerciseDef, leaveForLater, resumeExercise, routineChanges, skipExercise, swapInSession } from '../domain/swap';
 import { SessionDone } from '../components/SessionDone';
 import { mainExerciseDone } from '../domain/checkin';
 import { ExerciseCard } from '../components/session/ExerciseCard';
@@ -294,7 +294,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
           { label: 'Parecidos', items: similar },
         ]}
         exclude={inSession}
-        onSwap={picked => rearrange(swapExercise(session, i, pickedDef(picked, i), exDefAt), i)}
+        onSwap={picked => rearrange(swapInSession(session, i, pickedDef(picked, i), exDefAt), i)}
         onLater={() => rearrange(later, i)}
         onSkip={() => rearrange(skipExercise(session, i), i)}
         onClose={() => setChanging(null)}

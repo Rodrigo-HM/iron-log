@@ -21,15 +21,13 @@ export function HomeView({ sessions, settings, activeRoutine, deload, onSettings
           <TrendsCard sessions={sessions} routine={activeRoutine} bodyWeight={settings.bodyWeight} onOpen={onOpenProgress} />
         </>
       ) : (
-        <div className="empty-state">
-          <div className="empty-state-text">
-            No hay ninguna rutina activa.<br />
-            Ve a <strong>Rutinas</strong> para crear o activar una.
-          </div>
-          <button className="primary-btn" style={{ marginTop: 20 }} onClick={onGoToRoutines}>
-            Ir a Rutinas
-          </button>
-        </div>
+        <section className="start">
+          <h1>¿Con qué rutina empiezas?</h1>
+          <p>Luego la puedes cambiar cuando quieras.</p>
+          <button className="home-card on" onClick={() => onGoToRoutines('quiz')}><b>Recomiéndame una</b><small>Unas preguntas y listo. También si nunca has entrenado.</small></button>
+          <button className="home-card" onClick={() => onGoToRoutines('new')}><b>Ya tengo la mía</b><small>Apúntala con los ejercicios de la app.</small></button>
+          <button className="full-link" onClick={() => onGoToRoutines()}>Ir a Rutinas</button>
+        </section>
       )}
       {!sessions.length && <HowItWorks />}
       <WeightCard settings={settings} today={today} onChange={onSettingsChange} onOpen={onOpenProfile} />

@@ -42,7 +42,8 @@ src/
     chat.js          chat con el entrenador: cómo va cada pregunta y el orden de la conversación
     session.js       cambios del entreno en curso, descanso, resumen y textos
     swap.js          con el entreno en marcha: hacer otro ejercicio, dejarlo para luego, saltarlo o añadir uno
-    routine.js       editar la rutina: tipos, reps, series, qué se puede guardar
+    routine.js       editar la rutina: tipos, reps, series, qué se puede guardar, series por músculo y lo que dura un día
+    plans.js         catálogo de rutinas y cuál recomendar según el cuestionario (`advise`)
     watchBrain.js · watchSteps.js         entreno del reloj (también con la app cerrada: dist/watch-brain.js)
     backup.js        copias: qué archivo vale, qué se pregunta y qué se añade, cambia o borra
     marks.js · plates.js · profile.js     Perfil: tus marcas (1RM estimado, Epley), los discos de la barra, el año y el peso
@@ -69,7 +70,8 @@ src/
     components/profile/   piezas de Perfil (año, marcas, dibujo de la barra, peso y su gráfica, que se arrastra)
     components/settings/  piezas de Ajustes (Perfil → engranaje) y el panel del engranaje del entreno (workout.jsx es común)
     components/Sheet.jsx · Wheel.jsx   panel que sube desde abajo (hooks/useSheet.js: se cierra arrastrando y el fondo no se mueve) y rueda para elegir números
-    components/routine/   piezas del editor de rutinas (día, ejercicio, campos, biblioteca)
+    components/FullPage.jsx   pantalla que tapa cabecera y barra: cuestionario, detalle y editor de rutinas
+    components/routine/   piezas de Rutinas: Quiz (cuestionario), RoutineDetail, RoutineEditor y ExerciseSheet (un ejercicio), biblioteca y campos
 android/       app del móvil (app) y del reloj (wear)
 tests/         domain · adapters · app (la app entera) · fakes (Supabase y Android de mentira)
 ```
@@ -117,7 +119,9 @@ cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # móvi
 - La secuencia de días es automática: el día siguiente al último registrado (circular)
 - `workoutId` en sessions = índice del día dentro de la rutina (0-based)
 - Cambiar ejercicios entrenando (`domain/swap.js`) solo toca el entreno de hoy; la rutina cambia si al terminar elige «Siempre» (`keepInRoutine`). El ejercicio lleva su definición (`def`): la de un ejercicio del entreno se pide siempre con `defOf` (`watchSteps.js`), nunca por posición. Un ejercicio dejado con menos de la mitad se guarda con `cut`: suma al músculo, pero no a su historial
-- `WORKOUTS` en `domain/workouts.js` sigue existiendo como plantilla para "crear desde plantilla"
+- `WORKOUTS` en `domain/workouts.js` es la rutina de ejemplo del catálogo
+- **Catálogo** (`domain/plans.js`): cada rutina son días con 'Ejercicio series'; las reps salen de la biblioteca. Al usar una se guarda una copia en `routines`; de cuál salió se sabe por el nombre (`planOf`). Las pruebas recorren todas las respuestas del cuestionario: ningún músculo sin trabajar y ningún día de más de 75 min. Los motivos, en el repo entrenador (`investigacion/2026-12-25-rutinas-y-cuestionario.md`)
+- **Editor:** en el panel del ejercicio, series, reps y descanso; lo demás, en «Más opciones» (superserie, serie principal, esfuerzo, salto, libras, tipo, carga y nombre). `tests/app/routines.test.jsx` tiene una prueba por opción: no quitar ninguna sin que lo pida Rodrigo
 
 ## Ejercicios — tipos y lógica de progresión
 Cada ejercicio tiene:

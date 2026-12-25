@@ -9,7 +9,7 @@
 //   later      se dejó para el final
 // Cada cambio devuelve { session, focus }: la sesión nueva y qué ejercicio toca.
 
-import { EXERCISE_LIBRARY } from './exercise-library';
+import { EXERCISE_LIBRARY, sameMove, similarExercises } from './exercise-library';
 import { fillExercise, replaceExercise, withExercises } from './routine';
 import { muscleOf } from './recovery';
 import { isDone, lastSummary } from './session';
@@ -63,7 +63,7 @@ const newExercise = (def, sets) => ({ name: def.name, type: def.type, scheme: de
 // ─── Cambios ─────────────────────────────────────────────────────────────
 
 /** Otro en su lugar. Las series hechas se quedan en el suyo, y el nuevo sale con las que faltan. */
-export function swapExercise(session, i, def, defAt) {
+export function swapInSession(session, i, def, defAt) {
   const next = copy(session);
   const old = next.exercises[i];
   const done = old.sets.filter(isDone);
@@ -124,10 +124,6 @@ export function addExercise(session, def, current) {
 
 const MAX_DONE = 4;
 const MAX_SIMILAR = 6;
-/** El aparato no cuenta: si se cambia, suele ser porque está ocupado. */
-const GEAR = /^(smith|barra|mancuernas?|máquina|poleas?)$/;
-const words = (name) => name.toLowerCase().split(/\s+/).filter(w => !GEAR.test(w));
-
 /**
  * En vez de `name`: { done, similar }, del mismo músculo y sin los de `exclude`.
  * `done`: los que ya ha hecho, del más reciente al más antiguo, con su última vez.
@@ -151,12 +147,10 @@ export function alternatives(name, { sessions, exclude }) {
     .slice(0, MAX_DONE)
     .map(({ ex, last }) => ({ ex, last: lastSummary(last, ' kg') }));
 
-  const wanted = words(name);
-  const type = EXERCISE_LIBRARY.find(e => e.name === name)?.type;
-  const score = (e) => words(e.name).filter(w => wanted.includes(w)).length * 2 + (e.type === type ? 1 : 0);
-  const similar = library
+  // Uno propio no está en la biblioteca: valen todos los de su músculo.
+  const known = EXERCISE_LIBRARY.some(e => e.name === name);
+  const similar = (known ? similarExercises(name, exclude) : [...library].sort((a, b) => sameMove(b.name, name) - sameMove(a.name, name)))
     .filter(e => !done.some(d => d.ex.name === e.name))
-    .sort((a, b) => score(b) - score(a))
     .slice(0, MAX_SIMILAR)
     .map(ex => ({ ex }));
   return { done, similar };

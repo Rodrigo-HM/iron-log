@@ -27,6 +27,18 @@ describe('quien entra por primera vez', () => {
     expect(await screen.findByText(HOW)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ir a Rutinas' })).toBeTruthy();
   });
+  it('desde Inicio va directo al cuestionario, y al usar la rutina ya puede entrenar', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Recomiéndame una/ }));
+    const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+    for (const name of [/^Nunca/, 'Siguiente', '2', 'Todo por igual', 'Ver mi rutina', 'Usar esta']) click(name);
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Entrenar/ }).textContent).toContain('Cuerpo'));
+  });
+  it('si ya tiene la suya, entra a apuntarla', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Ya tengo la mía/ }));
+    screen.getByText('Nueva rutina');
+  });
   it('sigue ahí con la rutina puesta, y se va con el primer entreno', async () => {
     resetDb({ routines: [routine] });
     const { unmount } = render(<App />);

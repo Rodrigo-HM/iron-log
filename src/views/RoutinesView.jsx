@@ -1,125 +1,168 @@
 import { useState } from 'react';
 import { saveRoutine, deleteRoutine, setActiveRoutine } from '../adapters/storage';
-import { emptyRoutine, exampleRoutine } from '../domain/routine';
+import { advise, catalog, planOf, planRoutine } from '../domain/plans';
+import { dayMinutes, emptyRoutine, freeName, sameDays } from '../domain/routine';
+import { Icon } from '../components/Icon';
+import { Quiz } from '../components/routine/Quiz';
+import { RoutineDetail } from '../components/routine/RoutineDetail';
 import { RoutineEditor } from '../components/routine/RoutineEditor';
 
-export function RoutinesView({ routines, activeRoutineId, onRoutinesChange, showToast }) {
-  const [editing, setEditing] = useState(null);
-  const [saving, setSaving] = useState(false);
+const PLANS = catalog.map(plan => ({ plan, routine: planRoutine(plan) }));
+const FILTERS = [
+  { id: 'all', label: 'Todas', ok: () => true },
+  ...[2, 3, 4, 5, 6].map(n => ({ id: n, label: `${n} días`, ok: ({ routine }) => routine.days.length === n })),
+  { id: 'glute', label: 'Glúteo', ok: ({ plan }) => plan.glute },
+  { id: 'starter', label: 'Para empezar', ok: ({ plan }) => plan.starter },
+];
 
-  const handleSave = async (draft) => {
-    setSaving(true);
-    try {
-      const id = await saveRoutine(draft);
-      if (!activeRoutineId) await setActiveRoutine(id); // la primera ya es la que usas
-      setEditing(null);
-      showToast('Rutina guardada ✓');
-      onRoutinesChange();
-    } catch (err) {
-      showToast('Error al guardar: ' + err.message);
-    } finally {
-      setSaving(false);
-    }
+const daysText = ({ days }) => `${days.length} ${days.length === 1 ? 'día' : 'días'}`;
+function minutesText({ days }) {
+  const all = days.map(dayMinutes), [lo, hi] = [Math.min(...all), Math.max(...all)];
+  return lo === hi ? `${lo} min` : `${lo}-${hi} min`;
+}
+
+function Mine({ routines, activeId, onOpen, onEdit, onNew, onQuiz }) {
+  const active = routines.find(r => r.id === activeId);
+  const others = routines.filter(r => r.id !== activeId);
+  return (
+    <>
+      {!routines.length && (
+        <section className="home-card">
+          <h2>Aún no tienes ninguna</h2>
+          <p>Te recomendamos una con unas preguntas, o eliges del catálogo.</p>
+          <button className="big-btn" onClick={onQuiz}>Recomiéndame una</button>
+        </section>
+      )}
+      {active && (
+        <section className="home-card using" aria-label="Rutina en uso">
+          <div className="using-head"><span className="in-use">En uso</span><button className="pill-btn" onClick={() => onEdit(active)}>Editar</button></div>
+          <button className="using-open" onClick={() => onOpen(active)}>
+            <h2>{active.name}</h2>
+            <ul>{active.days.map((d, i) => <li key={i}><b>{d.name}</b><span>{d.exercises.length} ejercicios · {dayMinutes(d)} min</span></li>)}</ul>
+          </button>
+        </section>
+      )}
+      {others.length > 0 && (
+        <>
+          {active && <h2 className="routines-title">Las otras</h2>}
+          <div className="set-group-box">
+            {others.map(r => (
+              <button key={r.id} className="line" onClick={() => onOpen(r)}>
+                <span className="line-label">{r.name}<small>{planOf(r) ? 'Del catálogo' : 'La creaste tú'} · {daysText(r)}</small></span>
+                <span className="line-next"><Icon name="next" size={18} /></span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <button className="big-btn soft" onClick={onNew}>Crear una desde cero</button>
+    </>
+  );
+}
+
+function Catalog({ activeName, onOpen, onQuiz }) {
+  const [filter, setFilter] = useState('all');
+  const { ok } = FILTERS.find(f => f.id === filter);
+  const using = activeName && planOf({ name: activeName });
+  return (
+    <>
+      <button className="home-card advise" onClick={onQuiz}>
+        <span><b>Recomiéndame una</b><small>Unas preguntas y te digo cuál te va</small></span><Icon name="next" />
+      </button>
+      <div className="day-chips">
+        {FILTERS.map(f => <button key={f.id} className={f.id === filter ? 'on' : ''} aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>{f.label}</button>)}
+      </div>
+      {PLANS.filter(ok).map(({ plan, routine }) => (
+        <button key={plan.id} className="home-card plan" onClick={() => onOpen(routine)}>
+          <span className="plan-head"><b>{plan.name}</b>{plan === using && <span className="in-use">En uso</span>}</span>
+          <small>{daysText(routine)} · {minutesText(routine)}{plan.starter ? ' · si nunca has entrenado' : ''}</small>
+        </button>
+      ))}
+    </>
+  );
+}
+
+/** `start`: 'quiz' o 'new' para entrar directamente al cuestionario o a crear una (desde Inicio). */
+export function RoutinesView({ routines, activeRoutineId, settings, onSettingsChange, onRoutinesChange, showToast, start }) {
+  const [tab, setTab] = useState('mine');
+  // Pantallas abiertas, una encima de otra: { type: 'quiz' | 'detail' | 'edit', … }.
+  const [open, setOpen] = useState(() => (start === 'quiz' ? [{ type: 'quiz' }] : start === 'new' ? [{ type: 'edit', routine: emptyRoutine() }] : []));
+  const [busy, setBusy] = useState(false);
+  const push = (screen) => setOpen(list => [...list, screen]);
+  const pop = () => setOpen(list => list.slice(0, -1));
+  const home = (to = 'mine') => { setOpen([]); setTab(to); window.scrollTo(0, 0); };
+  const edit = (routine) => push({ type: 'edit', routine: routine.id ? { id: routine.id, name: routine.name, days: routine.days } : { ...routine, name: freeName(routine.name, routines) } });
+
+  const attempt = async (what, fn) => {
+    setBusy(true);
+    try { await fn(); } catch (err) { showToast(`${what}: ${err.message}`); } finally { setBusy(false); }
   };
 
-  const handleActivate = async (id) => {
-    try {
-      await setActiveRoutine(id);
-      await onRoutinesChange();
-      showToast('Rutina activa cambiada ✓');
-    } catch (err) {
-      showToast('Error: ' + err.message);
-    }
-  };
+  const save = (draft) => attempt('Error al guardar', async () => {
+    const id = await saveRoutine(draft);
+    if (!activeRoutineId) await setActiveRoutine(id); // la primera ya es la que usas
+    home();
+    showToast('Rutina guardada ✓');
+    await onRoutinesChange();
+  });
 
-  const handleDelete = async (id) => {
+  /** Usar una guardada, o una copia de la del catálogo. `answers`: si viene del cuestionario, pone también tus ajustes. */
+  const use = (routine, answers) => attempt('Error', async () => {
+    const had = routine.id ? routine : routines.find(r => sameDays(r.days, routine.days));
+    // Se releen aunque falle: si la copia ya se guardó, al repetir se usa esa.
+    try { await setActiveRoutine(had?.id ?? await saveRoutine({ ...routine, name: freeName(routine.name, routines) })); } finally { await onRoutinesChange(); }
+    home();
+    showToast('Rutina activa cambiada ✓');
+    if (answers) onSettingsChange?.({ ...settings, weeklyGoal: routine.days.length, ...(answers.phase ? { phase: answers.phase } : {}) });
+  });
+
+  const remove = (id) => {
     if (!confirm('¿Eliminar esta rutina? No se puede deshacer.')) return;
-    try {
+    attempt('Error', async () => {
       await deleteRoutine(id);
-      await onRoutinesChange();
+      home();
       showToast('Rutina eliminada');
-    } catch (err) {
-      showToast('Error: ' + err.message);
-    }
-  };
-
-  const handleNewFromTemplate = () => setEditing(exampleRoutine());
-  const handleNewBlank = () => setEditing(emptyRoutine());
-
-  const handleUseExample = async () => {
-    setSaving(true);
-    try {
-      const id = await saveRoutine(exampleRoutine('Rutina ejemplo PPL'));
-      await setActiveRoutine(id);
       await onRoutinesChange();
-      showToast('Rutina de ejemplo creada y activada ✓');
-    } catch (err) {
-      showToast('Error: ' + err.message);
-    }
-    setSaving(false);
+    });
   };
 
-  if (editing !== null) {
+  const finishQuiz = (answers) => {
+    const { name, days, reasons } = advise(answers);
+    push({ type: 'detail', routine: { name, days }, reasons, answers });
+  };
+
+  const layer = (screen, i) => {
+    const hidden = i < open.length - 1;
+    if (screen.type === 'quiz') return <Quiz key={i} hidden={hidden} onDone={finishQuiz} onBack={pop} />;
+    if (screen.type === 'edit') return <RoutineEditor key={i} routine={screen.routine} onSave={save} onCancel={pop} saving={busy} />;
+    const { routine, reasons, answers } = screen;
     return (
-      <RoutineEditor
-        routine={editing}
-        onSave={handleSave}
-        onCancel={() => setEditing(null)}
-        saving={saving}
+      <RoutineDetail
+        key={i} hidden={hidden} routine={routine} reasons={reasons} busy={busy} inUse={!!routine.id && routine.id === activeRoutineId}
+        onUse={() => use(routine, answers)} onEdit={() => edit(routine)} onBack={pop}
+        onDelete={routine.id && (() => remove(routine.id))} onCatalog={answers && (() => home('catalog'))}
       />
     );
-  }
+  };
 
   return (
-    <div className="page">
-      <div className="section-label">Mis rutinas</div>
-
-      {routines.length === 0 && (
-        <div className="empty-state" style={{ marginBottom: 24 }}>
-          <div className="empty-state-text">No tienes rutinas todavía.</div>
-          <div style={{ fontSize: 13, color: 'var(--text-dim)', marginTop: 8, marginBottom: 16 }}>
-            Puedes empezar con la rutina de ejemplo Push/Pull/Piernas o crear la tuya desde cero.
-          </div>
-          <button className="primary-btn" style={{ marginTop: 0 }} onClick={handleUseExample} disabled={saving}>
-            Usar rutina de ejemplo
-          </button>
+    <>
+      <div className="page routines" hidden={open.length > 0}>
+        <div className="seg" role="tablist">
+          {[['mine', 'Mis rutinas'], ['catalog', 'Catálogo']].map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
+          ))}
         </div>
-      )}
-
-      {routines.map(r => (
-        <div key={r.id} className={`routine-card ${r.id === activeRoutineId ? 'active' : ''}`}>
-          <div className="routine-card-top">
-            <div>
-              <div className="routine-card-name">{r.name}</div>
-              <div className="routine-card-days">{r.days.length} días · {r.days.map(d => d.name).join(' · ')}</div>
-            </div>
-            {r.id === activeRoutineId && (
-              <span className="routine-active-badge">ACTIVA</span>
-            )}
-          </div>
-          <div className="routine-card-actions">
-            {r.id !== activeRoutineId && (
-              <button className="secondary-btn" style={{ marginBottom: 0, flex: 1 }} onClick={() => handleActivate(r.id)}>
-                Usar esta
-              </button>
-            )}
-            <button className="secondary-btn" style={{ marginBottom: 0, flex: 1 }} onClick={() => setEditing({ ...r })}>
-              Editar
-            </button>
-            <button className="secondary-btn danger-btn" style={{ marginBottom: 0, width: 40, flex: 'none', padding: '10px 0' }} onClick={() => handleDelete(r.id)}>
-              ×
-            </button>
-          </div>
-        </div>
-      ))}
-
-      <div className="section-label" style={{ marginTop: 24 }}>Crear rutina</div>
-      <button className="secondary-btn" onClick={handleNewFromTemplate}>
-        Crear desde plantilla PPL (editable)
-      </button>
-      <button className="secondary-btn" onClick={handleNewBlank}>
-        Crear en blanco
-      </button>
-    </div>
+        {tab === 'mine' ? (
+          <Mine
+            routines={routines} activeId={activeRoutineId} onOpen={routine => push({ type: 'detail', routine })} onEdit={edit}
+            onNew={() => edit(emptyRoutine())} onQuiz={() => push({ type: 'quiz' })}
+          />
+        ) : (
+          <Catalog activeName={routines.find(r => r.id === activeRoutineId)?.name} onOpen={routine => push({ type: 'detail', routine })} onQuiz={() => push({ type: 'quiz' })} />
+        )}
+      </div>
+      {open.map(layer)}
+    </>
   );
 }

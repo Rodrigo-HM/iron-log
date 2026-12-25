@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addExercise, alternatives, canLeaveForLater, exerciseDef, keepInRoutine, leaveForLater, resumeExercise, routineChanges, skipExercise, swapExercise } from '../../src/domain/swap';
+import { addExercise, alternatives, canLeaveForLater, exerciseDef, keepInRoutine, leaveForLater, resumeExercise, routineChanges, skipExercise, swapInSession } from '../../src/domain/swap';
 import { buildEmptySession, savedSession } from '../../src/domain/watchBrain';
 import { computeTarget } from '../../src/domain/target';
 import { exercisePoints } from '../../src/domain/progress';
@@ -16,7 +16,7 @@ const empty = (day = DAY, deload = false) => buildEmptySession(day, 0, deload);
 const defAt = (s, day = DAY) => (i) => defOf(day.exercises, s.exercises[i], i);
 const did = (s, i, ...reps) => { reps.forEach((r, k) => Object.assign(s.exercises[i].sets[k], { kg: '60', reps: String(r), effort: 'hard' })); return s; };
 const names = (s) => s.exercises.map(e => e.name);
-const swap = (s, i, picked, day = DAY) => swapExercise(s, i, exerciseDef(picked, { days: [day], day, old: defOf(day.exercises, s.exercises[i], i), insteadOf: s.exercises[i].insteadOf }), defAt(s, day));
+const swap = (s, i, picked, day = DAY) => swapInSession(s, i, exerciseDef(picked, { days: [day], day, old: defOf(day.exercises, s.exercises[i], i), insteadOf: s.exercises[i].insteadOf }), defAt(s, day));
 
 describe('cómo sale el ejercicio nuevo', () => {
   it('lleva las series, reps, esfuerzo y descanso del que sustituye; la carga es la suya', () => {

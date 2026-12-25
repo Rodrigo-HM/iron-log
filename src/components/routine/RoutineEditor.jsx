@@ -1,22 +1,81 @@
 import { useState } from 'react';
-import { cleanRoutine, emptyDay, routineProblem } from '../../domain/routine';
+import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { cleanRoutine, dayMinutes, emptyDay, emptyExercise, replaceExercise, routineProblem, setsText, withExercises } from '../../domain/routine';
 import { useBack } from '../../hooks/useBack';
-import { DayEditor } from './DayEditor';
+import { FullPage } from '../FullPage';
+import { Icon } from '../Icon';
+import { DayChips } from './DayChips';
+import { ExercisePicker } from './ExercisePicker';
+import { ExerciseSheet } from './ExerciseSheet';
+import { WeeklySets } from './WeeklySets';
+
+function ExerciseRow({ id, ex, onOpen }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <li ref={setNodeRef} className={isDragging ? 'dragging' : ''} style={{ transform: CSS.Transform.toString(transform), transition }}>
+      <button className="drag-handle" {...attributes} {...listeners} aria-label={`Mover ${ex.name || 'sin nombre'}`}>☰</button>
+      <button className="ex-row" onClick={onOpen}>
+        <span><b>{ex.name || 'Sin nombre'}</b><small>{setsText(ex)}{ex.supersetNext ? ' · en superserie con el siguiente' : ''}</small></span>
+        <Icon name="next" size={18} />
+      </button>
+    </li>
+  );
+}
+
+/** Los ejercicios de un día: se ordenan por el asa y se tocan para cambiarlos. */
+function DayExercises({ day, onChange }) {
+  const [open, setOpen] = useState(null);   // ejercicio con su panel abierto
+  const [adding, setAdding] = useState(false);
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } })
+  );
+  const list = day.exercises;
+  const update = (exercises) => onChange(withExercises(day, exercises));
+  const move = ({ active, over }) => {
+    if (over && active.id !== over.id) update(arrayMove(list, active.id - 1, over.id - 1));
+  };
+  return (
+    <>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={move}>
+        <SortableContext items={list.map((_, i) => i + 1)} strategy={verticalListSortingStrategy}>
+          <ul className="home-card ex-list">
+            {list.map((ex, i) => <ExerciseRow key={i} id={i + 1} ex={ex} onOpen={() => setOpen(i)} />)}
+            {!list.length && <li className="ex-none">Aún no hay ejercicios.</li>}
+          </ul>
+        </SortableContext>
+      </DndContext>
+      <button className="big-btn soft" onClick={() => setAdding(true)}>Añadir ejercicio</button>
+      {adding && (
+        <ExercisePicker title="Añadir ejercicio" onCancel={() => setAdding(false)}
+          onSelect={picked => { setAdding(false); update([...list, replaceExercise(emptyExercise(), picked)]); }} />
+      )}
+      {open !== null && list[open] && (
+        <ExerciseSheet
+          ex={list[open]}
+          onChange={ex => update(list.map((e, i) => (i === open ? ex : e)))}
+          onRemove={() => { setOpen(null); update(list.filter((_, i) => i !== open)); }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </>
+  );
+}
 
 export function RoutineEditor({ routine, onSave, onCancel, saving }) {
-  const [draft, setDraft] = useState(() => JSON.parse(JSON.stringify(routine)));
-
-  const updateDay = (i, day) => {
-    const days = [...draft.days];
-    days[i] = day;
-    setDraft({ ...draft, days });
-  };
-
-  const addDay = () => setDraft({ ...draft, days: [...draft.days, emptyDay()] });
-
-  const removeDay = (i) => {
-    const days = draft.days.filter((_, idx) => idx !== i);
-    setDraft({ ...draft, days: days.length > 0 ? days : [emptyDay()] });
+  const [draft, setDraft] = useState(() => structuredClone(routine));
+  const [selected, setSelected] = useState(0);
+  const { days } = draft;
+  const day = days[selected];
+  const setDays = (next) => setDraft({ ...draft, days: next });
+  const updateDay = (next) => setDays(days.map((d, i) => (i === selected ? next : d)));
+  const addDay = () => { setDays([...days, emptyDay()]); setSelected(days.length); };
+  const removeDay = () => {
+    if (day.exercises.length && !confirm(`¿Quitar ${day.name ? `«${day.name}»` : 'este día'} con sus ejercicios?`)) return;
+    setDays(days.filter((_, i) => i !== selected));
+    setSelected(Math.max(0, selected - 1));
   };
 
   const problem = routineProblem(draft);
@@ -26,46 +85,30 @@ export function RoutineEditor({ routine, onSave, onCancel, saving }) {
   useBack(true, cancel);
 
   return (
-    <div className="page">
-      <div className="session-header">
-        <button className="back-btn" onClick={cancel}>← Atrás</button>
-        <div className="session-title">{routine.id ? 'Editar rutina' : 'Nueva rutina'}</div>
-      </div>
-
-      <div className="section-label">Nombre de la rutina</div>
-      <input
-        className="setting-input"
-        style={{ width: '100%', textAlign: 'left', padding: '12px 14px', fontSize: 15, marginBottom: 20 }}
-        placeholder="Ej: PPL Volumen 2026"
-        value={draft.name}
-        onChange={e => setDraft({ ...draft, name: e.target.value })}
-      />
-
-      <div className="section-label">Días</div>
-      {draft.days.map((day, i) => (
-        <DayEditor
-          key={i}
-          day={day}
-          dayIndex={i}
-          onChange={day => updateDay(i, day)}
-          onRemove={() => removeDay(i)}
-          canRemove={draft.days.length > 1}
-        />
-      ))}
-
-      <button className="secondary-btn" style={{ marginTop: 4 }} onClick={addDay}>
-        + Día
-      </button>
-
-      {problem && <div style={{ fontSize: 13, color: 'var(--text-dim)', marginTop: 16 }}>{problem}</div>}
-      <button
-        className="primary-btn"
-        style={{ marginTop: problem ? 8 : 16 }}
-        onClick={() => onSave(cleanRoutine(draft))}
-        disabled={!!problem || saving}
-      >
-        {saving ? 'Guardando…' : 'Guardar rutina'}
-      </button>
-    </div>
+    <FullPage
+      title={routine.id ? 'Editar rutina' : 'Nueva rutina'} onBack={cancel}
+      footer={(
+        <>
+          {problem && <p className="full-note">{problem}</p>}
+          <button className="big-btn" onClick={() => onSave(cleanRoutine(draft))} disabled={!!problem || saving}>{saving ? 'Guardando…' : 'Guardar rutina'}</button>
+        </>
+      )}
+    >
+      <label className="name-field">
+        <span>Nombre de la rutina</span>
+        <input value={draft.name} placeholder="Ej: Torso y pierna" onChange={e => setDraft({ ...draft, name: e.target.value })} />
+      </label>
+      <DayChips days={days} selected={selected} onSelect={setSelected}>
+        <button aria-label="Añadir un día" onClick={addDay}>+</button>
+      </DayChips>
+      <label className="name-field">
+        <span>Nombre del día</span>
+        <input value={day.name} placeholder="Ej: Torso A" onChange={e => updateDay({ ...day, name: e.target.value })} />
+      </label>
+      {day.exercises.length > 0 && <p className="day-note">{day.focus ? `${day.focus} · ` : ''}unos {dayMinutes(day)} min</p>}
+      <DayExercises key={selected} day={day} onChange={updateDay} />
+      <WeeklySets days={days} />
+      {days.length > 1 && <button className="full-link danger" onClick={removeDay}>Quitar este día</button>}
+    </FullPage>
   );
 }
