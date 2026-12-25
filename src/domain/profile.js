@@ -70,3 +70,16 @@ export function monthlyWeight(weights) {
     };
   });
 }
+
+/** Cuánto ha cambiado el peso desde el primero apuntado y cuánto falta para el objetivo (0 si ya se ha llegado o pasado). */
+export function weightChange(weights, goal) {
+  const list = weights ?? [], first = list[0], last = list[list.length - 1];
+  if (!last) return { since: null, change: null, left: null };
+  const round = (kg) => Math.round(kg * 10) / 10;
+  const way = Math.sign(goal - first.kg) || Math.sign(goal - last.kg);
+  return {
+    since: list.length > 1 ? first.date : null,
+    change: list.length > 1 ? round(last.kg - first.kg) : null,
+    left: goal ? Math.max(0, round(way * (goal - last.kg))) : null,
+  };
+}

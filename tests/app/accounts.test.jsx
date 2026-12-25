@@ -170,7 +170,7 @@ it('una cuenta nueva empieza sin peso, no con uno inventado', async () => {
   fireEvent.click(button('Apuntar peso'));
   fireEvent.click(button('Listo'));
   await waitFor(() => expect(db.tables.settings[0].body_weight).toBeGreaterThan(0));
-  expect(document.querySelector('.weight-now').textContent).toMatch(/kg hoy/);
+  expect(document.querySelector('.weight-now').textContent).toMatch(/kg\s*Hoy/);
 });
 
 describe('borrar la cuenta', () => {

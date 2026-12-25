@@ -88,7 +88,7 @@ export function SessionDone({ data, sessions, onExit, publish }) {
         )}
         <div className="summary-stat">
           <span className="summary-stat-label">Volumen</span>
-          <span className="summary-stat-value">{data.totalVolume.toLocaleString('es-ES')} kg</span>
+          <span className="summary-stat-value">{data.totalVolume.toLocaleString('es-ES')} <small>kg</small></span>
         </div>
         <div className="summary-stat">
           <span className="summary-stat-label">Series</span>

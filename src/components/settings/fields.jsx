@@ -15,7 +15,7 @@ export function Row({ label, hint, value, swatch, icon, plain, danger, onClick, 
     <button className={`line ${danger ? 'danger' : ''}`} onClick={onClick} disabled={disabled}>
       {icon && <Icon name={icon} />}
       <span className="line-label">{label}{hint && <small>{hint}</small>}</span>
-      {swatch && <span className="line-swatch" style={{ background: swatch }} />}
+      {swatch && <span className="line-swatch">{swatch.map(c => <i key={c} style={{ background: c }} />)}</span>}
       {value != null && <span className="line-value">{value}</span>}
       {!plain && <span className="line-next"><Icon name="next" size={18} /></span>}
     </button>

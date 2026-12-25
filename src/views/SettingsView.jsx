@@ -62,7 +62,7 @@ export function SettingsView({ sessions, routines, settings, activeRoutine, them
       </Group>
 
       <Group title="Aspecto y música">
-        <Row label="Color" value={color.name} swatch={color.accent} onClick={() => setOpen('color')} />
+        <Row label="Color" value={color.name} swatch={[color.bg, color.second, color.accent]} onClick={() => setOpen('color')} />
         <Row label="Spotify" value={!spotify.on ? 'Apagado' : spotify.logged ? 'Conectado' : 'Encendido'} onClick={() => setOpen('spotify')} />
         <WatchMusic />
       </Group>

@@ -572,6 +572,7 @@ function Main({ user, links, onLinkClosed }) {
         settings={settings}
         onSettingsChange={handleSettingsChange}
         start={routinesStart}
+        nextDay={nextDayIndex}
         onRoutinesChange={refreshRoutines}
         showToast={showToast}
       />

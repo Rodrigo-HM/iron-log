@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { currentWeight, monthlyWeight } from '../../domain/profile';
+import { currentWeight, monthlyWeight, weightChange } from '../../domain/profile';
 import { fmtKg } from '../../domain/target';
 import { Sheet } from '../Sheet';
 import { Wheel, range } from '../Wheel';
@@ -22,19 +22,29 @@ export function Weight({ settings, today, onChange }) {
   const { weights = [], weightGoal = null } = settings.profile ?? {};
   const now = currentWeight(weights, settings.bodyWeight);
   const months = monthlyWeight(weights);
+  const { since, change, left } = weightChange(weights, weightGoal);
   const close = () => setOpen(null);
   const setProfile = (part) => onChange({ ...settings, profile: { ...settings.profile, ...part } });
-  const when = !now.date ? '' : now.date === today ? ' hoy' : ` el ${new Date(`${now.date}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
+  const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  const when = !now.date ? '' : now.date === today ? 'Hoy' : `El ${day(now.date)}`;
   return (
     <section>
       <div className="profile-title"><h2>Tu peso</h2></div>
-      <div className="weight-now">
-        <p>{now.kg ? <><b>{one(now.kg)}</b> kg{when}</> : 'Sin apuntar'}</p>
-        <button className="pill" onClick={() => setOpen('log')}>Apuntar peso</button>
+      <div className="weight-card">
+        <div className="weight-now">
+          <p>{now.kg ? <><b>{one(now.kg)}</b> kg{when && <small>{when}</small>}</> : 'Sin apuntar'}</p>
+          <button className="pill" onClick={() => setOpen('log')}>Apuntar peso</button>
+        </div>
+        {months.length > 0
+          ? <WeightChart months={months} goal={weightGoal} />
+          : <p className="mark-empty weight-empty">Apunta tu peso de vez en cuando y aquí verás la media de cada mes.</p>}
+        {(since || left !== null) && (
+          <div className="weight-change">
+            {since && <span><b>{change > 0 ? '+' : change < 0 ? '−' : ''}{one(Math.abs(change))} kg</b><small>desde el {day(since)}</small></span>}
+            {left !== null && <span><b>{left ? `${one(left)} kg` : 'Conseguido'}</b><small>{left ? 'para tu objetivo' : 'tu objetivo'}</small></span>}
+          </div>
+        )}
       </div>
-      {months.length > 0
-        ? <WeightChart months={months} goal={weightGoal} />
-        : <p className="mark-empty weight-empty">Apunta tu peso de vez en cuando y aquí verás la media de cada mes.</p>}
       <div className="facts">
         <button onClick={() => setOpen('height')}><small>Altura</small> {settings.height ? `${settings.height} cm` : 'Poner'}</button>
         <button onClick={() => setOpen('goal')}><small>Objetivo de peso</small> {weightGoal ? `${fmtKg(weightGoal)} kg` : 'Poner'}</button>

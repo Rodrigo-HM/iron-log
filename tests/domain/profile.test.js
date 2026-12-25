@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bestMark, markOptions, markView, oneRepMax, suggestGoal } from '../../src/domain/marks';
 import { loadPicture, platesInOrder } from '../../src/domain/plates';
-import { currentWeight, logWeight, monthlyWeight, trainingYear, withWeights } from '../../src/domain/profile';
+import { currentWeight, logWeight, monthlyWeight, trainingYear, weightChange, withWeights } from '../../src/domain/profile';
 import { PRESS, ROUTINE, session } from '../fakes/training';
 
 const press = (date, list, extra) => session(date, 0, { 'Press inclinado': list }, extra);
@@ -169,6 +169,15 @@ describe('peso corporal', () => {
   it('la media de cada mes, solo los meses con algún peso', () => {
     expect(monthlyWeight(list).slice(-2)).toEqual([{ month: '2026-11', label: 'Nov', kg: 79.5 }, { month: '2026-12', label: 'Dic', kg: 78.6 }]);
     expect(monthlyWeight([])).toEqual([]);
+  });
+  it('cuánto ha cambiado desde el primero y cuánto falta para el objetivo', () => {
+    const list = [{ date: '2026-06-03', kg: 81.4 }, { date: '2026-08-01', kg: 79 }, { date: '2026-12-22', kg: 75.6 }];
+    expect(weightChange(list, 74)).toEqual({ since: '2026-06-03', change: -5.8, left: 1.6 });
+    expect(weightChange(list, null)).toEqual({ since: '2026-06-03', change: -5.8, left: null });
+    expect(weightChange(list, 76).left).toBe(0); // ya lo ha pasado
+    expect(weightChange(list, 85).left).toBe(9.4);
+    expect(weightChange(list.slice(0, 1), 74)).toEqual({ since: null, change: null, left: 7.4 });
+    expect(weightChange([], 74)).toEqual({ since: null, change: null, left: null });
   });
   it('salen todos los meses desde el primer peso, con su hueco si falta alguno; enero y el primero dicen el año', () => {
     const list = [{ date: '2025-11-03', kg: 82 }, { date: '2026-01-10', kg: 81 }, { date: '2026-02-01', kg: 80 }];
