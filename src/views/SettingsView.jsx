@@ -13,7 +13,7 @@ import { DataSettings } from '../components/settings/DataSettings';
 import { ProgressRules } from '../components/settings/ProgressRules';
 import { RestPush } from '../components/settings/RestPush';
 import { SpotifyLogout, SpotifySwitch, TestSound, useSpotifySettings, WatchMusic, WorkoutSwitches } from '../components/settings/workout';
-import { Choices, Group, Row } from '../components/settings/fields';
+import { Choices, Group, Row, SwitchRow } from '../components/settings/fields';
 
 const PHASES = [
   { id: 'bulk', label: 'Volumen', hint: 'Si no llegas al mínimo en 3 sesiones, vuelves al peso anterior' },
@@ -22,7 +22,7 @@ const PHASES = [
 ];
 
 /** Perfil → engranaje. */
-export function SettingsView({ sessions, routines, settings, activeRoutine, theme, onThemeChange, onSettingsChange, onDataChange, onBack, showToast }) {
+export function SettingsView({ sessions, routines, settings, activeRoutine, theme, onThemeChange, onSettingsChange, onDataChange, onBack, showToast, clubOn, onClubSwitch }) {
   const [open, setOpen] = useState(null); // panel abierto
   const [days, setDays] = useState(null);
   const [leaving, setLeaving] = useState(false);
@@ -65,6 +65,10 @@ export function SettingsView({ sessions, routines, settings, activeRoutine, them
       </Group>
 
       <RestPush showToast={showToast} />
+
+      <Group title="El Club">
+        <SwitchRow label="Club" hint="Amigos que también usan Iron Log. Apagado, ni sale ni te ven" on={clubOn} onClick={onClubSwitch} />
+      </Group>
 
       <Group title="La app">
         <DataSettings sessions={sessions} routines={routines} activeRoutine={activeRoutine} onDataChange={onDataChange} showToast={showToast} />

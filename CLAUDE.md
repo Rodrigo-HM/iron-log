@@ -16,7 +16,7 @@ App PWA de tracking de gimnasio. Diseñada para usarse desde el móvil añadida 
 ## Supabase
 - **Project URL:** `https://gjyfttaymjefvzulrbia.supabase.co`
 - **Región:** EU West (Ireland)
-- **Tablas:** `sessions`, `settings`, `routines`, `coach_messages`, `coach_chat`, `shared_routines`
+- **Tablas:** `sessions`, `settings`, `routines`, `coach_messages`, `coach_chat`, `shared_routines`, `club_profiles`, `club_friends`, `club_blocks`, `club_posts`, `club_likes`, `club_reports`
 - **Auth:** email/contraseña con RLS activado — cada usuario solo ve sus propios datos
 - **Keys:** en `src/adapters/supabase.js` (publishable key, segura para el frontend con RLS)
 
@@ -45,6 +45,7 @@ src/
     correct.js       corregir un entreno ya guardado: borrador, qué ha cambiado, cómo cambia el próximo objetivo y qué se pierde al borrarlo
     routine.js       editar la rutina: tipos, reps, series, qué se puede guardar, series por músculo y lo que dura un día
     share.js         compartir una rutina: qué campos viajan y qué se acepta de lo que llega
+    club.js          el Club: nombre que vale, círculo con la inicial, amigos por grupos y qué se publica (`packPost`)
     plans.js         catálogo de rutinas y cuál recomendar según el cuestionario (`advise`)
     watchBrain.js · watchSteps.js         entreno del reloj (también con la app cerrada: dist/watch-brain.js)
     backup.js        copias: qué archivo vale, qué se pregunta y qué se añade, cambia o borra
@@ -56,7 +57,7 @@ src/
   adapters/    lo de fuera, un archivo por cada cosa
     supabase.js (cliente) · auth.js (cuenta) · storage.js (entrenos, rutinas, ajustes, diario, mensajes)
     account.js (de quién es lo guardado en este móvil: al cambiar de cuenta se borran las copias y lo que falte por subir espera a su dueño)
-    links.js (enlaces que se mandan) · invites.js (invitaciones) · share.js (rutinas por enlace)
+    links.js (enlaces que se mandan y se abren) · invites.js (invitaciones) · share.js (rutinas por enlace) · club.js (perfil, amigos y publicaciones del Club)
     voice.js (dictar con el reconocimiento de voz del móvil, VoicePlugin.java) ·
     backup.js (exportar e importar) · saveFile.js (guardar un archivo en Descargas)
     preferences.js (interruptores, color y última pantalla, solo en este móvil) · theme.js (pinta el color)
@@ -70,6 +71,7 @@ src/
     components/Trends.jsx   cómo va cada ejercicio (avanzan, igual, bajan): lo usan Inicio y Progreso
     components/session/   piezas de la pantalla del entreno (tarjeta, serie, descanso, notas, avisos)
     components/progress/  piezas de Progreso: el mes (la raya de cada día sale de sessionChanges y verdict, en progress.js; la comparación es la del informe semanal), las filas, el detalle de un ejercicio y corregir o borrar un entreno (CorrectSession.jsx)
+    components/club/      el Club (views/ClubView.jsx): novedades, amigos, perfil y el enlace de amistad; Publish.jsx, al terminar un entreno; useClub.js, si está encendido
     components/profile/   piezas de Perfil (año, marcas, dibujo de la barra, peso y su gráfica, que se arrastra)
     components/settings/  piezas de Ajustes (Perfil → engranaje) y el panel del engranaje del entreno (workout.jsx es común)
     components/OptionsSheet.jsx · ConfirmModal.jsx   panel con opciones explicadas y pregunta antes de borrar
@@ -128,6 +130,15 @@ cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # móvi
 - `WORKOUTS` en `domain/workouts.js` es la rutina de ejemplo del catálogo
 - **Catálogo** (`domain/plans.js`): cada rutina son días con 'Ejercicio series'; las reps salen de la biblioteca. Al usar una se guarda una copia en `routines`; de cuál salió se sabe por el nombre (`planOf`). Las pruebas recorren todas las respuestas del cuestionario: ningún músculo sin trabajar y ningún día de más de 75 min. Los motivos, en el repo entrenador (`investigacion/2026-12-25-rutinas-y-cuestionario.md`)
 - **Editor:** en el panel del ejercicio, series, reps y descanso; lo demás, en «Más opciones» (superserie, serie principal, esfuerzo, salto, libras, tipo, carga y nombre). `tests/app/routines.test.jsx` tiene una prueba por opción: no quitar ninguna sin que lo pida Rodrigo
+
+## El Club (parte social)
+- Dos lados: IRON/LOG y IRON/CLUB, arriba. **Apagado de serie: apagado no sale en ningún sitio** salvo su interruptor en Ajustes. La app abre siempre en entrenar y durante el entreno no hay Club.
+- Quién ve a quién lo impone `supabase/club.sql`: la app no lee sus tablas, solo llama a sus funciones, que miran quién llama. Un amigo solo ve tu nombre y lo que publicas, y los dos tienen que aceptar. **No leer nunca desde ahí `sessions`, `settings`, `routines` ni el diario**: lo publicado es una copia aparte.
+- Nada se publica solo. Qué sale lo eligen `packPost` (campo a campo, así que una nota no puede colarse) y otra vez `club_publish`. Los kilos vienen apagados. Sin red espera en `PENDING_POSTS_KEY` (en `UNSENT`), una semana como mucho.
+- Corregir o borrar un entreno no toca lo publicado: se ofrece borrarlo. Las denuncias le salen en Novedades a quien está en `admins`.
+- Al cambiar `club.sql`, cambiar también `tests/fakes/club.js` y probarlo con dos cuentas que no sean amigas. Una función nueva se añade a la lista de `seguridad.sql`.
+- Colores: `CLUB_VARS` en `themes.js`; los pinta `paintSide` en la raíz para que valgan también en los paneles. Lo que en el Club siga con el color elegido usa `var(--disc, var(--accent))`.
+- Decisiones, reglas y fases: repo entrenador, `investigacion/2026-12-25-club.md`.
 
 ## Ejercicios — tipos y lógica de progresión
 Cada ejercicio tiene:

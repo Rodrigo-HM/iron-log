@@ -29,9 +29,10 @@ export function useUploaded(date, workoutId) {
 /**
  * Pantalla al terminar el entreno: ya está guardado (en el móvil seguro; en
  * la nube en cuanto haya red). Resumen, comparación divertida y el diario:
- * ahora o más tarde (queda pendiente en Inicio).
+ * ahora o más tarde (queda pendiente en Inicio). `publish`: con el Club encendido,
+ * lo que enseña para publicarlo.
  */
-export function SessionDone({ data, sessions, onExit }) {
+export function SessionDone({ data, sessions, onExit, publish }) {
   const { todo } = data;
   const uploaded = useUploaded(todo.date, todo.workoutId);
   const [mode, setMode] = useState('ask'); // ask | form | saving | saved
@@ -110,6 +111,8 @@ export function SessionDone({ data, sessions, onExit }) {
           ))}
         </div>
       )}
+
+      {publish?.({ session: data.filtered, title: todo.dayName, prs: data.prs })}
 
       <div className="done-diary">
         {mode === 'ask' && (

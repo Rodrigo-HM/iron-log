@@ -13,8 +13,13 @@ const GoogleLogo = () => (
   </svg>
 );
 
-/** Entrar. Con un enlace de invitación, crear la cuenta con Google. `shared`: viene de abrir una rutina que le han pasado. */
-export function LoginView({ shared }) {
+const OPENED = {
+  rutina: ['Te han pasado una rutina', 'Entra con tu cuenta para verla y copiarla.'],
+  amigo: ['Te han mandado un enlace del Club', 'Entra con tu cuenta para verlo.'],
+};
+
+/** Entrar. Con un enlace de invitación, crear la cuenta con Google. `opened`: ha abierto el enlace de una rutina ('rutina') o de un amigo ('amigo'). */
+export function LoginView({ opened }) {
   const [invite, setInvite] = useState(inviteInLink);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -55,7 +60,7 @@ export function LoginView({ shared }) {
             <b>Te han invitado a Iron Log.</b> Escribe el correo de tu cuenta de Google: solo ese podrá usar la invitación.
           </p>
         )}
-        {shared && !invite && <p className="login-note"><b>Te han pasado una rutina.</b> Entra con tu cuenta para verla y copiarla.</p>}
+        {opened && !invite && <p className="login-note"><b>{OPENED[opened][0]}</b> {OPENED[opened][1]}</p>}
         <input
           type="email"
           autoComplete="email"

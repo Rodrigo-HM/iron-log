@@ -24,7 +24,7 @@ import { Icon } from '../components/Icon';
 import { useBack } from '../hooks/useBack';
 import { SessionSettings } from '../components/settings/SessionSettings';
 
-export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sessions, settings, existingSession, deload, onSave, onKeepChanges, onBack, showToast }) {
+export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sessions, settings, existingSession, deload, onSave, onKeepChanges, onBack, showToast, publish }) {
   const [session, setSession] = useState(() =>
     existingSession ? JSON.parse(JSON.stringify(existingSession)) : buildEmptySession(day, dayIndex, !!deload)
   );
@@ -476,7 +476,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
   };
 
   if (done) {
-    return <SessionDone data={done} sessions={sessions} onExit={onBack} />;
+    return <SessionDone data={done} sessions={sessions} onExit={onBack} publish={publish} />;
   }
 
   return (

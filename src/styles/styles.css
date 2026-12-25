@@ -76,7 +76,12 @@ button { font-family: inherit; }
   line-height: 1;
 }
 
-.brand-accent { color: var(--accent); }
+.brand-accent { color: var(--disc, var(--accent)); }
+/* Con el Club encendido, los dos lados */
+.brand.sides { gap: 22px; }
+.brand-logo.side { min-height: 44px; margin: -10px 0 -14px; padding: 3px 0 0; background: none; border: none; border-bottom: 3px solid transparent; color: #9a9a9f; cursor: pointer; }
+.brand-logo.side[aria-current] { color: var(--text); border-bottom-color: var(--text); }
+.app-header.club { background: var(--bg); }
 
 .brand-tag {
   font-family: 'JetBrains Mono', monospace;
@@ -131,6 +136,8 @@ button { font-family: inherit; }
   background: var(--accent);
 }
 
+.tab-bar.club { grid-template-columns: 2fr 1fr 1fr 1fr; }
+
 @media (max-width: 350px) { .tab { letter-spacing: 0; padding-left: 0; padding-right: 0; min-width: 0; } }
 
 /* El disco del entreno, en el centro y sobresaliendo de la barra */
@@ -154,14 +161,14 @@ button { font-family: inherit; }
 .tab-disc:active .disc { transform: scale(0.94); }
 .disc svg { display: block; width: 100%; height: 100%; }
 .disc text { text-anchor: middle; font-family: 'Bebas Neue', sans-serif; fill: var(--text); }
-.disc-plate { fill: var(--accent); }
+.disc-plate { fill: var(--disc, var(--accent)); }
 .disc-hole { fill: var(--surface-2); stroke: rgba(0, 0, 0, 0.6); stroke-width: 1.5; }
 .disc-hub { fill: var(--bg); stroke: #d4d4d4; stroke-width: 2; }
 .disc .disc-name { fill: #0a0a0a; letter-spacing: 0.02em; text-transform: uppercase; }
 .disc .disc-name.low { letter-spacing: 0.13em; } /* en el arco de abajo las letras se juntan por dentro */
 .disc-track, .disc-rim { fill: none; stroke-width: 7; }
 .disc-track { stroke: #3a3a3a; }
-.disc-rim { stroke: var(--accent); }
+.disc-rim { stroke: var(--disc, var(--accent)); }
 .disc .disc-time { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700; }
 .disc .disc-set { font-size: 26px; }
 .tab-disc.off { color: var(--text-dim); }
@@ -2538,3 +2545,44 @@ form .login-note { margin: 0 0 4px; }
 .sheet-done[aria-disabled='true'] { opacity: 0.4; }
 .change-option.danger b { color: #ff6b6b; }
 .confirm-title { display: block; margin-bottom: 8px; font-size: 17px; line-height: 1.35; }
+
+/* ─── EL CLUB ─────────────────────────────────────────────── */
+.club h1, .club-new h1, .club-empty h1 { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.club > .round-btn { margin: -8px 0 4px -12px; }
+.club > .big-btn { margin-bottom: 14px; }
+.club-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-dim); }
+.club-new > .home-card { margin-bottom: 20px; }
+.club-name { display: flex; align-items: center; gap: 16px; margin: 20px 0 14px; }
+.club-name .name-field { flex: 1; min-width: 0; margin: 0; }
+.club-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 56px 0 0; text-align: center; }
+.club-empty p { margin: 0 0 12px; max-width: 32ch; font-size: 15px; line-height: 1.5; color: var(--text-dim); }
+.avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; color: #0a0a0a; font-size: 16px; font-weight: 800; }
+.avatar.big { width: 72px; height: 72px; font-size: 28px; }
+.people { margin-bottom: 14px; }
+.people ul { margin: 0; padding: 0; list-style: none; }
+.people li { padding: 12px 0; }
+.people li:last-child { padding-bottom: 0; }
+.people li + li { border-top: 1px solid var(--border); }
+.person { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0; background: none; border: none; color: var(--text); font: inherit; text-align: left; }
+.person > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.person small { display: block; font-size: 13px; color: var(--text-dim); }
+.people .full-buttons { margin-top: 12px; }
+.friend-top { display: flex; justify-content: space-between; margin: -8px -12px 0; }
+.friend-top + .club-name { margin-top: 4px; }
+.post h2 { margin: 12px 0 2px; font-size: 20px; overflow-wrap: anywhere; }
+.post-note { margin: 10px 0 0; overflow-wrap: anywhere; }
+.post-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.post-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.post-list b { overflow-wrap: anywhere; }
+.post-list span { color: var(--text-dim); }
+.post-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.post-actions > * { margin: 14px 0 0; }
+.pill-btn.like { display: flex; align-items: center; gap: 8px; }
+.pill-btn.like.on { background: var(--accent); color: #0a0a0a; }
+.post-likers { flex: 1; min-width: 50%; font-size: 14px; color: var(--text-dim); overflow-wrap: anywhere; }
+.club-asks { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.club-asks b { overflow-wrap: anywhere; }
+.done-publish { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 0; }
+.done-publish small { display: block; font-size: 13px; color: var(--text-dim); }
+.done-publish-text { margin: 18px 0 0; text-align: center; font-weight: 600; }
+.publish-box { margin: 16px 0 14px; }

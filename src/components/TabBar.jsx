@@ -4,6 +4,11 @@ const TABS = [
   { id: 'routines', label: 'Rutinas',  icon: 'M4 6h16M4 10h16M4 14h16M4 18h16' },
   { id: 'settings', label: 'Perfil',   icon: 'M16 8a4 4 0 11-8 0 4 4 0 018 0z M5 21v-1a6 6 0 016-6h2a6 6 0 016 6v1' }
 ];
+const CLUB_TABS = [
+  { id: 'feed',    label: 'Novedades', icon: 'M4 5h16v11H9l-5 4z' },
+  { id: 'friends', label: 'Amigos', icon: 'M9 11a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM2.500 20v-1a5 5 0 015-5h3a5 5 0 015 5v1M16 4.300a3.500 3.500 0 010 6.400M18 14.300a5 5 0 013.500 4.700v1' },
+  { id: 'me',      label: 'Perfil', icon: TABS[3].icon }
+];
 
 function Tab({ tab, active, onChange }) {
   return (
@@ -16,14 +21,15 @@ function Tab({ tab, active, onChange }) {
   );
 }
 
-/** Barra de abajo. `children`: el disco del entreno, en el centro. */
-export function TabBar({ active, onChange, children }) {
-  const tabs = TABS.map(t => <Tab key={t.id} tab={t} active={active === t.id} onChange={onChange} />);
+/** Barra de abajo. `children`: el disco del entreno, en el centro. `club`: la del Club. */
+export function TabBar({ active, onChange, club, children }) {
+  const side = club ? 1 : 2; // cuántas van a la izquierda del disco
+  const tabs = (club ? CLUB_TABS : TABS).map(t => <Tab key={t.id} tab={t} active={active === t.id} onChange={onChange} />);
   return (
-    <div className="tab-bar">
-      {tabs.slice(0, 2)}
+    <div className={`tab-bar ${club ? 'club' : ''}`}>
+      {tabs.slice(0, side)}
       {children}
-      {tabs.slice(2)}
+      {tabs.slice(side)}
     </div>
   );
 }

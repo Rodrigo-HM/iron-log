@@ -1,4 +1,4 @@
-// Enlaces que se mandan a otra persona: invitaciones (invites.js) y rutinas (share.js).
+// Enlaces que se mandan a otra persona: invitaciones (invites.js), rutinas (share.js) y amigos (club.js).
 
 import { supabase } from './supabase';
 
@@ -7,6 +7,27 @@ export const linkTo = (kind, token) => `https://iron-log-peach.vercel.app/#${kin
 
 /** Código del enlace `kind` con el que se ha abierto la web, o null. */
 export const tokenInLink = (kind) => new RegExp(`^#${kind}=([0-9a-f]{64})$`).exec(window.location.hash)?.[1] ?? null;
+
+// Un enlace abierto se recuerda mientras siga esta pestaña: entrar con Google sale de la página y vuelve sin él.
+const KEPT = (kind) => `iron_log_link_${kind}`;
+
+/** Código del enlace `kind` que se ha abierto y aún no se ha cerrado, o null. */
+export function openedLink(kind) {
+  const token = tokenInLink(kind);
+  if (token) {
+    sessionStorage.setItem(KEPT(kind), token);
+    window.history.replaceState(null, '', window.location.pathname);
+  }
+  return sessionStorage.getItem(KEPT(kind));
+}
+export const closeLink = (kind) => sessionStorage.removeItem(KEPT(kind));
+
+/** Avisa si se abre otro enlace con la app ya abierta. Devuelve cómo dejar de escuchar. */
+export function onLinkOpened(kind, fn) {
+  const check = () => { if (tokenInLink(kind)) fn(openedLink(kind)); };
+  window.addEventListener('hashchange', check);
+  return () => window.removeEventListener('hashchange', check);
+}
 
 /** Llama a una función de la base de datos. */
 export async function call(name, args) {
