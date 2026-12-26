@@ -17,7 +17,7 @@ function fmtDate(iso) {
  * uno hasta responderlo (o descartarlo). Si se respondió desde otro sitio,
  * desaparece solo.
  */
-export function DiaryTodoCard({ sessions, showToast, onSaved }) {
+export function DiaryTodoCard({ sessions, showToast, onSaved, coach = true }) {
   const [todos, setTodos] = useState(loadDiaryTodos);
   const [open, setOpen] = useState(null);
   const [values, setValues] = useState({});
@@ -72,7 +72,7 @@ export function DiaryTodoCard({ sessions, showToast, onSaved }) {
         <div className="deload-modal-overlay" onClick={close}>
           <div className="deload-modal session-summary" onClick={e => e.stopPropagation()}>
             <div className="deload-modal-title">{open.dayName} · {fmtDate(open.date)}</div>
-            <CheckInForm values={values} onChange={setValues} mainExercise={open.mainExercise} showHunger={open.showHunger} />
+            <CheckInForm values={values} onChange={setValues} mainExercise={open.mainExercise} showHunger={open.showHunger} coach={coach} />
             <div className="deload-modal-buttons">
               <button className="secondary-btn" onClick={close} disabled={saving}>Cancelar</button>
               <button className="primary-btn" onClick={save} disabled={!cleanCheckin(values) || saving}>

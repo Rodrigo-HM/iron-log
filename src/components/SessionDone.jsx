@@ -3,7 +3,8 @@ import { Burst } from './Burst';
 import { canAnimate } from '../adapters/motion';
 import { CountUp } from './CountUp';
 import { Icon } from './Icon';
-import { CheckInForm } from './CheckInForm';
+import { CheckInForm, diaryTitle } from './CheckInForm';
+import { DoneComment } from './SessionComment';
 import { cleanCheckin } from '../domain/checkin';
 import { isSessionPending, saveDiary } from '../adapters/storage';
 import { useWaiting } from '../hooks/useWaiting';
@@ -37,9 +38,9 @@ export function useUploaded(date, workoutId) {
  * Pantalla al terminar el entreno: ya está guardado (en el móvil seguro; en
  * la nube en cuanto haya red). Resumen, comparación divertida y el diario:
  * ahora o más tarde (queda pendiente en Inicio). `publish`: con el Club encendido,
- * lo que enseña para publicarlo.
+ * lo que enseña para publicarlo. `commentOf`: sin entrenador, el comentario de un entreno.
  */
-export function SessionDone({ data, sessions, onExit, publish }) {
+export function SessionDone({ data, sessions, onExit, publish, commentOf }) {
   const { todo } = data;
   const uploaded = useUploaded(todo.date, todo.workoutId);
   const waiting = useWaiting(!uploaded);
@@ -58,6 +59,8 @@ export function SessionDone({ data, sessions, onExit, publish }) {
 
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []); // se viene de «Guardar sesión», abajo del todo
   const answer = cleanCheckin(values);
+  // Con el diario guardado se rehace: explica mejor los días flojos y ve las molestias.
+  const comment = commentOf?.(mode === 'saved' ? { ...data.filtered, checkin: answer } : data.filtered);
 
   const diary = useRef(null);
   const openDiary = () => {
@@ -127,13 +130,15 @@ export function SessionDone({ data, sessions, onExit, publish }) {
         </div>
       )}
 
+      {comment && <DoneComment comment={comment} />}
+
       {publish?.({ session: data.filtered, title: todo.dayName, prs: data.prs })}
 
       <div className="done-diary" ref={diary}>
         {mode === 'ask' && (
           <>
-            <div className="done-diary-title"><Icon name="edit" size={18} />Diario para el entrenador</div>
-            <div className="done-diary-text">Un minuto. Si ahora no puedes, te lo dejo pendiente en Inicio.</div>
+            <div className="done-diary-title"><Icon name="edit" size={18} />{diaryTitle(!commentOf)}</div>
+            <div className="done-diary-text">{commentOf && 'Con cómo dormiste y qué notaste, el comentario acierta más. '}Un minuto. Si ahora no puedes, te lo dejo pendiente en Inicio.</div>
             <div className="deload-modal-buttons">
               <button className="secondary-btn" onClick={onExit}>Más tarde</button>
               <button className="primary-btn" onClick={openDiary}>Responder ahora</button>
@@ -142,7 +147,7 @@ export function SessionDone({ data, sessions, onExit, publish }) {
         )}
         {(mode === 'form' || mode === 'saving') && (
           <>
-            <CheckInForm values={values} onChange={setValues} mainExercise={todo.mainExercise} showHunger={todo.showHunger} />
+            <CheckInForm values={values} onChange={setValues} mainExercise={todo.mainExercise} showHunger={todo.showHunger} coach={!commentOf} />
             <div className="deload-modal-buttons">
               <button className="secondary-btn" onClick={onExit} disabled={mode === 'saving'}>Más tarde</button>
               <button className="primary-btn" onClick={handleSaveDiary} disabled={!answer || mode === 'saving'}>

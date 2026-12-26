@@ -478,6 +478,9 @@ export function loadCachedCoachMessages() {
   try { return JSON.parse(localStorage.getItem(COACH_CACHE_KEY) ?? '[]'); } catch { return []; }
 }
 
+/** ¿Se han leído alguna vez los mensajes? Sin eso no se sabe si la cuenta tiene entrenador. */
+export const coachMessagesKnown = () => localStorage.getItem(COACH_CACHE_KEY) !== null;
+
 export function cacheCoachMessages(messages) {
   try { localStorage.setItem(COACH_CACHE_KEY, JSON.stringify(messages)); } catch {}
 }

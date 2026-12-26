@@ -107,6 +107,18 @@ describe('diario al terminar', () => {
     await screen.findByText('✓ Guardado en tu cuenta', {}, { timeout: 2500 });
     online.mockRestore();
   });
+  it('sin entrenador: el comentario del entreno, que se rehace con el diario guardado', async () => {
+    addDiaryTodo(TODO);
+    const commentOf = s => ({ title: s.checkin ? 'Con diario' : 'Sin diario', body: 'Texto.' });
+    render(<SessionDone sessions={[]} onExit={() => {}} commentOf={commentOf} data={{ filtered: DONE, todo: TODO, totalVolume: 480, totalSets: 1, totalReps: 8, durationSeconds: 60, prs: [] }} />);
+    screen.getByText('Sin diario');
+    expect(document.body.textContent).not.toMatch(/entrenador|contarle/);
+    click('Responder ahora');
+    expect(document.body.textContent).not.toMatch(/entrenador|contarle/);
+    click('Fácil');
+    click('Guardar diario');
+    await screen.findByText('Con diario');
+  });
   it('más tarde: sigue pendiente', () => {
     addDiaryTodo(TODO);
     const exit = done();

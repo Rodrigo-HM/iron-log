@@ -39,6 +39,7 @@ src/
     warmup.js · recovery.js · deload.js   aproximación, poco descanso, semana de descarga
     progress.js · week.js                 pantalla de Progreso, la semana en curso (Inicio) e informe semanal
     coach.js         leer los mensajes del entrenador: series, semáforo, apartados y resumen de Inicio
+    comment.js       comentario del entreno sin entrenador (mismas reglas que scripts/comentario_auto.py del repo entrenador)
     chat.js          chat con el entrenador: cómo va cada pregunta y el orden de la conversación
     session.js       cambios del entreno en curso, descanso, resumen y textos
     swap.js          con el entreno en marcha: hacer otro ejercicio, dejarlo para luego, saltarlo o añadir uno
