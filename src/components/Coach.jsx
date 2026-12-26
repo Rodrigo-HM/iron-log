@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  coachMessagesKnown,
   getCoachMessages,
   loadCachedCoachMessages,
 } from '../adapters/storage';
@@ -182,10 +183,12 @@ export function Message({ msg, onRespond, data, collapsible, latest, startOpen =
   );
 }
 
+/** `none`: esta cuenta no tiene entrenador (y ya se sabe): sus entrenos los comenta la app. */
 export function useCoachMessages() {
   const [messages, setMessages] = useState(() => loadCachedCoachMessages());
+  const [known, setKnown] = useState(coachMessagesKnown);
   const refresh = useCallback(async () => {
-    try { setMessages(await getCoachMessages()); } catch {}
+    try { setMessages(await getCoachMessages()); setKnown(true); } catch {}
   }, []);
   useEffect(() => {
     refresh();
@@ -193,7 +196,7 @@ export function useCoachMessages() {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [refresh]);
-  return { messages, setMessages, refresh };
+  return { messages, setMessages, refresh, none: known && !messages.length };
 }
 
 const ASK = { thinking: 'Mirando tus entrenos…', new: 'Te ha contestado', idle: 'Pregúntame lo que quieras' };

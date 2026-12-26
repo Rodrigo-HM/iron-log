@@ -484,6 +484,41 @@ describe('Inicio', () => {
   });
 });
 
+describe('comentario del último entreno', () => {
+  const card = () => document.querySelector('.coach-card');
+  const coach = () => { db.tables.coach_messages = [{ id: 1, user_id: 'u1', kind: 'info', title: 'Hola', body: 'Texto.', created_at: '2026-01-05T08:00:00Z', read_at: 'x' }]; };
+
+  it('sin entrenador sale en Inicio y se lee entero en un panel; el atrás del móvil lo cierra', async () => {
+    await open();
+    await waitFor(() => expect(card()?.textContent).toMatch(/^Tu último entreno.*Empuje: /), soon);
+    fireEvent.click(button(/Leer entero/));
+    expect(within(screen.getByRole('dialog')).getByText('La próxima vez:')).toBeTruthy();
+    act(() => { pressBack(); });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+  it('con entrenador comenta él', async () => {
+    coach();
+    await open();
+    await screen.findByText('Hola', {}, soon);
+    expect(document.querySelectorAll('.coach-card')).toHaveLength(1);
+    expect(document.body.textContent).not.toMatch(/Tu último entreno/);
+  });
+  it('si no se han podido leer los mensajes, aún no se sabe: no sale', async () => {
+    db.fail = (table) => table === 'coach_messages';
+    await open();
+    await screen.findByText('Tu semana', {}, soon);
+    await act(async () => {});
+    expect(card()).toBeNull();
+  });
+  it('a la semana ya no ayuda: se quita', async () => {
+    db.tables.sessions = [{ date: isoDaysAgo(9), workout_id: 0, exercises: HISTORY[0].exercises }];
+    await open();
+    await waitFor(() => expect(localStorage.getItem('iron_log_coach_messages')).toBe('[]'), soon);
+    await act(async () => {});
+    expect(card()).toBeNull();
+  });
+});
+
 describe('chat con el entrenador', () => {
   it('se entra desde Inicio, ocupa la pantalla y el atrás del móvil vuelve', async () => {
     db.tables.coach_messages = [{ id: 1, user_id: 'u1', kind: 'info', title: 'Hola', body: 'Texto.', created_at: '2026-01-05T08:00:00Z', read_at: 'x' }];

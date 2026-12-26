@@ -1,12 +1,15 @@
 import { checkinProgress, checkinQuestions } from '../domain/checkin';
 
-export function CheckInForm({ values, onChange, mainExercise, showHunger = true }) {
+export const diaryTitle = (coach) => (coach ? 'Diario para el entrenador' : 'Diario del entreno');
+
+/** `coach`: la cuenta tiene entrenador y lo lee él. */
+export function CheckInForm({ values, onChange, mainExercise, showHunger = true, coach = true }) {
   const set = (k, v) => onChange({ ...values, [k]: values?.[k] === v ? '' : v });
   const { done, total } = checkinProgress(values, showHunger);
   return (
     <div className="checkin">
       <div className="checkin-head">
-        <div><b>Diario para el entrenador</b><span>{done} de {total}</span></div>
+        <div><b>{diaryTitle(coach)}</b><span>{done} de {total}</span></div>
         <div className="checkin-bar" role="img" aria-label={`${done} de ${total} contestadas`}><i style={{ transform: `scaleX(${done / total})` }} /></div>
       </div>
       <p className="checkin-hint">Contesta lo que quieras. Para quitar una respuesta, tócala otra vez.</p>
@@ -40,7 +43,7 @@ export function CheckInForm({ values, onChange, mainExercise, showHunger = true 
         />
       </div>
       <div className="checkin-q">
-        <div className="checkin-label">¿Algo más que contarle?</div>
+        <div className="checkin-label">{coach ? '¿Algo más que contarle?' : '¿Algo más que apuntar?'}</div>
         <textarea
           className="checkin-text"
           rows={2}

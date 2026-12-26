@@ -2112,6 +2112,8 @@ body:has(.rest-timer) :is(.spotify-mini, .spotify-mini-collapsed, .toast) { tran
 .done-month { text-align: center; color: var(--text-dim); font-size: 13px; margin-bottom: 14px; }
 .done-diary { margin-top: 18px; padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
 .done-diary { overflow: clip; scroll-margin-top: calc(12px + env(safe-area-inset-top)); }
+.done-comment { margin-top: 18px; }
+.done-comment .coach-finding, .sheet .coach-finding { background: rgba(0, 0, 0, 0.35); }
 .done-diary-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
 .done-diary-title svg, .diary-todo-title svg { color: var(--second); }
 .done-diary-text { color: var(--text-dim); font-size: 13px; margin: 4px 0 12px; }

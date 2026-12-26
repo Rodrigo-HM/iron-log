@@ -8,6 +8,7 @@ import { TabBar, tabOrder } from './components/TabBar';
 import { BrandDisc, WorkoutDisc } from './components/WorkoutDisc';
 import { useBack } from './hooks/useBack';
 import { Toast, useToast } from './components/Toast';
+import { LastComment } from './components/SessionComment';
 import { HomeView } from './views/HomeView';
 import { SessionView } from './views/SessionView';
 import { HistoryView } from './views/HistoryView';
@@ -61,6 +62,7 @@ import { refreshPushSubscription } from './adapters/webPush';
 import { clearWatch, onWatchAction, publishWatchMenu, takeWatchStart } from './adapters/watch';
 import { buildWatchMenu, dayContext, importWatchActions, mergeSaved } from './domain/watchBrain';
 import { mainExerciseDone } from './domain/checkin';
+import { sessionComment } from './domain/comment';
 import { sameSession } from './domain/session';
 import { keepInRoutine } from './domain/swap';
 
@@ -485,6 +487,10 @@ function Main({ user, links, onLinkClosed }) {
   // Entrenando no hay Club. Con él apagado solo se entra a crear el perfil.
   const inClub = side === 'club' && !inSession && (club.on || !club.me);
   const inCoach = tab === 'coach' && !inClub;
+  // Sin entrenador, los entrenos los comenta la app con sus reglas.
+  const commentOf = coach.none
+    ? s => sessionComment(ownSessions([s], settings.profile?.exercises)[0], { sessions, days: activeRoutine?.days, phase: settings.phase })
+    : null;
   useLayoutEffect(() => { paintSide(inClub); return () => paintSide(false); }, [inClub, theme]);
   const handleOpenCoach = (start) => { setCoachStart(start); setTab('coach'); rememberScreen('coach'); };
   const showRoutines = () => { onLinkClosed('rutina'); handleTabChange('routines'); };
@@ -523,6 +529,7 @@ function Main({ user, links, onLinkClosed }) {
         onSave={(s, err, o) => handleSaveSession(s && again ? mergeSaved(saved, s) : s, err, o)}
         onKeepChanges={handleKeepChanges}
         publish={club.on ? data => <PublishRow data={data} kg={club.me.kg} /> : null}
+        commentOf={commentOf}
         onBack={handleBackFromSession}
         showToast={showToast}
       />
@@ -543,7 +550,8 @@ function Main({ user, links, onLinkClosed }) {
       >
         <UpdateBanner showToast={showToast} />
         <PendingUpload sessions={sessions} />
-        <DiaryTodoCard sessions={sessions} showToast={showToast} onSaved={() => refreshSessions().catch(() => {})} />
+        <DiaryTodoCard sessions={sessions} showToast={showToast} onSaved={() => refreshSessions().catch(() => {})} coach={!commentOf} />
+        {commentOf && <LastComment sessions={sessions} commentOf={commentOf} />}
         <CoachCard messages={coach.messages} chat={coachChat.chat} onOpen={handleOpenCoach} />
       </HomeView>
     );
