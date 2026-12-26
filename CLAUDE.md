@@ -24,7 +24,7 @@ App PWA de tracking de gimnasio. Diseñada para usarse desde el móvil añadida 
 ```sql
 -- sessions: workoutId = dayIndex (0-based) dentro de la rutina activa
 -- routines: days es un array JSONB de { name, focus, exercises: [...] }
--- settings: body_weight, height, phase, weekly_goal, profile (jsonb: { weights: [{ date, kg }], weightGoal, marks: [{ name, goal }] };
+-- settings: body_weight, height, phase, weekly_goal, profile (jsonb: { weights: [{ date, kg }], weightGoal, marks: [{ name, goal }], answers: [respuestas al informe del lunes] };
 --   supabase/profile.sql). cut_start y active_routine_id ya no los usa la app
 ```
 
@@ -40,6 +40,8 @@ src/
     progress.js · week.js                 pantalla de Progreso, la semana en curso (Inicio) e informe semanal
     coach.js         leer los mensajes del entrenador: series, semáforo, apartados y resumen de Inicio
     comment.js       comentario del entreno sin entrenador (mismas reglas que scripts/comentario_auto.py del repo entrenador)
+    monday.js        informe del lunes sin entrenador: texto, 0-2 propuestas y el cambio de la rutina al aceptarlas (reglas-entrenador.md del repo entrenador)
+    fatigue.js       semáforo de descarga de ese informe (mismas reglas que scripts/descarga.py del repo entrenador)
     chat.js          chat con el entrenador: cómo va cada pregunta y el orden de la conversación
     session.js       cambios del entreno en curso, descanso, resumen y textos
     swap.js          con el entreno en marcha: hacer otro ejercicio, dejarlo para luego, saltarlo o añadir uno

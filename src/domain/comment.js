@@ -198,7 +198,7 @@ function nextTime(exs, session, { sessions, phase }) {
 }
 
 /** Lo que ha apuntado que suene a dolor: [{ where, text }]. */
-function pains(session, ck) {
+export function pains(session, ck) {
   const texts = [...session.exercises.map(e => [e.name, e.note]), ['diario', ck.nota]]
     .filter(([, t]) => t && PAIN.test(t.replace(NO_PAIN, '')));
   if (ck.molestia && !NOTHING.test(ck.molestia.replace(NO_PAIN, ''))) texts.push(['diario', ck.molestia]);

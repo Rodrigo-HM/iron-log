@@ -103,7 +103,11 @@ function WeeklyBody({ msg, data }) {
       return weekReport(data?.sessions, data?.routine, msg.ref_date ?? msg.created_at, { bodyWeight: data?.bodyWeight ?? 0 });
     } catch { return null; }
   }, [msg.ref_date, msg.created_at, data?.sessions, data?.routine, data?.bodyWeight]);
-  const text = weeklySections(msg.body);
+  return <WeekBody week={week} text={weeklySections(msg.body)} />;
+}
+
+/** El informe con sus gráficos en medio. `week`: los datos (domain/week.js), o null si no hay entrenos de esa semana. */
+export function WeekBody({ week, text }) {
   if (!week) return <Body text={text} />;
   const first = text.search(/^### /m);
   const second = first < 0 ? -1 : text.indexOf('\n### ', first + 1);
