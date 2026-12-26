@@ -24,6 +24,7 @@ import { UpdateBanner } from './components/UpdateBanner';
 import { CoachCard, useCoachMessages } from './components/Coach';
 import { CoachView, useCoachChat } from './components/CoachChat';
 import { deloadWeek } from './domain/deload';
+import { PendingUpload } from './components/home/PendingUpload';
 import { DiaryTodoCard } from './components/DiaryTodo';
 import { handleAuthCallback, isLoggedIn as spotifyLogged } from './adapters/spotify';
 import { onUser } from './adapters/auth';
@@ -101,7 +102,7 @@ function Main({ user, links, onLinkClosed }) {
   const [sessionDayIndex, setSessionDayIndex] = useState(() => lastScreen().day);
   const [theme, setTheme] = useState(() => currentTheme());
   const cache = loadAppCache();
-  const [storedSessions, setSessions] = useState(cache?.sessions ?? []);
+  const [storedSessions, setSessions] = useState(() => withPendingSessions(cache?.sessions ?? []));
   const [settings, setSettings] = useState(cache?.settings ?? DEFAULT_SETTINGS);
   const [storedRoutines, setRoutines] = useState(cache?.routines ?? []);
   // Lo guardado, con los ejercicios propios como son ahora (nombre, material, músculos).
@@ -394,6 +395,7 @@ function Main({ user, links, onLinkClosed }) {
   // Con stay, la pantalla del entreno se queda (enseña "¡completado!").
   const handleSaveSession = (session, errorMsg, opts = {}) => {
     if (errorMsg) { showToast(errorMsg); return; }
+    hideToast(); // un «Deshacer» del entreno ya no vale
     queuePendingSession(session);
     setSessions(prev => {
       const next = withPendingSessions(prev);
@@ -433,6 +435,10 @@ function Main({ user, links, onLinkClosed }) {
     handleSaveSession(session, null, { stay: true });
     showToast('Entreno corregido ✓');
     offerUnpublish(session, 'Este entreno está publicado en el Club, y allí sigue como estaba.');
+  };
+  const handleAddSession = (session) => {
+    handleSaveSession(session, null, { stay: true });
+    showToast('Entreno apuntado ✓');
   };
   const handleDeleteSession = async (session) => {
     try {
@@ -536,6 +542,7 @@ function Main({ user, links, onLinkClosed }) {
         onOpenProfile={() => handleTabChange('settings')}
       >
         <UpdateBanner showToast={showToast} />
+        <PendingUpload sessions={sessions} />
         <DiaryTodoCard sessions={sessions} showToast={showToast} onSaved={() => refreshSessions().catch(() => {})} />
         <CoachCard messages={coach.messages} chat={coachChat.chat} onOpen={handleOpenCoach} />
       </HomeView>
@@ -554,7 +561,7 @@ function Main({ user, links, onLinkClosed }) {
       />
     );
   } else if (tab === 'history') {
-    currentView = <HistoryView sessions={sessions} routine={activeRoutine} settings={settings} start={progressStart} onCorrect={handleCorrectSession} onDelete={handleDeleteSession} />;
+    currentView = <HistoryView sessions={sessions} routine={activeRoutine} settings={settings} start={progressStart} onCorrect={handleCorrectSession} onAdd={handleAddSession} onDelete={handleDeleteSession} />;
   } else if (tab === 'routines') {
     currentView = (
       <RoutinesView
@@ -588,7 +595,7 @@ function Main({ user, links, onLinkClosed }) {
 
   return (
     <OwnExercises.Provider value={ownExercises}>
-      {!inCoach && <Header side={inClub ? 'club' : 'log'} onSide={club.on && !inSession ? goSide : null} />}
+      {!inCoach && !inSession && <Header side={inClub ? 'club' : 'log'} onSide={club.on ? goSide : null} />}
       <div className={`way ${way}`}>{currentView}</div>
       {inSession && spotifyEnabled && spotifyLogged() && <SpotifyMiniPlayer />}
       {!inSession && !inCoach && !(inClub && !club.me) && (
@@ -623,7 +630,7 @@ function Main({ user, links, onLinkClosed }) {
           showToast={showToast}
         />
       )}
-      <Toast message={toast.message} show={toast.show} onHide={hideToast} />
+      <Toast message={toast.message} action={toast.action} show={toast.show} onHide={hideToast} />
     </OwnExercises.Provider>
   );
 }

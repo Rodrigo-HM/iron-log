@@ -1,4 +1,5 @@
-import { useState, useMemo, useEffect } from 'react';
+import { Fragment, useState, useMemo, useEffect, useRef } from 'react';
+import { canAnimate } from '../../adapters/motion';
 import { liveGoal } from '../../domain/live';
 import { computeTarget, workingSets } from '../../domain/target';
 import { warmupSets } from '../../domain/warmup';
@@ -16,11 +17,11 @@ import { NoteField, PrevNote, SetupLine } from './Notes';
 import { EXERCISE_TYPES } from '../routine/OwnExercise';
 import { ExerciseTarget, GoalBox, LiveTip, WarmupBox } from './Notices';
 
-export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet, onChangeExercise, onResume }) {
-  const [activeSet, setActiveSet] = useState(() => {
-    const firstIncomplete = exercise.sets.findIndex(s => !isDone(s));
-    return firstIncomplete === -1 ? exercise.sets.length : firstIncomplete;
-  });
+const firstLeft = (sets) => { const i = sets.findIndex(s => !isDone(s)); return i === -1 ? sets.length : i; };
+
+export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onSetFixed, onTimerDone, onUpdateSet, onAddSet, onRemoveSet, onChangeExercise, onResume }) {
+  const [activeSet, setActiveSet] = useState(() => firstLeft(exercise.sets)); // la que toca
+  const [fixing, setFixing] = useState(null); // la ya hecha que se está corrigiendo: { si, was }
 
   const [showGuide, setShowGuide] = useState(false);
   const guide = guideFor(exercise.name);
@@ -48,7 +49,48 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
   });
 
 
+  // Con una serie más o una menos, la que toca es la misma si sigue ahí; si no, la primera sin hacer.
+  const count = useRef(exercise.sets.length);
+  useEffect(() => {
+    const kept = Math.min(count.current, exercise.sets.length);
+    count.current = exercise.sets.length;
+    setActiveSet(a => (a < kept ? a : firstLeft(exercise.sets)));
+    setFixing(f => (f && f.si < kept ? f : null));
+  }, [exercise.sets.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Corregir una serie hecha: no toca el descanso, y lo que se deja a medias se queda como estaba.
+  const closeFix = () => {
+    const { si, was } = fixing, now = exercise.sets[si];
+    if (!isDone(now) || (was.effort && !now.effort)) for (const key of ['kg', 'reps', 'effort']) onUpdateSet(si, key, was[key]);
+    onSetFixed(activeSet);
+    setFixing(null);
+  };
+  const openSet = (si) => {
+    if (fixing) closeFix();
+    if (si !== activeSet) setFixing({ si, was: exercise.sets[si] });
+  };
+  const current = fixing?.si ?? activeSet;
+
+  // Que la serie siguiente no quede debajo de la barra del descanso.
+  const body = useRef(null);
+  const showNext = useRef(false);
+  useEffect(() => {
+    if (!showNext.current) return;
+    showNext.current = false;
+    body.current?.querySelector('.set-active')?.scrollIntoView?.({ block: 'nearest', behavior: canAnimate() ? 'smooth' : 'auto' });
+  }, [activeSet]);
+
+  // El aviso, encima de la serie que toca; y los números que ha cambiado en ella, señalados.
+  const tip = exercise.liveTip;
+  const litAt = (si) => {
+    if (si !== activeSet || tip?.at !== si - 1) return undefined;
+    const [was, now] = [target?.sets?.[si], goalAt(si)];
+    return was && now ? { kg: Number(was.kg) !== Number(now.kg), reps: Number(was.reps) !== Number(now.reps) } : undefined;
+  };
+
   const handleSetDone = (si) => {
+    if (fixing) { closeFix(); return; }
+    showNext.current = true;
     setActiveSet(si + 1);
     onSetDone(si, restAfter(exDef, exercise, exercise.sets[si]));
   };
@@ -97,14 +139,15 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
           endAt={timerEndAt}
           extra={timerExtra}
           next={nextSetInfo(exercise, lastSession, goalAt, timerExtra, warmups)}
+          set={firstLeft(exercise.sets) + 1}
+          away={!expanded}
           onDone={onTimerDone}
           onEndAtChange={onTimerEndAtChange}
-          hidden={!expanded}
         />
       )}
 
       <Fold open={expanded}>
-        <div className="exercise-body">
+        <div className="exercise-body" ref={body}>
           <div className="exercise-top">
             <ExerciseTarget exDef={exDef} deloadSets={isDeloadSession ? exercise.sets.length : undefined} />
             <div className="exercise-top-actions">
@@ -126,23 +169,27 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
           </div>
 
           {exercise.sets.map((set, si) => (
+            <Fragment key={si}>
+              {si === activeSet && <LiveTip key={tip?.at} tip={tip} />}
+              {si === fixing?.si && <div className="fixing">Corrigiendo la serie {si + 1}</div>}
               <SetRow
-                key={si}
                 set={set}
                 si={si}
                 label={setLabel(exercise.sets, si)}
                 showEffort={!set.isBackOff} // en todas, salvo las back-off de un top set
                 started={started}
-                isActive={si === activeSet}
+                isActive={si === current}
+                onOpen={started && si !== current && (si < activeSet || (fixing && si === activeSet)) ? () => openSet(si) : undefined}
+                lit={litAt(si)}
                 prev={lastSession?.sets?.[si]}
                 goal={goalAt(si)} // se ajusta a cómo van las series de hoy (domain/live.js)
                 moveKg={moveKg}
                 onUpdate={onUpdateSet}
                 onDone={() => handleSetDone(si)}
               />
+            </Fragment>
           ))}
-
-          <LiveTip tip={exercise.liveTip} />
+          {activeSet >= totalSets && <LiveTip tip={tip} />}
 
           <NoteField value={exercise.note ?? ''} onChange={onUpdateNote} />
           {!setup && <SetupLine value="" onChange={onUpdateSetup} />}

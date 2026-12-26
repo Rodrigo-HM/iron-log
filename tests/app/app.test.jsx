@@ -586,3 +586,19 @@ describe('el atrás del móvil', () => {
     button('Responder');
   });
 });
+
+describe('entreno sin conexión', () => {
+  it('Inicio dice que está en el móvil y que se subirá solo; al volver la conexión, se sube', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    localStorage.setItem('iron_log_pending_sessions', JSON.stringify([{ ...HISTORY[0], date: TODAY, pending: true }]));
+    db.offline = true;
+    await open();
+    await screen.findByText('1 entreno guardado en el móvil. Se subirá solo cuando haya conexión.', {}, soon);
+    db.offline = false;
+    online.mockReturnValue(true);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(savedToday()).toHaveLength(1), soon);
+    await waitFor(() => expect(screen.queryByText(/guardado en el móvil/)).toBeNull(), soon);
+    online.mockRestore();
+  });
+});

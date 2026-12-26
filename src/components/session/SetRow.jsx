@@ -26,7 +26,7 @@ function EffortSelector({ value, prevValue, onChange }) {
   );
 }
 
-function TapInput({ value, fallback, onChange, step, move, min, inputMode, editable }) {
+function TapInput({ value, fallback, onChange, step, move, min, inputMode, editable, lit }) {
   const { onTouchStart, onTouchMove, onTouchEnd, onClick, onWheel, keyboardOpen, closeKeyboard } = useTapInput({
     value, fallback, onChange, step, move, min,
   });
@@ -38,7 +38,7 @@ function TapInput({ value, fallback, onChange, step, move, min, inputMode, edita
 
   if (!editable) {
     return (
-      <div className={`set-input ${filled ? 'filled' : ''}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className={`set-input ${filled ? 'filled' : ''} ${lit ? 'lit' : ''}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <span style={{ color: filled ? 'var(--second)' : 'var(--text-faint)', fontWeight: filled ? 600 : 400 }}>
           {displayText}
         </span>
@@ -50,7 +50,7 @@ function TapInput({ value, fallback, onChange, step, move, min, inputMode, edita
     return (
       <input
         type="number"
-        className={`set-input ${filled ? 'filled' : ''}`}
+        className={`set-input ${filled ? 'filled' : ''} ${lit ? 'lit' : ''}`}
         inputMode={inputMode}
         value={value}
         placeholder={fallback ?? '—'}
@@ -64,7 +64,7 @@ function TapInput({ value, fallback, onChange, step, move, min, inputMode, edita
 
   return (
     <div
-      className={`set-input ${filled ? 'filled' : ''}`}
+      className={`set-input ${filled ? 'filled' : ''} ${lit ? 'lit' : ''}`}
       style={{
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         cursor: 'pointer', touchAction: 'none',
@@ -85,8 +85,12 @@ function TapInput({ value, fallback, onChange, step, move, min, inputMode, edita
   );
 }
 
-/** Una serie. Marcar el esfuerzo (o ✓, si no se pide) da por buenos el peso y las reps en gris. `effortOptional`: se puede poner, pero no hace falta. */
-export function SetRow({ set, si, label, showEffort, effortOptional, started, isActive, prev, goal, moveKg, onUpdate, onDone }) {
+/**
+ * Una serie. Marcar el esfuerzo (o ✓, si no se pide) da por buenos el peso y las reps en gris.
+ * `effortOptional`: se puede poner, pero no hace falta. `onOpen`: se puede abrir tocándola (para corregirla o volver a ella).
+ * `lit`: { kg, reps }, los que ha cambiado un aviso.
+ */
+export function SetRow({ set, si, label, showEffort, effortOptional, started, isActive, prev, goal, moveKg, lit, onOpen, onUpdate, onDone }) {
   const editable = started && isActive;
 
   const proposed = proposedSet(goal, prev);
@@ -99,8 +103,8 @@ export function SetRow({ set, si, label, showEffort, effortOptional, started, is
   useEffect(() => { setJust(wasActive.current && !isActive && isCompleted); wasActive.current = isActive; }, [isActive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={`set-block ${set.isTopSet ? 'top-set-row' : ''} ${!started ? 'set-locked' : !isActive ? 'set-done' : 'set-active'} ${isCompleted ? 'set-completed' : ''} ${just ? 'just' : ''}`}>
-      <div className="set-row">
+    <div className={`set-block ${set.isTopSet ? 'top-set-row' : ''} ${!started ? 'set-locked' : !isActive ? 'set-done' : 'set-active'} ${isCompleted ? 'set-completed' : ''} ${onOpen ? 'can-open' : ''} ${just ? 'just' : ''}`}>
+      <div className="set-row" onClick={onOpen}>
         <span className="set-num">{label}</span>
         <TapInput
           value={set.kg}
@@ -109,6 +113,7 @@ export function SetRow({ set, si, label, showEffort, effortOptional, started, is
           move={moveKg}
           min={0}
           inputMode="decimal"
+          lit={lit?.kg}
           editable={editable}
         />
         <TapInput
@@ -118,13 +123,14 @@ export function SetRow({ set, si, label, showEffort, effortOptional, started, is
           step={1}
           min={1}
           inputMode="numeric"
+          lit={lit?.reps}
           editable={editable}
         />
         <button
           className={`set-done-btn${editable && canComplete ? ' ready' : ''}`}
-          onClick={() => { accept(); onDone(); }}
-          disabled={!editable || !canComplete}
-          title="Completar serie → iniciar descanso"
+          onClick={onOpen ? undefined : () => { accept(); onDone(); }}
+          disabled={!onOpen && (!editable || !canComplete)}
+          aria-label={onOpen && isCompleted ? `Corregir la serie ${si + 1}` : `Serie ${si + 1} hecha`}
         >
           ✓
         </button>

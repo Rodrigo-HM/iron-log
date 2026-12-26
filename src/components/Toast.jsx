@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 
-export function Toast({ message, show, onHide }) {
+/** Un aviso corto. Con `action` ({ label, onClick }), un botón y más tiempo para pulsarlo. */
+export function Toast({ message, action, show, onHide }) {
   useEffect(() => {
     if (show) {
-      const timer = setTimeout(onHide, 2500);
+      const timer = setTimeout(onHide, action ? 6000 : 2500);
       return () => clearTimeout(timer);
     }
-  }, [show, onHide]);
+  }, [show, action, onHide]);
 
   return (
-    <div className={`toast ${show ? 'show' : ''}`}>
+    <div className={`toast ${show ? 'show' : ''} ${action ? 'with-action' : ''}`} role="status">
       {message}
+      {action && show && <button onClick={() => { action.onClick(); onHide(); }}>{action.label}</button>}
     </div>
   );
 }
@@ -19,8 +21,8 @@ export function Toast({ message, show, onHide }) {
 export function useToast() {
   const [toast, setToast] = useState({ message: '', show: false });
 
-  const showToast = (message) => {
-    setToast({ message, show: true });
+  const showToast = (message, action) => {
+    setToast({ message, action, show: true });
   };
 
   const hideToast = () => setToast(t => ({ ...t, show: false }));

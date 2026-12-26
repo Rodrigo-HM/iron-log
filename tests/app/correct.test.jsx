@@ -74,7 +74,7 @@ describe('corregir', () => {
     db.offline = true;
     fireEvent.click(card(CURL.name).getAllByRole('button', { name: /20 kg × 11/ })[2]);
     type(1, '9');
-    click('✓'); // sin esfuerzo apuntado también vale
+    click(/^Serie \d+ hecha$/); // sin esfuerzo apuntado también vale
     click('Guardar cambios');
     expect(document.querySelector('.month-session').textContent).toContain('20 kg × 11, 11, 9');
     expect(saved(1).sets[2].reps).toBe('11');
@@ -107,7 +107,7 @@ describe('corregir', () => {
     fireEvent.change(screen.getByPlaceholderText('Buscar ejercicio...'), { target: { value: 'cruce de poleas' } });
     pick('Cruce de poleas');
     type(0, '15'); type(1, '12');
-    click('✓');
+    click(/^Serie \d+ hecha$/);
     click('Guardar cambios');
     await waitFor(() => expect(row().exercises.map(e => e.name)).toEqual([PRESS.name, 'Cruce de poleas']), soon);
     expect(db.tables.routines[0].days[0].exercises.map(e => e.name)).toEqual([PRESS.name, CURL.name]);
@@ -154,5 +154,47 @@ describe('borrar', () => {
     await screen.findByText(/el entreno no se ha borrado/, {}, soon);
     expect(document.querySelector('.full')).toBeTruthy();
     expect(db.tables.sessions).toHaveLength(2);
+  });
+});
+
+describe('apuntar un entreno de un día vacío', () => {
+  const EMPTY = isoDaysAgo(3);
+  const pickDay = () => {
+    fireEvent.click(document.querySelector('.full-head button'));
+    const cell = () => [...document.querySelectorAll('button.month-day:not(.done)')].find(b => b.querySelector('b').textContent === String(Number(EMPTY.slice(8))));
+    if (!cell()) click(EMPTY < LAST.slice(0, 8) ? 'Mes anterior' : 'Mes siguiente');
+    fireEvent.click(cell());
+    expect(document.querySelector('.month-empty').textContent).toContain('sin entreno');
+    click('Apuntar un entreno de este día');
+    fireEvent.click([...document.querySelectorAll('.change-option')].find(b => b.textContent.startsWith('Empuje')));
+  };
+
+  it('se elige el día de la rutina, se rellena y queda en su fecha', async () => {
+    pickDay();
+    const save = screen.getByRole('button', { name: 'Guardar entreno' });
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.queryByText('Borrar este entreno')).toBeNull();
+    fireEvent.click(card(PRESS.name).getAllByRole('button', { name: /Sin rellenar/ })[0]);
+    fireEvent.click(document.querySelector('.fix-open .set-done-btn')); // en gris, lo de la vez anterior a ese día
+    expect(texts(PRESS.name)[0]).toBe('60 kg × 8');
+    expect(document.querySelector('.fix-open .set-num').textContent).toBe('2'); // se abre la siguiente
+    type(0, '62.5');
+    type(1, '7');
+    fireEvent.click(document.querySelector('.fix-open .set-done-btn'));
+    fireEvent.click(save);
+    await waitFor(() => expect(row(EMPTY)).toBeTruthy(), soon);
+    expect(row(EMPTY)).toMatchObject({ workout_id: 0, date: EMPTY });
+    expect(row(EMPTY).exercises).toEqual([{ name: PRESS.name, type: 'compound', scheme: null, sets: [{ kg: '60', reps: '8', effort: null }, { kg: '62.5', reps: '7', effort: null }] }]);
+    expect(db.tables.sessions).toHaveLength(3);
+    expect(document.querySelector('.full')).toBeNull();
+    await screen.findByText('Entreno apuntado ✓');
+    expect(document.querySelector('.month-session').textContent).toContain('Empuje');
+  });
+
+  it('los días que aún no han llegado no se tocan', () => {
+    fireEvent.click(document.querySelector('.full-head button'));
+    const future = [...document.querySelectorAll('.month-day')].filter(d => d.tagName === 'DIV' && !d.classList.contains('other') && Number(d.textContent) <= new Date().getUTCDate());
+    if (!document.querySelector('.month-day.today')) return; // se está viendo otro mes
+    expect(future).toHaveLength(0);
   });
 });

@@ -42,6 +42,7 @@ const doSet = (ex, si, kg, reps, how = 'Justo') => { write(ex, si, 0, kg); write
 
 const saved = () => JSON.parse(localStorage.getItem('iron_log_active_session'));
 const savedEx = (i) => saved().session.exercises[i];
+const rest = () => document.querySelector('.rest-timer');
 const goal = (ex) => card(ex).querySelector('.exercise-goal');
 
 describe('ajustes desde el entreno', () => {
@@ -136,7 +137,7 @@ describe('apuntar series', () => {
     doSet(0, 0, 60, 10);
     expect(row(0, 1).classList.contains('set-active')).toBe(true);
     expect(saved().timer).toMatchObject({ seconds: 180, exIdx: 0, extra: 0 });
-    expect(card(0).querySelector('.rest-timer').textContent).toContain('3:00');
+    expect(rest().textContent).toContain('3:00');
   });
 
   it('al acabar un ejercicio se abre el siguiente, con el descanso en él', () => {
@@ -154,7 +155,7 @@ describe('apuntar series', () => {
     expect(shown(0, 1)[0]).toBe('57.5');
     expect(goal(0).textContent).toContain('Ahora te quedan: 57,5 kg');
     expect(saved().timer).toMatchObject({ seconds: 210, extra: 30 });
-    expect(card(0).querySelector('.timer-extra').textContent).toContain('+30 s');
+    expect(rest().textContent).toContain('+30 s: al límite');
     click('¿Por qué?');
     expect(card(0).querySelector('.live-tip-reason').textContent.length).toBeGreaterThan(20);
   });
@@ -177,16 +178,154 @@ describe('apuntar series', () => {
   });
 });
 
+describe('corregir una serie ya marcada', () => {
+  const fix = (ex, si) => fireEvent.click(row(ex, si).querySelector('.set-done-btn'));
+  const active = () => [...document.querySelectorAll('.exercise-card.expanded .set-block')].findIndex(x => x.classList.contains('set-active'));
+
+  it('se abre al tocarla, se corrige y se vuelve a la que tocaba, con el mismo descanso', () => {
+    start();
+    doSet(0, 0, 60, 10);
+    const { endAt } = saved().timer;
+    fireEvent.click(row(0, 0).querySelector('.set-row'));
+    expect(active()).toBe(0);
+    expect(card(0).querySelector('.fixing').textContent).toBe('Corrigiendo la serie 1');
+    write(0, 0, 1, 9);
+    effort(0, 0, 'Regular');
+    check(0, 0);
+    expect(savedEx(0).sets[0]).toEqual({ kg: '60', reps: '9', effort: 'good' });
+    expect(active()).toBe(1);
+    expect(card(0).querySelector('.fixing')).toBeNull();
+    expect(saved().timer.endAt).toBe(endAt);
+  });
+
+  it('el aviso y lo que queda se calculan con lo corregido', () => {
+    start();
+    doSet(0, 0, 60, 8, 'Al límite');
+    expect(shown(0, 1)[0]).toBe('57.5');
+    fix(0, 0);
+    write(0, 0, 1, 10);
+    effort(0, 0, 'Justo');
+    check(0, 0);
+    expect(card(0).querySelector('.live-tip')).toBeNull();
+    expect(shown(0, 1)[0]).toBe('60');
+    expect(savedEx(0).sets[0]).toEqual({ kg: '60', reps: '10', effort: 'hard' });
+  });
+
+  it('si se deja sin peso o sin esfuerzo, se queda como estaba', () => {
+    start();
+    doSet(0, 0, 60, 10);
+    fix(0, 0);
+    write(0, 0, 0, '');
+    effort(0, 0, 'Justo'); // lo quita
+    fireEvent.click(row(0, 1).querySelector('.set-row')); // vuelve a la que tocaba
+    expect(savedEx(0).sets[0]).toEqual({ kg: '60', reps: '10', effort: 'hard' });
+    expect(active()).toBe(1);
+  });
+
+  it('también en un ejercicio ya terminado', () => {
+    start();
+    [0, 1, 2].forEach(si => doSet(0, si, 60, 9));
+    fireEvent.click(card(0).querySelector('.exercise-header'));
+    fix(0, 2);
+    write(0, 2, 1, 8);
+    check(0, 2);
+    expect(savedEx(0).sets.map(x => x.reps)).toEqual(['9', '9', '8']);
+    expect(isOpen(0)).toBe(true);
+    expect(saved().timer.exIdx).toBe(1);
+  });
+
+  it('las que faltan no se abren', () => {
+    start();
+    fireEvent.click(row(0, 2).querySelector('.set-row'));
+    expect(active()).toBe(0);
+  });
+});
+
+describe('el aviso, donde se mira', () => {
+  it('sale encima de la serie que toca y señala el número que ha cambiado', () => {
+    start();
+    doSet(0, 0, 60, 8, 'Al límite');
+    expect(row(0, 1).previousElementSibling.classList.contains('live-tip')).toBe(true);
+    const lit = [...row(0, 1).querySelectorAll('.set-input')].map(x => x.classList.contains('lit'));
+    expect(lit[0]).toBe(true);
+    expect(card(0).querySelectorAll('.live-tip')).toHaveLength(1);
+    expect([...row(0, 2).querySelectorAll('.lit')]).toHaveLength(0);
+  });
+});
+
+describe('deshacer', () => {
+  it('«− Última» se puede deshacer, con lo que tenía', () => {
+    const showToast = vi.fn();
+    start({ showToast });
+    [0, 1].forEach(si => doSet(0, si, 60, 9));
+    click('− Última');
+    click('− Última');
+    expect(savedEx(0).sets).toHaveLength(1);
+    const [text, undo] = showToast.mock.lastCall;
+    expect([text, undo.label]).toEqual(['Serie 2 quitada', 'Deshacer']);
+    act(() => undo.onClick());
+    expect(savedEx(0).sets[1]).toEqual({ kg: '60', reps: '9', effort: 'hard' });
+    click('+ Serie');
+    expect(row(0, 2).classList.contains('set-active')).toBe(true); // sigue por la que falta
+  });
+});
+
+describe('cuánto queda', () => {
+  const strip = () => [...document.querySelectorAll('.set-strip > span')].map(g => [...g.children].map(x => (x.className === 'on' ? 1 : 0)));
+  it('una raya por serie, juntas las de cada ejercicio', () => {
+    open();
+    expect(strip()).toEqual([]);
+    begin();
+    expect(strip()).toEqual([[0, 0, 0], [0, 0, 0]]);
+    doSet(0, 0, 60, 10);
+    expect(strip()).toEqual([[1, 0, 0], [0, 0, 0]]);
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('1 de 6 series');
+  });
+
+  it('al terminar con series por hacer, dice cuáles; seguir es lo principal', () => {
+    start();
+    doSet(0, 0, 60, 10);
+    click('Guardar sesión');
+    screen.getByText('Te quedan 5 series');
+    expect([...document.querySelectorAll('.sets-left li')].map(x => x.textContent)).toEqual(['Press inclinado2 de 3', 'Curl polea3']);
+    expect(screen.getByRole('button', { name: 'Seguir entrenando' }).className).toBe('primary-btn');
+    click('Guardar así');
+    expect(onSave.mock.lastCall[0].exercises).toHaveLength(1);
+  });
+
+  it('con todo hecho, solo pregunta si terminar', () => {
+    start();
+    [0, 1, 2].forEach(si => doSet(0, si, 60, 9));
+    [0, 1, 2].forEach(si => doSet(1, si, 20, 11));
+    click('Guardar sesión');
+    screen.getByText('¿Terminar el entreno?');
+    expect(document.querySelector('.sets-left')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Terminar y guardar' }).className).toBe('primary-btn');
+  });
+});
+
 describe('descanso', () => {
+  it('está siempre a la vista: también mirando otro ejercicio o sin ninguno abierto', () => {
+    start();
+    doSet(0, 0, 60, 10);
+    fireEvent.click(card(1).querySelector('.exercise-header'));
+    expect(rest().style.display).toBe('');
+    expect(rest().textContent).toContain('Press inclinado');
+    expect(rest().textContent).toContain('60 kg × 9');
+    expect(document.querySelectorAll('.rest-timer')).toHaveLength(1);
+    fireEvent.click(card(1).querySelector('.exercise-header'));
+    expect(rest()).toBeTruthy();
+  });
+
   it('±30 s se guarda y Saltar lo quita', async () => {
     start();
     doSet(0, 0, 60, 10);
     const end = saved().timer.endAt;
-    await act(async () => click('+30s'));
+    await act(async () => click('Sumar 30 segundos'));
     expect(saved().timer.endAt).toBe(end + 30000);
     await act(async () => click('Saltar'));
     expect(saved().timer).toBeNull();
-    expect(card(0).querySelector('.rest-timer')).toBeNull();
+    expect(rest()).toBeNull();
   });
 
   it('al acabarse, desaparece', async () => {
@@ -194,7 +333,7 @@ describe('descanso', () => {
     start();
     doSet(0, 0, 60, 10);
     await act(async () => { await vi.advanceTimersByTimeAsync(181000); });
-    expect(card(0).querySelector('.rest-timer')).toBeNull();
+    expect(rest()).toBeNull();
     expect(saved().timer).toBeNull();
   });
 });
@@ -297,7 +436,7 @@ describe('dejarlo a medias', () => {
     half(0);
     open();
     expect(shown(0, 0)).toEqual(['60', '10']);
-    expect(card(0).querySelector('.rest-timer')).toBeTruthy();
+    expect(rest()).toBeTruthy();
     expect(row(0, 1).classList.contains('set-active')).toBe(true); // no vuelve a la serie 1
     expect(screen.queryByText('Sesión a medias')).toBeNull();
   });
@@ -362,7 +501,7 @@ describe('terminar', () => {
     click('Seguir entrenando');
     expect(onSave).not.toHaveBeenCalled();
     click('Guardar sesión');
-    click('Terminar y guardar');
+    click('Guardar así');
     expect(onSave).toHaveBeenCalledTimes(1);
     const [done, error, opts] = onSave.mock.calls[0];
     expect(done.exercises.map(e => [e.name, e.sets.length])).toEqual([['Press inclinado', 2]]);

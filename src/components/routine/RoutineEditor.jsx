@@ -28,7 +28,7 @@ function ExerciseRow({ id, ex, fresh, onOpen }) {
 }
 
 /** Los ejercicios de un día: se ordenan por el asa y se tocan para cambiarlos. */
-function DayExercises({ day, onChange }) {
+function DayExercises({ day, onChange, onRemoved }) {
   const [open, setOpen] = useState(null);   // ejercicio con su panel abierto
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(null); // el recién añadido, para señalarlo
@@ -61,7 +61,7 @@ function DayExercises({ day, onChange }) {
         <ExerciseSheet
           ex={list[open]}
           onChange={ex => update(list.map((e, i) => (i === open ? ex : e)))}
-          onRemove={() => { setOpen(null); update(list.filter((_, i) => i !== open)); }}
+          onRemove={() => { setOpen(null); onRemoved(list[open], open); update(list.filter((_, i) => i !== open)); }}
           onClose={() => setOpen(null)}
         />
       )}
@@ -69,13 +69,20 @@ function DayExercises({ day, onChange }) {
   );
 }
 
-export function RoutineEditor({ routine, onSave, onCancel, saving }) {
+export function RoutineEditor({ routine, onSave, onCancel, saving, showToast }) {
   const [draft, setDraft] = useState(() => structuredClone(routine));
   const [selected, setSelected] = useState(0);
   const [{ days }] = ownRoutines([draft], useContext(OwnExercises).own); // si aquí mismo se cambia uno propio, ya sale cambiado
   const day = days[selected];
   const setDays = (next) => setDraft({ ...draft, days: next });
   const updateDay = (next) => setDays(days.map((d, i) => (i === selected ? next : d)));
+  const undoRemove = (ex, i) => {
+    const at = selected;
+    showToast(`${ex.name || 'Ejercicio'}, fuera de ${day.name || 'este día'}`, {
+      label: 'Deshacer',
+      onClick: () => setDraft(d => ({ ...d, days: d.days.map((x, k) => (k === at ? withExercises(x, [...x.exercises.slice(0, i), ex, ...x.exercises.slice(i)]) : x)) })),
+    });
+  };
   const addDay = () => { setDays([...days, emptyDay()]); setSelected(days.length); };
   const removeDay = async () => {
     if (day.exercises.length && !await ask({ title: `¿Quitar ${day.name ? `«${day.name}»` : 'este día'}?`, text: 'Se quita de la rutina con sus ejercicios.', yes: 'Quitar' })) return;
@@ -111,7 +118,7 @@ export function RoutineEditor({ routine, onSave, onCancel, saving }) {
         <input value={day.name} placeholder="Ej: Torso A" onChange={e => updateDay({ ...day, name: e.target.value })} />
       </label>
       {day.exercises.length > 0 && <p className="day-note">{day.focus ? `${day.focus} · ` : ''}unos {dayMinutes(day)} min</p>}
-      <DayExercises key={selected} day={day} onChange={updateDay} />
+      <DayExercises key={selected} day={day} onChange={updateDay} onRemoved={undoRemove} />
       <WeeklySets days={days} />
       {days.length > 1 && <button className="full-link danger" onClick={removeDay}>Quitar este día</button>}
     </FullPage>

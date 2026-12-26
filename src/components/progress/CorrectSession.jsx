@@ -25,8 +25,8 @@ import { shortDate } from './dates';
 const effortOf = (set) => EFFORT_LEVELS.find(l => l.value === set.effort)?.label;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** Un entreno ya guardado, para corregirlo o borrarlo. `onDelete` devuelve si lo ha podido borrar. */
-export function CorrectSession({ session, name, sessions: now, routine, phase, today, onSave, onDelete, onClose }) {
+/** Un entreno ya guardado, para corregirlo o borrarlo, o uno que no se apuntó (`isNew`). `onDelete` devuelve si lo ha podido borrar. */
+export function CorrectSession({ session, name, isNew, sessions: now, routine, phase, today, onSave, onDelete, onClose }) {
   const [sessions] = useState(now); // los de al abrirlo: si se vuelven a leer de la nube, `session` ya no sería el mismo
   const [draft, setDraft] = useState(() => draftOf(session));
   const [open, setOpen] = useState(null); // la serie abierta: { ex, set, kg }, con el peso que tenía
@@ -47,11 +47,17 @@ export function CorrectSession({ session, name, sessions: now, routine, phase, t
   const orphans = next.filter(c => !draft.exercises.some(e => e.name === c.name || e.insteadOf === c.name));
 
   const leave = async () => {
-    if (!changed || await ask({ title: '¿Salir sin guardar?', text: 'Se pierde lo que has corregido en este entreno.', yes: 'Salir', no: 'Seguir editando' })) onClose();
+    if (!changed || await ask({ title: '¿Salir sin guardar?', text: `Se pierde lo que has ${isNew ? 'apuntado' : 'corregido'} en este entreno.`, yes: 'Salir', no: isNew ? 'Seguir' : 'Seguir editando' })) onClose();
   };
   useBack(true, leave);
   const edit = (d) => { setDraft(d); setOpen(null); setSheet(null); setNoting(null); };
   const openSet = (ex, set, d = draft) => setOpen({ ex, set, kg: d.exercises[ex].sets[set].kg });
+  // Al apuntar uno entero, cada ✓ abre la siguiente serie sin rellenar.
+  const nextBlank = (i, si) => {
+    const spots = draft.exercises.flatMap((ex, a) => ex.sets.map((s, b) => ({ a, b, s }))).filter(x => x.a > i || (x.a === i && x.b > si));
+    const to = isNew && spots.find(({ s }) => s.kg === '' || s.reps === '');
+    if (to) openSet(to.a, to.b); else setOpen(null);
+  };
   const addSet = (i) => { const d = copyLastSet(draft, i); edit(d); openSet(i, d.exercises[i].sets.length - 1, d); };
   const addExercise = (picked) => { const d = addForgotten(draft, picked, { day, days }); edit(d); openSet(d.exercises.length - 1, 0, d); };
   const removeSet = (i, si) => edit(draft.exercises[i].sets.length > 1 ? removeSetAt(draft, i, si) : removeExercise(draft, i));
@@ -63,7 +69,7 @@ export function CorrectSession({ session, name, sessions: now, routine, phase, t
   const nextLine = (c, withName) => (
     <p key={c.name} className="fix-next">
       {withName ? `${c.name}, la próxima vez: ` : 'La próxima vez: '}<b>{c.after ?? 'sin objetivo, eliges tú el peso'}</b>
-      {c.before && <><br />Antes de corregir: {c.before}</>}
+      {c.before && <><br />{isNew ? 'Sin este entreno' : 'Antes de corregir'}: {c.before}</>}
     </p>
   );
 
@@ -77,7 +83,7 @@ export function CorrectSession({ session, name, sessions: now, routine, phase, t
           set={set} si={si} label={setLabel(ex.sets, si)} started isActive showEffort effortOptional
           prev={past[0]?.sets[si]} moveKg={kgMover(def, past)}
           onUpdate={(k, field, value) => setDraft(d => setField(d, i, k, field, value))}
-          onDone={() => setOpen(null)}
+          onDone={() => nextBlank(i, si)}
         />
         {others > 0 && (
           <button className="fix-same" onClick={() => edit(setKgEverywhere(draft, i, open.kg, set.kg))}>
@@ -98,7 +104,7 @@ export function CorrectSession({ session, name, sessions: now, routine, phase, t
       {ex.sets.map((set, si) => (open?.ex === i && open.set === si ? openedSet(ex, i, set, si) : (
         <button key={si} className={`fix-set ${setChanged(draft, session, i, si) ? 'changed' : ''}`} onClick={() => openSet(i, si)}>
           <span>{setLabel(ex.sets, si)}</span>
-          <b>{set.kg !== '' && set.reps !== '' ? `${fmtKg(parseFloat(set.kg))} kg × ${set.reps}` : 'Sin rellenar: no se guardará'}</b>
+          <b>{set.kg !== '' && set.reps !== '' ? `${fmtKg(parseFloat(set.kg))} kg × ${set.reps}` : isNew ? 'Sin rellenar' : 'Sin rellenar: no se guardará'}</b>
           <small>{effortOf(set)}</small>
         </button>
       )))}
@@ -113,18 +119,18 @@ export function CorrectSession({ session, name, sessions: now, routine, phase, t
   return createPortal(
     <>
       <FullPage
-        title={`Corregir · ${name}, ${shortDate(session.date)}`} onBack={leave}
+        title={`${isNew ? 'Apuntar' : 'Corregir'} · ${name}, ${shortDate(session.date)}`} onBack={leave}
         footer={(
           <>
-            {empty && <p className="full-note">No queda ninguna serie. Si no lo hiciste, borra el entreno.</p>}
-            <button className="sheet-done" aria-disabled={!changed || empty} onClick={() => { if (changed && !empty) onSave(fixedSession(draft)); }}>Guardar cambios</button>
+            {empty && !isNew && <p className="full-note">No queda ninguna serie. Si no lo hiciste, borra el entreno.</p>}
+            <button className="sheet-done" aria-disabled={!changed || empty} onClick={() => { if (changed && !empty) onSave(fixedSession(draft)); }}>{isNew ? 'Guardar entreno' : 'Guardar cambios'}</button>
           </>
         )}
       >
         {draft.exercises.map(card)}
         {orphans.map(c => nextLine(c, true))}
         <button className="fix-add" onClick={() => setSheet({ type: 'add' })}>+ Añadir un ejercicio que falta</button>
-        <button className="full-link danger" onClick={() => setSheet({ type: 'delete' })}>Borrar este entreno</button>
+        {!isNew && <button className="full-link danger" onClick={() => setSheet({ type: 'delete' })}>Borrar este entreno</button>}
       </FullPage>
 
       {sheet?.type === 'more' && (

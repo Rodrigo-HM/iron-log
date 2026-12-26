@@ -8,8 +8,8 @@ import { needsWarmup } from '../domain/warmup';
 import { restWarnings } from '../domain/recovery';
 import { lastSetup } from '../domain/machine';
 import { defOf, nextAfterSet, supersetGroup } from '../domain/watchSteps';
-import { buildEmptySession, dayContext, extraHistories, snapshotOf, applyTip, watchSid as sidOf, isDiscard } from '../domain/watchBrain';
-import { addSet, isDone, markWarmup, markWatchSet, removeSet, resumedElapsed, sessionSummary, setField, setNote, setSetup, watchRest, withDeload } from '../domain/session';
+import { buildEmptySession, dayContext, extraHistories, snapshotOf, applyTip, retip, watchSid as sidOf, isDiscard } from '../domain/watchBrain';
+import { addSet, isDone, markWarmup, markWatchSet, putSetBack, removeSet, resumedElapsed, sessionSummary, setField, setNote, setSetup, setsProgress, unfinished, watchRest, withDeload } from '../domain/session';
 import { addExercise, alternatives, canLeaveForLater, exerciseDef, leaveForLater, resumeExercise, routineChanges, skipExercise, swapInSession } from '../domain/swap';
 import { SessionDone } from '../components/SessionDone';
 import { mainExerciseDone } from '../domain/checkin';
@@ -18,6 +18,7 @@ import { ChangeSheet } from '../components/session/ChangeSheet';
 import { KeepChange } from '../components/session/KeepChange';
 import { ExercisePicker } from '../components/routine/ExercisePicker';
 import { DayPicker } from '../components/session/DayPicker';
+import { SetStrip } from '../components/session/SetStrip';
 import { RestWarning } from '../components/session/Notices';
 import { fmtTime } from '../components/session/time';
 import { Icon } from '../components/Icon';
@@ -246,6 +247,13 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     persistNow();
   };
 
+  // Quitar la última serie: se hace al momento, y se puede deshacer.
+  const dropLastSet = (i) => {
+    const { name, sets } = sessionRef.current.exercises[i];
+    edit(removeSet, i);
+    showToast?.(`Serie ${sets.length} quitada`, { label: 'Deshacer', onClick: () => edit(putSetBack, name, sets[sets.length - 1]) });
+  };
+
   const supersetPartners = (i) => {
     const [start, end] = supersetGroup(sessionRef.current.exercises, exDefAt, i);
     if (start === end) return null;
@@ -414,6 +422,8 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     setAlways([]);
     setSummaryPrompt(data);
   };
+  const left = summaryPrompt && !existingSession ? unfinished(session) : [];
+  const leftCount = left.reduce((n, e) => n + e.total - e.done, 0);
   const changes = summaryPrompt && !existingSession ? routineChanges(session) : [];
 
   // "Terminar" en el reloj: lo mismo que Terminar aquí, sin la confirmación
@@ -481,7 +491,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
   }
 
   return (
-    <div className="page">
+    <div className={`page session-page ${started ? 'training' : ''}`}>
       <div className="session-header">
         <button className="round-btn clear page-back" aria-label="Atrás" onClick={onBack}><Icon name="back" /></button>
         {onPickDay && !started && !resumePrompt
@@ -492,6 +502,8 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
         )}
         <button className="round-btn session-gear" aria-label="Ajustes del entreno" onClick={() => setShowSettings(true)}><Icon name="gear" size={20} /></button>
       </div>
+
+      {started && <SetStrip exercises={setsProgress(session)} />}
 
       {session.isDeload ? (
         <div className="deload-banner">
@@ -572,6 +584,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
               const extra = applyLiveTip(i, si);
               makeSetDoneHandler(i)(si === ex.sets.length - 1, restSec + extra, undefined, extra);
             }}
+            onSetFixed={count => edit(s => retip(brain, s, i, count))}
             onTimerDone={handleTimerDone}
             onUpdateSet={(si, field, value) => edit(setField, i, si, field, value)}
             onUpdateNote={text => edit(setNote, i, text)}
@@ -579,7 +592,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
             onUpdateSetup={text => edit(setSetup, i, text)}
             onWarmupDone={() => edit(markWarmup, i)}
             onAddSet={() => edit(addSet, i)}
-            onRemoveSet={() => edit(removeSet, i)}
+            onRemoveSet={() => dropLastSet(i)}
             onChangeExercise={canChange ? () => setChanging(i) : undefined}
             onResume={canChange ? () => rearrange(resumeExercise(session, i), null) : undefined}
           />
@@ -623,7 +636,12 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
       {summaryPrompt && (
         <div className="deload-modal-overlay" onClick={() => setSummaryPrompt(null)}>
           <div className="deload-modal" onClick={e => e.stopPropagation()}>
-            <div className="deload-modal-title">¿Terminar el entreno?</div>
+            <div className="deload-modal-title">{leftCount ? `Te ${leftCount === 1 ? 'queda 1 serie' : `quedan ${leftCount} series`}` : '¿Terminar el entreno?'}</div>
+            {leftCount > 0 && (
+              <ul className="sets-left">
+                {left.map(e => <li key={e.name}><b>{e.name}</b><span>{e.done ? `${e.total - e.done} de ${e.total}` : e.total}</span></li>)}
+              </ul>
+            )}
             <div className="deload-modal-text">
               {summaryPrompt.totalSets} {summaryPrompt.totalSets === 1 ? 'serie apuntada' : 'series apuntadas'}. Se guarda ahora mismo; el diario lo puedes responder ahora o más tarde.
             </div>
@@ -632,8 +650,8 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
                 onChange={on => setAlways(list => [...list.filter(n => n !== c.def.name), ...(on ? [c.def.name] : [])])} />
             ))}
             <div className="deload-modal-buttons">
-              <button className="secondary-btn" onClick={() => setSummaryPrompt(null)}>Seguir entrenando</button>
-              <button className="primary-btn" onClick={handleConfirmSave}>Terminar y guardar</button>
+              <button className={leftCount ? 'primary-btn' : 'secondary-btn'} onClick={() => setSummaryPrompt(null)}>Seguir entrenando</button>
+              <button className={leftCount ? 'secondary-btn' : 'primary-btn'} onClick={handleConfirmSave}>{leftCount ? 'Guardar así' : 'Terminar y guardar'}</button>
             </div>
           </div>
         </div>

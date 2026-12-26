@@ -4,6 +4,7 @@
 
 import { exerciseDef } from './swap';
 import { computeTarget } from './target';
+import { buildEmptySession } from './watchBrain';
 import { getExerciseHistory, getNextWorkoutDayIndex } from './workouts';
 
 const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -14,6 +15,9 @@ export const draftOf = (session) => ({
   ...without(copy(session), 'pending'),
   exercises: copy(session.exercises).map((ex, was) => ({ ...ex, was, sets: ex.sets.map((s, i) => ({ ...s, was: i })) })),
 });
+
+/** Para apuntar uno que no se apuntó: ese día de la rutina, con las series por rellenar. */
+export const blankSession = (day, workoutId, date) => ({ ...buildEmptySession(day, workoutId), date });
 
 /** Lo que se guarda, sin series a medias. null si no queda ninguna. */
 export function fixedSession(draft) {
@@ -75,7 +79,7 @@ const plainText = (target) => target && target.text.replace(/^Hoy: /, '').replac
 /** Los ejercicios de ese día de la rutina a los que les cambia el próximo objetivo: [{ name, before, after }]; null, sin objetivo. */
 export function nextChanges(draft, original, { sessions, day, phase, today }) {
   const fixed = fixedSession(draft);
-  const now = sessions.flatMap(s => (s !== original ? [s] : fixed ? [fixed] : []));
+  const now = [...sessions.filter(s => s !== original), ...(fixed ? [fixed] : [])];
   const next = (list, exDef) => plainText(computeTarget(exDef, getExerciseHistory(list, exDef.name), {
     today, dayIndex: original.workoutId, phase, trainingDates: [...new Set(list.map(s => s.date))].sort(),
   }));

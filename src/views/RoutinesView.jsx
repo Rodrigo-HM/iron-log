@@ -165,7 +165,7 @@ export function RoutinesView({ routines, activeRoutineId, settings, onSettingsCh
   const layer = (screen, i) => {
     const hidden = i < open.length - 1;
     if (screen.type === 'quiz') return <Quiz key={i} hidden={hidden} onDone={finishQuiz} onBack={pop} onExit={exit} />;
-    if (screen.type === 'edit') return <RoutineEditor key={i} routine={screen.routine} onSave={save} onCancel={pop} saving={busy} />;
+    if (screen.type === 'edit') return <RoutineEditor key={i} routine={screen.routine} onSave={save} onCancel={pop} saving={busy} showToast={showToast} />;
     const { routine, reasons, answers } = screen;
     return (
       <RoutineDetail

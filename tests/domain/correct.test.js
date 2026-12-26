@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addForgotten, copyLastSet, deleteInfo, draftOf, fixedSession, isChanged, nextChanges, otherWithKg,
+  addForgotten, blankSession, copyLastSet, deleteInfo, draftOf, fixedSession, isChanged, nextChanges, otherWithKg,
   removeExercise, removeSetAt, renameExercise, setChanged, setKgEverywhere,
 } from '../../src/domain/correct';
 import { setField } from '../../src/domain/session';
@@ -13,6 +13,20 @@ const before = session('2026-06-01', 0, { [PRESS.name]: same(3, 60, 8, 'hard'), 
 const legs = session('2026-06-05', 1, { Sentadilla: same(3, 80, 7, 'hard') }, { id: 's2' });
 const ALL = [wrong, legs, before];
 const kgs = (s, i = 0) => s.exercises[i].sets.map(x => x.kg);
+
+describe('apuntar uno que no se apuntó', () => {
+  it('sale vacío, con su fecha; rellenarlo cambia la próxima vez', () => {
+    const blank = blankSession(DAY, 0, '2026-06-10');
+    expect([blank.date, blank.workoutId, blank.exercises.map(e => e.name)]).toEqual(['2026-06-10', 0, [PRESS.name, CURL.name]]);
+    let draft = draftOf(blank);
+    expect([isChanged(draft, blank), fixedSession(draft)]).toEqual([false, null]);
+    [0, 1, 2].forEach(si => { draft = setField(setField(draft, 0, si, 'kg', '72.5'), 0, si, 'reps', '10'); });
+    expect(isChanged(draft, blank)).toBe(true);
+    const [change] = nextChanges(draft, blank, { sessions: ALL, day: DAY, today: '2026-06-12' });
+    expect(change).toMatchObject({ name: PRESS.name, before: expect.stringContaining('70 kg') });
+    expect(change.after).not.toBe(change.before);
+  });
+});
 
 describe('corregir una serie', () => {
   it('sin tocar nada no hay cambios; al corregir, sí, y se sabe cuál', () => {

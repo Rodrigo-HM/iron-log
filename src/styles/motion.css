@@ -47,7 +47,10 @@
 
   /* Entreno: solo un toque corto al marcar la serie y al salir el descanso */
   .set-block.just .set-done-btn { animation: tick 220ms var(--out); }
-  .rest-timer { animation: drop var(--normal) var(--out); }
+  .rest-timer { animation: rise-in var(--normal) var(--slide); }
+  .set-strip i { transition: background-color var(--normal); }
+  /* El número que ha cambiado un aviso */
+  .set-input.lit { animation: glow 1400ms ease-out; }
 
   /* Lo que se despliega: un ejercicio, un día del calendario (components/Fold.jsx) */
   .fold { display: grid; grid-template-rows: 1fr; }
@@ -132,6 +135,7 @@
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes rise-in { from { transform: translateY(100%); } }
 @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes from-right { from { opacity: 0; transform: translateX(18px); } }
 @keyframes from-left { from { opacity: 0; transform: translateX(-18px); } }
