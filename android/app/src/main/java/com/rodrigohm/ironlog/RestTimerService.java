@@ -26,6 +26,7 @@ import android.os.Vibrator;
 import android.os.VibratorManager;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
+import androidx.core.content.ContextCompat;
 
 /**
  * Cronómetro de descanso nativo.
@@ -126,6 +127,26 @@ public class RestTimerService extends Service {
      * deja arrancar el siguiente descanso aquí.
      */
     private static volatile boolean watchSession = false;
+
+    /** Empieza o acaba un entreno con reloj (watchSession). Lo que reciba el servicio va en orden. */
+    static void session(Context ctx, boolean active) {
+        Intent i = new Intent(ctx, RestTimerService.class).setAction(ACTION_SESSION).putExtra(EXTRA_ACTIVE, active);
+        try {
+            ctx.startService(i);
+        } catch (Exception e) {
+            if (!active) return; // Android no deja: no hay cronómetro en marcha que parar
+            try { ContextCompat.startForegroundService(ctx, i); } catch (Exception ignored) {}
+        }
+    }
+
+    /** Quita el descanso en curso. */
+    static void cancel(Context ctx) {
+        try {
+            ctx.startService(new Intent(ctx, RestTimerService.class).setAction(ACTION_CANCEL_SILENT));
+        } catch (Exception ignored) {
+            // Si el servicio no está en marcha no hay nada que cancelar.
+        }
+    }
 
     @Override
     public IBinder onBind(Intent intent) {

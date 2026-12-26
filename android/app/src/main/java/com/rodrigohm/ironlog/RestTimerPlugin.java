@@ -115,34 +115,18 @@ public class RestTimerPlugin extends Plugin {
 
     @PluginMethod
     public void cancel(PluginCall call) {
-        Intent intent = new Intent(getContext(), RestTimerService.class);
-        intent.setAction(RestTimerService.ACTION_CANCEL_SILENT);
-        try {
-            getContext().startService(intent);
-        } catch (Exception ignored) {
-            // Si el servicio no está en marcha no hay nada que cancelar.
-        }
+        RestTimerService.cancel(getContext());
         call.resolve();
     }
 
     /**
-     * Entreno con reloj: con active=true el servicio se queda en primer plano
-     * entre descansos (se llama con la app delante, al empezar o retomar el
-     * entreno); con active=false vuelve al comportamiento normal.
+     * Entreno con reloj: el servicio se queda en primer plano entre descansos (se
+     * llama con la app delante, al empezar o retomar). Acaba en WearBridge.endSession.
      */
     @PluginMethod
     public void session(PluginCall call) {
-        boolean active = Boolean.TRUE.equals(call.getBoolean("active", false));
-        Intent intent = new Intent(getContext(), RestTimerService.class);
-        intent.setAction(RestTimerService.ACTION_SESSION);
-        intent.putExtra(RestTimerService.EXTRA_ACTIVE, active);
-        try {
-            if (active) ContextCompat.startForegroundService(getContext(), intent);
-            else if (RestTimerService.running) getContext().startService(intent);
-            call.resolve();
-        } catch (Exception e) {
-            call.reject("No se pudo preparar el cronómetro: " + e.getMessage());
-        }
+        RestTimerService.session(getContext(), true);
+        call.resolve();
     }
 
     @Override

@@ -188,6 +188,7 @@ public class WearBridgePlugin extends Plugin {
         Wearable.getDataClient(ctx).deleteDataItems(new Uri.Builder().scheme("wear").path(REST).build());
         MusicWatch.clear(ctx);
         setSessionOn(ctx, false);
+        RestTimerService.session(ctx, false); // y se va el aviso "Entreno en curso"
     }
 
     @PluginMethod
