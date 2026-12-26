@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { isOn } from '../adapters/preferences';
 import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../adapters/storage';
-import { cancelRest, ensureTimerPermissions, getRest, keepScreenOn, setWatchSession } from '../adapters/restTimer';
+import { cancelRest, ensureTimerPermissions, getRest, keepScreenOn, startWatchSession } from '../adapters/restTimer';
 import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction } from '../adapters/watch';
 import { getExerciseHistory } from '../domain/workouts';
 import { needsWarmup } from '../domain/warmup';
@@ -116,7 +116,6 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     clearActiveSession();
     cancelRest();
     clearWatch();
-    setWatchSession(false);
   };
 
   // Refs siempre con el último valor, para guardar al momento sin esperar a
@@ -332,7 +331,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
       if (!alive || watchEndedRef.current) return;
       const on = (st?.nodes ?? 0) > 0;
       setWatchOn(prev => prev || on);
-      if (on) setWatchSession(true);
+      if (on) startWatchSession();
     });
     check();
     const onVis = () => { if (document.visibilityState === 'visible') check(); };
@@ -399,7 +398,6 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     // arriba volvía a mandar la sesión y el reloj se quedaba en "Entreno completo".
     setWatchOn(false);
     clearWatch();
-    setWatchSession(false);
   };
 
   const handleTimerDone = () => {

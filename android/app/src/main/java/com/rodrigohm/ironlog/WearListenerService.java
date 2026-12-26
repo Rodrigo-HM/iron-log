@@ -83,10 +83,7 @@ public class WearListenerService extends com.google.android.gms.wearable.Wearabl
             if (!WearBridgePlugin.enqueue(this, a)) return;
             if (System.currentTimeMillis() - a.optLong("at", 0) < 4 * 3_600_000L) {
                 WearBridgePlugin.setSessionOn(this, true);
-                Intent i = new Intent(this, RestTimerService.class);
-                i.setAction(RestTimerService.ACTION_SESSION);
-                i.putExtra(RestTimerService.EXTRA_ACTIVE, true);
-                startTimer(i);
+                RestTimerService.session(this, true);
             }
             changed();
         } else if ("set".equals(type)) {
@@ -120,17 +117,11 @@ public class WearListenerService extends com.google.android.gms.wearable.Wearabl
             if (WearBridgePlugin.enqueue(this, a)) changed();
         } else if ("finish".equals(type) || "discard".equals(type)) {
             if (!WearBridgePlugin.enqueue(this, a)) return;
-            Intent i = new Intent(this, RestTimerService.class);
-            i.setAction(RestTimerService.ACTION_CANCEL_SILENT);
-            send(i);
-            if (!WearBridgePlugin.alive() && a.optBoolean("watch")) {
-                // Empezado en el reloj y con la app cerrada: el reloj vuelve al menú
-                // ya. El entreno está en la cola; se guarda (o se descarta) al abrir la app.
+            RestTimerService.cancel(this);
+            if (a.optBoolean("watch")) {
+                // Empezado en el reloj: se acaba ya, aunque la app esté cerrada o dormida.
+                // El entreno está en la cola; se guarda (o se descarta) al abrirla.
                 WearBridgePlugin.endSession(this);
-                Intent off = new Intent(this, RestTimerService.class);
-                off.setAction(RestTimerService.ACTION_SESSION);
-                off.putExtra(RestTimerService.EXTRA_ACTIVE, false);
-                send(off);
                 WatchBrain.release();
             }
             WearBridgePlugin.emitAction();

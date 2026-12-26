@@ -213,11 +213,12 @@ export async function setNotificationColor(color) {
 /**
  * Entreno con reloj: el cronómetro nativo se queda en primer plano entre
  * descansos para poder arrancar el siguiente aunque el móvil esté bloqueado
- * (la serie se marca en el reloj). Hay que llamarlo con la app delante.
+ * (la serie se marca en el reloj). Hay que llamarlo con la app delante; acaba
+ * con el entreno (clearWatch).
  */
-export async function setWatchSession(active) {
+export async function startWatchSession() {
   if (!isNativeTimer()) return;
-  try { await NativeRestTimer.session({ active }); } catch {}
+  try { await NativeRestTimer.session(); } catch {}
 }
 
 /**
