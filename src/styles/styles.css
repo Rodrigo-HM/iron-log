@@ -2037,7 +2037,7 @@ body:has(.rest-timer) :is(.spotify-mini, .spotify-mini-collapsed, .toast) { tran
   margin-top: 8px; width: 100%; box-sizing: border-box; background: var(--surface-2); color: var(--text);
   min-height: 44px; border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; font: inherit; font-size: 14px;
 }
-.coach-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.coach-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px; margin-top: 10px; }
 .coach-actions button { margin: 0; }
 .coach-empty { color: var(--text-dim); font-size: 14px; line-height: 1.5; }
 
@@ -2607,3 +2607,6 @@ button.month-day { font: inherit; line-height: inherit; cursor: pointer; }
   .tab:hover { color: var(--text); }
   .tab-disc:hover .disc { transform: scale(1.04); }
 }
+
+/* Informe del lunes sin entrenador */
+.monday-report { padding: 0; border: 0; background: none; }

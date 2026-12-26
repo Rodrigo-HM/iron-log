@@ -19,7 +19,7 @@
 //   ninguna vez con ese peso. No cuentan las
 //   sesiones con sueño "mal" o energía "baja", ni la primera tras 14 días o más
 //   sin el ejercicio. Si ya se volvió atrás dos veces desde un peso, no se
-//   vuelve a proponer: lo decide el entrenador el lunes.
+//   vuelve a proponer: se decide en el informe del lunes.
 //
 // No decide descargas ni detecta estancamientos: eso lo valora el entrenador
 // en la revisión semanal.
@@ -347,13 +347,15 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round 
       };
     }
     const next = step ? snap(W + step) : null;
-    const ws = seq.map(x => x.w).reverse();     // de más antiguo a más reciente
+    // De más antiguo a más reciente. `fresh`: al ensanchar el rango, los intentos de antes ya no cuentan.
+    const ws = seq.filter(x => !(exDef.fresh > x.h.date)).map(x => x.w).reverse();
     if (next !== null && timesBackedOff(ws, W, next) >= 2) {
       return {
         stale: false,
         sets: same(lastReps, W),
         text: `Hoy: ${fmtKg(W)} kg × ${lastReps.join(' · ')}`,
-        reason: `ya volviste dos veces de ${fmtKg(next)} kg: el siguiente paso lo decide el entrenador el lunes`,
+        reason: `ya volviste dos veces de ${fmtKg(next)} kg: el siguiente paso, en el informe del lunes`,
+        blocked: next,
       };
     }
     return {

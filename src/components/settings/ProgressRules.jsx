@@ -18,7 +18,7 @@ export function ProgressRules() {
       <p><small>Umbrales provisionales: se revisan con tus datos en febrero de 2027.</small></p>
 
       <h3>Descargas y cambios</h3>
-      <p>Los decide el entrenador en el informe del lunes; nada cambia sin tu Aceptar.</p>
+      <p>Se proponen en el informe del lunes; nada cambia sin tu Aceptar.</p>
 
       <h3>Tus marcas</h3>
       <p>El objetivo que pones en Perfil es solo para verlo: no cambia los pesos del entreno.</p>

@@ -30,12 +30,13 @@ export const muscleGroups = (ex) => ex.main ?? [groupOf(ex.name)];
 
 const pad = (n) => String(n).padStart(2, '0');
 const at = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
-const addDays = (iso, n) => {
+export const addDays = (iso, n) => {
   const d = at(iso);
   d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
-const mondayOf = (iso) => addDays(iso, -((at(iso).getDay() + 6) % 7));
+/** El lunes de esa semana. */
+export const mondayOf = (iso) => addDays(iso, -((at(iso).getDay() + 6) % 7));
 const isDone = (s) => [s?.kg, s?.reps].every(v => v !== '' && v != null && Number.isFinite(parseFloat(String(v).replace(',', '.'))));
 const doneSets = (session) => (session.exercises ?? []).flatMap(e => (e.sets ?? []).filter(isDone).map(s => ({ ...s, groups: muscleGroups(e) })));
 
