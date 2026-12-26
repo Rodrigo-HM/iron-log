@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DiaryTodoCard } from '../../src/components/DiaryTodo';
 import { SessionDone } from '../../src/components/SessionDone';
 import { addDiaryTodo, loadDiaryTodos, queuePendingSession } from '../../src/adapters/storage';
@@ -94,6 +94,18 @@ describe('diario al terminar', () => {
     click('Guardar diario');
     await screen.findByText(/en el móvil \(se subirá solo\)/);
     expect(JSON.parse(localStorage.getItem('iron_log_pending_sessions'))[0].checkin).toEqual({ dureza: 'facil' });
+  });
+  it('sin conexión lo dice y no se queda en «subiendo…»; al subir, también', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    queuePendingSession(DONE);
+    done();
+    screen.getByText('Guardado en el móvil. Se subirá solo cuando haya conexión.');
+    online.mockReturnValue(true);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    screen.getByText(/subiendo/);
+    localStorage.removeItem('iron_log_pending_sessions');
+    await screen.findByText('✓ Guardado en tu cuenta', {}, { timeout: 2500 });
+    online.mockRestore();
   });
   it('más tarde: sigue pendiente', () => {
     addDiaryTodo(TODO);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTip, buildEmptySession, buildWatchMenu, dayContext, extraHistories, importWatchActions, isDiscard, mergeSaved, runClosed, savedSession, snapshotOf, watchSid } from '../../src/domain/watchBrain';
+import { applyTip, buildEmptySession, buildWatchMenu, dayContext, extraHistories, importWatchActions, isDiscard, mergeSaved, retip, runClosed, savedSession, snapshotOf, watchSid } from '../../src/domain/watchBrain';
 import { nextAfterSet, restAfter, supersetGroup } from '../../src/domain/watchSteps';
 import { isoDaysAgo, PRESS, ROUTINE, same, session, sets } from '../fakes/training';
 
@@ -114,6 +114,19 @@ describe('ajustes en directo', () => {
     expect(first.extra).toBe(30);
     Object.assign(first.session.exercises[0].sets[1], { kg: '57.5', reps: '8', effort: 'hard' });
     expect(applyTip(ctx(), first.session, 0, 1).session.exercises[0].sets[1].live).toBe(true);
+  });
+  it('al corregir una serie, los avisos se rehacen desde el principio', () => {
+    const s = buildEmptySession(ROUTINE.days[0], 0);
+    Object.assign(s.exercises[0].sets[0], { kg: '60', reps: '8', effort: 'limit' });
+    let now = applyTip(ctx(), s, 0, 0).session;
+    Object.assign(now.exercises[0].sets[1], { kg: '57.5', reps: '8', effort: 'hard' });
+    now = applyTip(ctx(), now, 0, 1).session;
+    expect(retip(ctx(), now, 0, 2).exercises).toEqual(now.exercises); // sin cambiar nada, igual que estaba
+    now.exercises[0].sets[0] = { ...now.exercises[0].sets[0], reps: '10', effort: 'hard' };
+    const [ex] = retip(ctx(), now, 0, 2).exercises;
+    expect(ex.sets).toEqual([{ kg: '60', reps: '10', effort: 'hard' }, { kg: '57.5', reps: '8', effort: 'hard' }, { kg: '', reps: '', effort: null }]);
+    expect(ex.liveFrom).toBeUndefined();
+    expect(retip({ ...ctx(), opts: { ...opts, live: false } }, now, 0, 2)).toBe(now);
   });
   it('apagados o en descarga, nada', () => {
     const s = buildEmptySession(ROUTINE.days[0], 0);

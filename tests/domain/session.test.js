@@ -24,6 +24,19 @@ describe('cambios en el entreno en curso', () => {
     expect(s.exercises[0].sets).toHaveLength(1);
     expect(S.addSet(s, 0).exercises[0].sets[1]).toEqual({ kg: '', reps: '', effort: null });
   });
+  it('la serie quitada vuelve a su ejercicio aunque haya cambiado de sitio; si ya no está, nada', () => {
+    const s = done(fresh(), 2, '60', '9'), set = s.exercises[0].sets[2];
+    const moved = S.removeSet(s, 0);
+    moved.exercises.reverse();
+    expect(S.putSetBack(moved, PRESS.name, set).exercises[1].sets[2]).toEqual(set);
+    expect(S.putSetBack(moved, 'Otro', set)).toBe(moved);
+  });
+  it('cuánto queda: lo saltado no cuenta', () => {
+    const s = done(fresh(), 0, '60', '9');
+    expect(S.unfinished(s)).toEqual([{ name: PRESS.name, done: 1, total: 3 }, { name: CURL.name, done: 0, total: 3 }]);
+    s.exercises[1] = { ...s.exercises[1], skipped: s.exercises[1].sets, sets: [] };
+    expect(S.setsProgress(s)).toEqual([{ name: PRESS.name, done: 1, total: 3 }]);
+  });
   it('serie del reloj: se apunta como texto; si no existe, null', () => {
     expect(S.markWatchSet(fresh(), { ex: 1, set: 2, kg: 20, reps: 12, effort: 'hard' }).exercises[1].sets[2]).toEqual({ kg: '20', reps: '12', effort: 'hard' });
     expect(S.markWatchSet(fresh(), { ex: 1, set: 9 })).toBeNull();

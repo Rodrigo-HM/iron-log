@@ -4,6 +4,7 @@ import { fmtKg, workingSets } from '../../domain/target';
 import { monthCalendar } from '../../domain/week';
 import { Fold } from '../Fold';
 import { Icon } from '../Icon';
+import { OptionsSheet } from '../OptionsSheet';
 import { TREND } from '../Trends';
 import { dayDate, MONTHS } from './dates';
 
@@ -51,13 +52,15 @@ function Session({ session, name, sessions, bodyWeight, onCorrect }) {
 }
 
 /** El mes: qué se entrenó cada día, cómo fue (la raya) y cuántos entrenos lleva cada semana. */
-export function MonthCard({ sessions, routine, goal, today, bodyWeight, month, onMonth, selected, onSelect, onCorrect }) {
+export function MonthCard({ sessions, routine, goal, today, bodyWeight, month, onMonth, selected, onSelect, onCorrect, onAdd }) {
   const { weeks, trainings } = useMemo(
     () => monthCalendar(sessions, routine, { month, goal, today, bodyWeight }),
     [sessions, routine, month, goal, today, bodyWeight],
   );
   const days = weeks.flatMap(w => w.days);
   const open = days.find(d => d.date === selected);
+  const [adding, setAdding] = useState(false); // eligiendo qué día de la rutina se hizo
+  const canAdd = (d) => d.inMonth && d.date <= today && routine?.days.length > 0;
   const [way, setWay] = useState(''); // por dónde entra el mes
   const isLast = month >= today.slice(0, 7);
   const go = (n) => { if (n > 0 && isLast) return; setWay(n > 0 ? 'next' : 'prev'); onSelect(null); onMonth(move(month, n)); };
@@ -88,13 +91,18 @@ export function MonthCard({ sessions, routine, goal, today, bodyWeight, month, o
           <div key={week[0].date} className="month-row">
             {week.map(d => {
               const cls = `month-day ${d.today ? 'today' : ''} ${d.inMonth ? '' : 'other'}`;
-              if (!d.names.length) return <div key={d.date} className={cls}><b>{d.inMonth && d.number}</b></div>;
+              const pick = () => onSelect(selected === d.date ? null : d.date);
+              if (!d.names.length) {
+                return canAdd(d)
+                  ? <button key={d.date} className={cls} aria-expanded={selected === d.date} aria-label={`${dayDate(d.date)}: sin entreno`} onClick={pick}><b>{d.number}</b></button>
+                  : <div key={d.date} className={cls}><b>{d.inMonth && d.number}</b></div>;
+              }
               const how = d.deload ? 'descarga' : MARKS[d.verdict]?.toLowerCase();
               return (
                 <button
                   key={d.date} className={`${cls} done`} aria-expanded={selected === d.date}
                   aria-label={`${dayDate(d.date)}: ${d.names.join(' y ')}${how ? `, ${how}` : ''}`}
-                  onClick={() => onSelect(selected === d.date ? null : d.date)}
+                  onClick={pick}
                 >
                   <b>{d.number}</b>
                   <small>{d.names.join(' + ')}</small>
@@ -112,8 +120,20 @@ export function MonthCard({ sessions, routine, goal, today, bodyWeight, month, o
         </div>
         <Fold open={!!open}>
           {open?.sessions.map((s, i) => <Session key={i} session={s} name={open.names[i]} sessions={sessions} bodyWeight={bodyWeight} onCorrect={() => onCorrect(s, open.names[i])} />)}
+          {open && !open.sessions.length && (
+            <div className="month-session month-empty">
+              <header><b>{dayDate(open.date)} · sin entreno</b></header>
+              <button className="month-correct" onClick={() => setAdding(true)}>Apuntar un entreno de este día</button>
+            </div>
+          )}
         </Fold>
       </div>
+      {adding && open && (
+        <OptionsSheet
+          title="¿Qué entreno hiciste?" onClose={() => setAdding(false)}
+          options={routine.days.map((d, i) => ({ title: d.name, text: d.focus, onClick: () => { setAdding(false); onAdd(open.date, i); } }))}
+        />
+      )}
     </section>
   );
 }

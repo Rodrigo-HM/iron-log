@@ -12,7 +12,7 @@ export function OptionsSheet({ title, label = title, options, onClose }) {
         <h2 className="sheet-title">{title}</h2>
         <div className="change-options">
           {options.filter(Boolean).map(o => (
-            <button key={o.title} className={`change-option ${o.danger ? 'danger' : ''}`} onClick={o.onClick}><b>{o.title}</b><span>{o.text}</span></button>
+            <button key={o.title} className={`change-option ${o.danger ? 'danger' : ''}`} onClick={o.onClick}><b>{o.title}</b>{o.text && <span>{o.text}</span>}</button>
           ))}
           <button className="picker-cancel" onClick={onClose}>Cancelar</button>
         </div>

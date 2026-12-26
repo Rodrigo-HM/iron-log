@@ -531,6 +531,17 @@ describe('editar un ejercicio', () => {
     expect(stored().days[0].exercises).toEqual([DIPS]);
   });
 
+  it('quitado sin querer: «Deshacer» lo devuelve a su sitio', async () => {
+    await edit(PRESS, DIPS);
+    click('Quitar de la rutina');
+    const [text, undo] = toast.mock.lastCall;
+    expect([text, undo.label]).toEqual(['Press inclinado, fuera de Lunes', 'Deshacer']);
+    act(() => undo.onClick());
+    expect(rows().map(r => r.textContent)).toEqual([expect.stringContaining('Press inclinado'), expect.stringContaining(DIPS.name)]);
+    await save();
+    expect(stored().days[0].exercises.map(e => e.name)).toEqual([PRESS.name, DIPS.name]);
+  });
+
   it('al cambiarlo, primero los del mismo músculo', async () => {
     await edit(HACK);
     click(/^Cambiar por otro/);

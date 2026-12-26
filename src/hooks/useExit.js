@@ -10,7 +10,7 @@ export const SHEET_OUT = [[{ opacity: 0 }], ':scope > *', [{ transform: 'transla
 /**
  * La salida de un panel o una pantalla. Lo de verdad se quita al momento, para no
  * hacer esperar a nadie; lo que se ve irse es una copia que no se toca ni se lee.
- * `out`: cómo acaba la copia; empieza como esté (a medio arrastrar, por ejemplo). `inner` y `innerOut`: lo mismo para algo de dentro.
+ * `out`: cómo acaba la copia, o una función que la recibe y devuelve { out, ms }; empieza como esté (a medio arrastrar, por ejemplo). `inner` y `innerOut`: lo mismo para algo de dentro.
  */
 export function useExit(ref, out, inner, innerOut) {
   useLayoutEffect(() => {
@@ -30,10 +30,11 @@ export function useExit(ref, out, inner, innerOut) {
         document.body.appendChild(ghost);
         const copies = ghost.querySelectorAll('*');
         scrolled.forEach(([i, top]) => { copies[i].scrollTop = top; });
-        const move = { duration: MS, easing: EASE, fill: 'forwards' };
+        const { out: end, ms = MS } = typeof out === 'function' ? out(ghost) : { out };
+        const move = { duration: ms, easing: EASE, fill: 'forwards' };
         const part = inner && ghost.querySelector(inner);
         part?.animate(innerOut, move);
-        ghost.animate(out, move).finished.catch(() => {}).then(() => ghost.remove());
+        ghost.animate(end, move).finished.catch(() => {}).then(() => ghost.remove());
       });
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

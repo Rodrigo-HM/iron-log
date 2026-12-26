@@ -162,6 +162,20 @@ export function applyTip(ctx, session, exIdx, si) {
   return { session: changed ? copy : null, extra: restExtra(tip) };
 }
 
+/**
+ * Tras corregir una serie ya hecha: los avisos de ese ejercicio, otra vez desde el
+ * principio con lo que pone ahora. `count`: cuántas van marcadas.
+ */
+export function retip(ctx, session, exIdx, count) {
+  if (!ctx.opts.live || session.isDeload) return session;
+  const next = clone(session);
+  const ex = next.exercises[exIdx];
+  delete ex.liveTip;
+  delete ex.liveFrom;
+  ex.sets.forEach(s => { delete s.tip; delete s.live; });
+  return ex.sets.slice(0, count).reduce((s, _, si) => applyTip(ctx, s, exIdx, si).session ?? s, next);
+}
+
 /** Dejado (saltado o cambiado por otro) con menos de la mitad hecha: no dice cómo va ese ejercicio. */
 const isCut = ({ sets, skipped }) => !!skipped?.length && sets.filter(isDone).length < skipped.length;
 

@@ -42,6 +42,12 @@ export const markWarmup = (session, exIdx) => change(session, exIdx, ex => { ex.
 export const addSet = (session, exIdx) => change(session, exIdx, ex => { ex.sets.push({ kg: '', reps: '', effort: null }); });
 export const removeSet = (session, exIdx) => change(session, exIdx, ex => { if (ex.sets.length > 1) ex.sets.pop(); });
 
+/** Devuelve a su ejercicio la serie que se acaba de quitar (por nombre: mientras tanto puede haber cambiado de sitio). */
+export function putSetBack(session, name, set) {
+  const i = session.exercises.findIndex(e => e.name === name);
+  return i === -1 ? session : change(session, i, ex => { ex.sets.push(set); });
+}
+
 /** Serie hecha en el reloj. null si ese ejercicio o esa serie no existen. */
 export function markWatchSet(session, a) {
   if (!session.exercises[a.ex]?.sets[a.set]) return null;
@@ -81,6 +87,16 @@ export function watchRest(a, tipExtra, now = Date.now()) {
   }
   return { rest: Math.max(1, rest), endAt, extra };
 }
+
+// ─── Cuánto queda ────────────────────────────────────────────────────────
+
+/** Por ejercicio, las series hechas y las que tocan hoy (lo saltado no cuenta): [{ name, done, total }]. */
+export const setsProgress = (session) => session.exercises
+  .map(({ name, sets }) => ({ name, done: sets.filter(isDone).length, total: sets.length }))
+  .filter(e => e.total);
+
+/** Los que tienen series por hacer. */
+export const unfinished = (session) => setsProgress(session).filter(e => e.done < e.total);
 
 // ─── Al terminar ─────────────────────────────────────────────────────────
 

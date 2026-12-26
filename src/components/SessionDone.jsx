@@ -6,6 +6,7 @@ import { Icon } from './Icon';
 import { CheckInForm } from './CheckInForm';
 import { cleanCheckin } from '../domain/checkin';
 import { isSessionPending, saveDiary } from '../adapters/storage';
+import { useWaiting } from '../hooks/useWaiting';
 import { funComparison, fmtTons, sessionsVolume } from '../domain/fun';
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -41,6 +42,7 @@ export function useUploaded(date, workoutId) {
 export function SessionDone({ data, sessions, onExit, publish }) {
   const { todo } = data;
   const uploaded = useUploaded(todo.date, todo.workoutId);
+  const waiting = useWaiting(!uploaded);
   const [mode, setMode] = useState('ask'); // ask | form | saving | saved
   const [values, setValues] = useState({});
   const [diaryInCloud, setDiaryInCloud] = useState(false);
@@ -78,7 +80,7 @@ export function SessionDone({ data, sessions, onExit, publish }) {
         <div className="done-title">¡Entreno completado!</div>
         <div className="done-sub">{todo.dayName}</div>
         <div className={`done-status ${uploaded ? 'ok' : ''}`}>
-          {uploaded ? '✓ Guardado en tu cuenta' : 'Guardado en el móvil · subiendo…'}
+          {uploaded ? '✓ Guardado en tu cuenta' : waiting ? 'Guardado en el móvil. Se subirá solo cuando haya conexión.' : 'Guardado en el móvil · subiendo…'}
         </div>
       </div>
 

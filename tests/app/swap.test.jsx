@@ -43,7 +43,7 @@ const doSet = (ex, si, how = 'Justo') => { fireEvent.click(within(row(ex, si)).g
 const saved = () => JSON.parse(localStorage.getItem('iron_log_active_session'));
 const pick = (name) => fireEvent.click([...document.querySelectorAll('.picker-item')].find(b => b.querySelector('.picker-item-name').firstChild.textContent === name));
 const swapFor = (name) => { click('Cambiar'); click(/Hacer otro en su lugar/); pick(name); };
-const finish = () => { click('Guardar sesión'); click('Terminar y guardar'); return onSave.mock.calls[0][0]; };
+const finish = () => { click('Guardar sesión'); click('Guardar así'); return onSave.mock.calls[0][0]; };
 
 describe('hacer otro en su lugar', () => {
   it('ofrece primero lo ya hecho de ese músculo, con su última vez, y no lo de hoy', () => {
@@ -76,7 +76,7 @@ describe('hacer otro en su lugar', () => {
     expect(cards()[0].textContent).toContain('1 serie hecha');
     expect(cards()[0].classList.contains('skipped')).toBe(false); // tachado, solo si no ha hecho nada
     expect([openAt(), saved().timer.exIdx, saved().expandedIdx]).toEqual([1, 1, 1]);
-    expect(cards()[1].querySelector('.rest-timer')).toBeTruthy();
+    expect(document.querySelector('.rest-timer')).toBeTruthy();
     expect(cards()[1].querySelectorAll('.set-block')).toHaveLength(2);
   });
 
@@ -133,7 +133,7 @@ describe('dejarlo para luego y saltarlo', () => {
     click('Cambiar');
     click(/Dejarlo para luego/);
     expect(saved().timer).toMatchObject({ exIdx: 0, endAt });
-    expect(cards()[0].querySelector('.rest-timer')).toBeTruthy();
+    expect(document.querySelector('.rest-timer')).toBeTruthy();
     fireEvent.click(cards()[2].querySelector('.exercise-header'));
     expect(row(2, 1).classList.contains('set-active')).toBe(true);
   });
@@ -194,7 +194,7 @@ describe('al terminar', () => {
     click('Guardar sesión');
     expect(document.querySelector('.deload-modal').textContent).toContain(`Hoy has hecho ${DB} en vez de ${PRESS.name}`);
     expect(screen.getByRole('button', { name: 'Solo hoy' }).getAttribute('aria-pressed')).toBe('true');
-    click('Terminar y guardar');
+    click('Guardar así');
     expect(onSave.mock.calls[0][0].exercises[0]).toMatchObject({ name: DB, insteadOf: PRESS.name });
     expect(onKeep).not.toHaveBeenCalled();
   });
@@ -204,7 +204,7 @@ describe('al terminar', () => {
     doSet(0, 0);
     click('Guardar sesión');
     click('Siempre');
-    click('Terminar y guardar');
+    click('Guardar así');
     expect(onKeep).toHaveBeenCalledTimes(1);
     expect(onKeep.mock.calls[0][0]).toBe(0);
     expect(onKeep.mock.calls[0][1]).toMatchObject([{ insteadOf: PRESS.name, def: { name: DB, sets: 3, reps: [8, 10] } }]);
@@ -246,7 +246,7 @@ describe('en la app entera', () => {
     await waitFor(() => { fireEvent.click(disc); expect(document.querySelector('.session-title')).toBeTruthy(); }, soon);
     if (offline) db.fail = (table, action) => table === 'routines' && action === 'update';
   };
-  const always = () => { swapFor(DB); doSet(0, 0); click('Guardar sesión'); click('Siempre'); click('Terminar y guardar'); };
+  const always = () => { swapFor(DB); doSet(0, 0); click('Guardar sesión'); click('Siempre'); click('Guardar así'); };
   const inRoutine = () => db.tables.routines[0].days.map(d => d.exercises.map(e => e.name));
 
   it('«Siempre» cambia ese día de la rutina y deja los demás igual', async () => {
