@@ -11,10 +11,11 @@
 //
 // Secretos de la función (Edge Functions → Secrets):
 //   PUSH_SECRET        el mismo valor que el secreto "rest_push_secret" de Vault
-//   VAPID_PUBLIC_KEY   clave pública (base64url, 65 bytes)
 //   VAPID_PRIVATE_KEY  clave privada (base64url, 32 bytes)
-//   VAPID_SUBJECT      https://… o mailto:… (contacto para el servicio push)
 // La verificación de JWT de la función va desactivada: la protege PUSH_SECRET.
+
+/** Clave pública (base64url, 65 bytes). La misma que en src/adapters/webPush.js. */
+export const VAPID_PUBLIC_KEY = 'BFtdnvhsb2j7dul5i9VDncci5ZE09X_ERViYOf5FHl4gATG-tVQGXfUiNSb6Lzqh9R1jfDZqFtpLFRO1oJTKxU0';
 
 const enc = new TextEncoder();
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -142,11 +143,11 @@ export async function handler(req: Request, env: (k: string) => string | undefin
   const secret = env('PUSH_SECRET');
   if (!secret || req.headers.get('x-push-secret') !== secret) return new Response('No autorizado', { status: 401 });
   const vapid = {
-    publicKey: env('VAPID_PUBLIC_KEY') ?? '',
+    publicKey: env('VAPID_PUBLIC_KEY') ?? VAPID_PUBLIC_KEY,
     privateKey: env('VAPID_PRIVATE_KEY') ?? '',
     subject: env('VAPID_SUBJECT') ?? 'https://github.com/Rodrigo-HM/iron-log',
   };
-  if (!vapid.publicKey || !vapid.privateKey) return new Response('Faltan las claves VAPID', { status: 500 });
+  if (!vapid.privateKey) return new Response('Falta VAPID_PRIVATE_KEY', { status: 500 });
 
   let pushes: Push[] = [];
   try {

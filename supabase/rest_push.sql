@@ -53,6 +53,9 @@ create policy "rest_pushes propios" on public.rest_pushes
   for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+grant select, insert, update, delete on public.push_subscriptions, public.rest_pushes to authenticated;
+revoke all on public.push_subscriptions, public.rest_pushes from anon;
+
 -- ─── Peticiones a la función pendientes de revisar (uso interno) ────────────
 create table if not exists public.rest_push_requests (
   id bigint primary key,

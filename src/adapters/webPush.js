@@ -11,8 +11,8 @@
 import { supabase } from './supabase';
 import { isNativeTimer } from './restTimer';
 
-// Clave pública VAPID (la privada solo está en los secretos de la función).
-export const VAPID_PUBLIC_KEY = 'BGZpDbN47IN-TqnyaTIn3v3ce_Ze52hk1B3bvtXd_yeTqcPwINpDAPqMFv0D8IO5Rc1_wYcZLIEkZcBQVElFirQ';
+// Clave pública VAPID: la misma que en la función (la privada solo está en sus secretos).
+export const VAPID_PUBLIC_KEY = 'BFtdnvhsb2j7dul5i9VDncci5ZE09X_ERViYOf5FHl4gATG-tVQGXfUiNSb6Lzqh9R1jfDZqFtpLFRO1oJTKxU0';
 const FLAG_KEY = 'iron_log_rest_push';
 
 function b64uToBytes(s) {
@@ -74,14 +74,11 @@ export async function enablePush() {
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') throw new Error('Sin permiso de notificaciones');
   const reg = await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) {
-    sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: b64uToBytes(VAPID_PUBLIC_KEY),
-    });
-  }
-  await saveSubscription(sub);
+  await (await reg.pushManager.getSubscription())?.unsubscribe(); // puede ser de otra clave: no llegaría nada
+  await saveSubscription(await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: b64uToBytes(VAPID_PUBLIC_KEY),
+  }));
   localStorage.setItem(FLAG_KEY, '1');
 }
 
