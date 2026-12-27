@@ -1,5 +1,6 @@
 import { Fragment, useState, useMemo, useEffect, useRef } from 'react';
 import { canAnimate } from '../../adapters/motion';
+import { aimEffort } from '../../domain/effort';
 import { liveGoal } from '../../domain/live';
 import { computeTarget, workingSets } from '../../domain/target';
 import { warmupSets } from '../../domain/warmup';
@@ -20,7 +21,7 @@ import { ExerciseTarget, GoalBox, LiveTip, WarmupBox } from './Notices';
 
 const firstLeft = (sets) => { const i = sets.findIndex(s => !isDone(s)); return i === -1 ? sets.length : i; };
 
-export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, timerRecord, onTimerEndAtChange, onSetDone, onSetFixed, onTimerDone, onUpdateSet, onAddSet, onRemoveSet, onChangeExercise, onResume }) {
+export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, timerRecord, onTimerEndAtChange, onSetDone, onSetFixed, onSetUndone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet, onChangeExercise, onResume }) {
   const [activeSet, setActiveSet] = useState(() => firstLeft(exercise.sets)); // la que toca
   const [fixing, setFixing] = useState(null); // la ya hecha que se está corrigiendo: { si, was }
 
@@ -64,6 +65,12 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
     const { si, was } = fixing, now = exercise.sets[si];
     if (!isDone(now) || (was.effort && !now.effort)) for (const key of ['kg', 'reps', 'effort']) onUpdateSet(si, key, was[key]);
     onSetFixed(activeSet);
+    setFixing(null);
+  };
+  // Marcada sin querer: vuelve a ser la que toca.
+  const undoSet = () => {
+    onSetUndone(fixing.si);
+    setActiveSet(fixing.si);
     setFixing(null);
   };
   const openSet = (si) => {
@@ -173,12 +180,19 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
           {exercise.sets.map((set, si) => (
             <Fragment key={si}>
               {si === activeSet && <LiveTip key={tip?.at} tip={tip} />}
-              {si === fixing?.si && <div className="fixing">Corrigiendo la serie {si + 1}</div>}
+              {si === fixing?.si && (
+                <div className="fixing">
+                  Corrigiendo la serie {si + 1}
+                  {si === activeSet - 1 && <button onClick={undoSet}>Aún no la he hecho</button>}
+                </div>
+              )}
               <SetRow
                 set={set}
                 si={si}
                 label={setLabel(exercise.sets, si)}
                 showEffort={!set.isBackOff} // en todas, salvo las back-off de un top set
+                fixing={si === fixing?.si}
+                aim={isDeloadSession ? undefined : aimEffort(exDef, si, exercise.sets.length)}
                 started={started}
                 isActive={si === current}
                 onOpen={started && si !== current && (si < activeSet || (fixing && si === activeSet)) ? () => openSet(si) : undefined}

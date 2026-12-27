@@ -4,6 +4,7 @@ import App from '../../src/App';
 import { SessionView } from '../../src/views/SessionView';
 import { cancelRest } from '../../src/adapters/restTimer';
 import { saveActiveSession } from '../../src/adapters/storage';
+import { aSecond } from '../fakes/clock';
 import { db, resetDb } from '../fakes/supabase';
 import { pressBack, resetPhone } from '../fakes/capacitor';
 import { CURL, isoDaysAgo, PRESS, ROUTINE, ROW, same, session } from '../fakes/training';
@@ -39,7 +40,7 @@ const names = () => cards().map(c => c.querySelector('.exercise-name').textConte
 const openAt = () => cards().findIndex(c => c.classList.contains('expanded'));
 const row = (ex, si) => cards()[ex].querySelectorAll('.set-block')[si];
 const shown = (ex, si) => [...row(ex, si).querySelectorAll('.set-input')].map(x => x.textContent);
-const doSet = (ex, si, how = 'Justo') => { fireEvent.click(within(row(ex, si)).getByText(new RegExp(how))); fireEvent.click(row(ex, si).querySelector('.set-done-btn')); };
+const doSet = (ex, si, how = 'Justo') => { aSecond(); fireEvent.click(within(row(ex, si)).getByText(new RegExp(how))); };
 const saved = () => JSON.parse(localStorage.getItem('iron_log_active_session'));
 const pick = (name) => fireEvent.click([...document.querySelectorAll('.picker-item')].find(b => b.querySelector('.picker-item-name').firstChild.textContent === name));
 const swapFor = (name) => { click('Cambiar'); click(/Hacer otro en su lugar/); pick(name); };

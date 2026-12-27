@@ -231,7 +231,6 @@ describe('el disco del centro', () => {
       fireEvent.blur(cell());
     }
     fireEvent.click(within(cells()).getByText(/Justo/));
-    fireEvent.click(cells().querySelector('.set-done-btn'));
   };
 
   it('lleva grabado el entreno que toca y lo abre; dentro no hay barra', async () => {

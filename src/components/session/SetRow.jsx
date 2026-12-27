@@ -3,20 +3,23 @@ import { EFFORT_LEVELS } from '../../domain/effort';
 import { acceptProposed, isDone, proposedSet } from '../../domain/session';
 import { useTapInput } from '../../hooks/useTapInput';
 
-function EffortSelector({ value, prevValue, onChange }) {
-  const showPrev = !value && prevValue;
+const DOUBLE_TAP_MS = 600;
+
+/** `aim`: los que toca buscar en esta serie. */
+function EffortSelector({ value, aim = [], onChange }) {
   return (
     <div className="effort-selector">
       {EFFORT_LEVELS.map(lvl => {
         const isActive = value === lvl.value;
-        const isPrev = showPrev && prevValue === lvl.value;
+        const isAim = !value && aim.includes(lvl.value);
         return (
           <button
             key={lvl.value}
-            className={`effort-btn ${isActive ? 'active' : ''} ${isPrev ? 'prev' : ''}`}
-            onClick={() => onChange(value === lvl.value ? null : lvl.value)}
+            className={`effort-btn ${isActive ? 'active' : ''} ${isAim ? 'toca' : ''}`}
+            onClick={() => onChange(lvl.value)}
             title={lvl.desc}
           >
+            {isAim && <span className="toca-tag">Toca</span>}
             <span>{lvl.label}</span>
             <span className="effort-rir">{lvl.rir}</span>
           </button>
@@ -86,11 +89,13 @@ function TapInput({ value, fallback, onChange, step, move, min, inputMode, edita
 }
 
 /**
- * Una serie. Marcar el esfuerzo (o ✓, si no se pide) da por buenos el peso y las reps en gris.
- * `effortOptional`: se puede poner, pero no hace falta. `onOpen`: se puede abrir tocándola (para corregirla o volver a ella).
+ * Una serie. Marcar el esfuerzo da por buenos el peso y las reps en gris y la deja hecha.
+ * ✓ queda para cuando el esfuerzo no la acaba: no se pide, falta el peso o se está corrigiendo (`fixing`).
+ * `aim`: el esfuerzo que toca (domain/effort.js). `effortOptional`: se puede poner, pero no hace falta.
+ * `onOpen`: se puede abrir tocándola (para corregirla o volver a ella).
  * `lit`: { kg, reps }, los que ha cambiado un aviso.
  */
-export function SetRow({ set, si, label, showEffort, effortOptional, started, isActive, prev, goal, moveKg, lit, onOpen, onUpdate, onDone }) {
+export function SetRow({ set, si, label, showEffort, effortOptional, fixing, aim, started, isActive, prev, goal, moveKg, lit, onOpen, onUpdate, onDone }) {
   const editable = started && isActive;
 
   const proposed = proposedSet(goal, prev);
@@ -98,13 +103,30 @@ export function SetRow({ set, si, label, showEffort, effortOptional, started, is
   const canComplete = isDone({ ...set, ...missing }) && (!showEffort || effortOptional || set.effort);
   const accept = () => Object.entries(missing).forEach(([field, value]) => onUpdate(si, field, value));
   const isCompleted = isDone(set);
+  const oneTap = showEffort && !effortOptional && !fixing;
+  const lacks = (field) => oneTap && isActive && !!set.effort && !isDone({ ...set, ...missing }) && set[field] === '';
+  const showCheck = !(oneTap && editable) || !!set.effort;
   // Recién marcada: solo entonces salta el ✓, no al volver a abrir el ejercicio.
   const [just, setJust] = useState(false), wasActive = useRef(isActive);
-  useEffect(() => { setJust(wasActive.current && !isActive && isCompleted); wasActive.current = isActive; }, [isActive]); // eslint-disable-line react-hooks/exhaustive-deps
+  const since = useRef(-Infinity); // cuándo ha pasado a ser la que toca
+  useEffect(() => {
+    setJust(wasActive.current && !isActive && isCompleted);
+    if (isActive && !wasActive.current) since.current = performance.now();
+    wasActive.current = isActive;
+  }, [isActive]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pickEffort = (value) => {
+    // Los botones caen casi donde estaban los de la anterior: un doble toque apuntaría las dos.
+    if (oneTap && performance.now() - since.current < DOUBLE_TAP_MS) return;
+    const next = !oneTap && value === set.effort ? null : value; // al corregir, el mismo lo quita
+    if (next) accept();
+    onUpdate(si, 'effort', next);
+    if (oneTap && isDone({ ...set, ...missing })) onDone();
+  };
 
   return (
     <div className={`set-block ${set.isTopSet ? 'top-set-row' : ''} ${!started ? 'set-locked' : !isActive ? 'set-done' : 'set-active'} ${isCompleted ? 'set-completed' : ''} ${onOpen ? 'can-open' : ''} ${just ? 'just' : ''}`}>
-      <div className="set-row" onClick={onOpen}>
+      <div className={`set-row${showCheck ? '' : ' no-check'}`} onClick={onOpen}>
         <span className="set-num">{label}</span>
         <TapInput
           value={set.kg}
@@ -113,7 +135,7 @@ export function SetRow({ set, si, label, showEffort, effortOptional, started, is
           move={moveKg}
           min={0}
           inputMode="decimal"
-          lit={lit?.kg}
+          lit={lit?.kg || lacks('kg')}
           editable={editable}
         />
         <TapInput
@@ -123,24 +145,24 @@ export function SetRow({ set, si, label, showEffort, effortOptional, started, is
           step={1}
           min={1}
           inputMode="numeric"
-          lit={lit?.reps}
+          lit={lit?.reps || lacks('reps')}
           editable={editable}
         />
-        <button
+        {showCheck && <button
           className={`set-done-btn${editable && canComplete ? ' ready' : ''}`}
           onClick={onOpen ? undefined : () => { accept(); onDone(); }}
           disabled={!onOpen && (!editable || !canComplete)}
           aria-label={onOpen && isCompleted ? `Corregir la serie ${si + 1}` : `Serie ${si + 1} hecha`}
         >
           ✓
-        </button>
+        </button>}
       </div>
       {showEffort && isActive && started && (
         <div className="set-effort-row">
           <EffortSelector
             value={set.effort}
-            prevValue={prev?.effort}
-            onChange={val => { if (val) accept(); onUpdate(si, 'effort', val); }}
+            aim={aim}
+            onChange={pickEffort}
           />
         </div>
       )}

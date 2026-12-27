@@ -5,6 +5,7 @@ import { cancelRest } from '../../src/adapters/restTimer';
 import { isOn, setOn } from '../../src/adapters/preferences';
 import { resetDb } from '../fakes/supabase';
 import { resetPhone } from '../fakes/capacitor';
+import { aSecond } from '../fakes/clock';
 import { CURL, isoDaysAgo, PRESS, ROW, same, session } from '../fakes/training';
 
 // La pantalla del entreno usada con el dedo (lo del reloj, en app.test.jsx).
@@ -38,7 +39,7 @@ const write = (ex, si, field, value) => {
 };
 const effort = (ex, si, name) => fireEvent.click(within(row(ex, si)).getByText(new RegExp(name)));
 const check = (ex, si) => fireEvent.click(row(ex, si).querySelector('.set-done-btn'));
-const doSet = (ex, si, kg, reps, how = 'Justo') => { write(ex, si, 0, kg); write(ex, si, 1, reps); effort(ex, si, how); check(ex, si); };
+const doSet = (ex, si, kg, reps, how = 'Justo') => { write(ex, si, 0, kg); write(ex, si, 1, reps); aSecond(); effort(ex, si, how); };
 
 const saved = () => JSON.parse(localStorage.getItem('iron_log_active_session'));
 const savedEx = (i) => saved().session.exercises[i];
@@ -129,40 +130,61 @@ describe('apuntar series', () => {
 
   const ok = (ex, si) => row(ex, si).querySelector('.set-done-btn');
 
-  it('dos toques: el esfuerzo da por buenos el peso y las reps propuestos, y ✓', () => {
+  it('un toque: el esfuerzo da por buenos el peso y las reps propuestos, y la serie queda hecha', () => {
     start();
-    expect(ok(0, 0).disabled).toBe(true); // sin esfuerzo no deja
+    expect(ok(0, 0)).toBeNull(); // sin ✓: no hace falta
     effort(0, 0, 'Justo');
     expect(savedEx(0).sets[0]).toEqual({ kg: '60', reps: '10', effort: 'hard' });
-    expect(ok(0, 0).disabled).toBe(false);
-    check(0, 0);
     expect(row(0, 1).classList.contains('set-active')).toBe(true);
+    expect(rest()).not.toBeNull();
+    expect(ok(0, 0).disabled).toBe(false); // hecha: se puede abrir para corregirla
   });
 
-  it('si cambia el peso o las reps, se guarda lo suyo, y el esfuerzo sigue siendo obligatorio', () => {
+  it('un doble toque no apunta también la siguiente', () => {
+    start();
+    aSecond();
+    effort(0, 0, 'Justo');
+    effort(0, 1, 'Justo');
+    expect(savedEx(0).sets[1].effort).toBeFalsy();
+    aSecond();
+    effort(0, 1, 'Justo');
+    expect(savedEx(0).sets[1].effort).toBe('hard');
+  });
+
+  it('marca el esfuerzo que toca, no el de la última vez, y en una descarga ninguno', () => {
+    const aims = (ex, si) => [...row(ex, si).querySelectorAll('.effort-btn.toca')].map(b => b.textContent);
+    const easy = [session(isoDaysAgo(7), 0, { 'Press inclinado': same(3, 60, 9, 'easy'), 'Curl polea': same(3, 20, 11, 'easy') })];
+    start({ sessions: easy, day: { name: 'Empuje', exercises: [{ ...PRESS, targetRpe: [8, 9] }, CURL] } });
+    expect(aims(0, 0)).toEqual([expect.stringMatching(/Toca.*Regular/)]);
+    aSecond(); effort(0, 0, 'Regular');
+    expect(aims(0, 1)).toEqual([expect.stringMatching(/Regular/), expect.stringMatching(/Justo/)]);
+    aSecond(); effort(0, 1, 'Justo');
+    expect(aims(0, 2)).toEqual([expect.stringMatching(/Justo/)]);
+  });
+
+  it('si cambia el peso o las reps, se guarda lo suyo, y sin esfuerzo no está hecha', () => {
     start();
     write(0, 0, 1, 8);
-    expect(ok(0, 0).disabled).toBe(true);
+    expect(row(0, 0).classList.contains('set-active')).toBe(true);
     effort(0, 0, 'Al límite');
-    expect(savedEx(0).sets[0]).toEqual({ kg: '60', reps: '8', effort: 'limit' });
-    expect(ok(0, 0).disabled).toBe(false);
+    expect(savedEx(0).sets[0]).toMatchObject({ kg: '60', reps: '8', effort: 'limit' });
   });
 
-  it('después de marcar el esfuerzo aún se puede corregir arrastrando', () => {
+  it('arrastrar el peso antes de marcar el esfuerzo', () => {
     start();
-    effort(0, 0, 'Justo');
     const cell = row(0, 0).querySelectorAll('.set-input')[0];
     fireEvent.touchStart(cell, { touches: [{ clientY: 100 }] });
     fireEvent.touchMove(cell, { touches: [{ clientY: 58 }] });
     fireEvent.touchEnd(cell);
+    effort(0, 0, 'Justo');
     expect(savedEx(0).sets[0]).toEqual({ kg: '65', reps: '10', effort: 'hard' });
-    expect(ok(0, 0).disabled).toBe(false);
   });
 
-  it('sin nada propuesto (primer día), el esfuerzo no inventa el peso: hay que ponerlo', () => {
+  it('sin nada propuesto (primer día), el esfuerzo no inventa el peso: hay que ponerlo y sale ✓', () => {
     start({ sessions: [] });
     effort(0, 0, 'Justo');
     expect(savedEx(0).sets[0]).toMatchObject({ kg: '', effort: 'hard' });
+    expect(row(0, 0).querySelectorAll('.set-input.lit')).toHaveLength(2); // señala lo que falta
     expect(ok(0, 0).disabled).toBe(true);
     write(0, 0, 0, 50);
     write(0, 0, 1, 9);
@@ -245,7 +267,7 @@ describe('corregir una serie ya marcada', () => {
     const { endAt } = saved().timer;
     fireEvent.click(row(0, 0).querySelector('.set-row'));
     expect(active()).toBe(0);
-    expect(card(0).querySelector('.fixing').textContent).toBe('Corrigiendo la serie 1');
+    expect(card(0).querySelector('.fixing').textContent).toContain('Corrigiendo la serie 1');
     write(0, 0, 1, 9);
     effort(0, 0, 'Regular');
     check(0, 0);
@@ -266,6 +288,28 @@ describe('corregir una serie ya marcada', () => {
     expect(card(0).querySelector('.live-tip')).toBeNull();
     expect(shown(0, 1)[0]).toBe('60');
     expect(savedEx(0).sets[0]).toEqual({ kg: '60', reps: '10', effort: 'hard' });
+  });
+
+  it('marcada sin querer: «Aún no la he hecho» la vacía, vuelve a tocar y quita el descanso', () => {
+    start();
+    doSet(0, 0, 60, 8, 'Al límite');
+    expect(shown(0, 1)[0]).toBe('57.5');
+    fix(0, 0);
+    click('Aún no la he hecho');
+    expect(savedEx(0).sets[0]).toMatchObject({ kg: '', reps: '', effort: null });
+    expect(active()).toBe(0);
+    expect(card(0).querySelector('.live-tip')).toBeNull();
+    expect(shown(0, 1)[0]).toBe('60');
+    expect(rest()).toBeNull();
+    expect(saved().timer).toBeFalsy();
+  });
+
+  it('solo se puede decir de la última que ha hecho', () => {
+    start();
+    doSet(0, 0, 60, 10);
+    doSet(0, 1, 60, 9);
+    fix(0, 0);
+    expect(screen.queryByRole('button', { name: 'Aún no la he hecho' })).toBeNull();
   });
 
   it('si se deja sin peso o sin esfuerzo, se queda como estaba', () => {

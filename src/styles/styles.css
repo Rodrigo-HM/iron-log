@@ -505,7 +505,8 @@ button { font-family: inherit; }
 
 .set-block.can-open { pointer-events: auto; cursor: pointer; }
 .set-block.can-open.set-completed .set-done-btn { width: 44px; height: 44px; }
-.fixing { padding: 2px 0 8px; font-size: 13px; font-weight: 700; color: var(--second); }
+.fixing { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 0 8px; font-size: 13px; font-weight: 700; color: var(--second); }
+.fixing button { min-height: 40px; padding: 0; border: 0; background: none; color: var(--text-dim); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 
 /* Cuánto va del entreno */
 .set-strip { display: flex; gap: 9px; margin: -8px 0 16px; }
@@ -539,6 +540,7 @@ button { font-family: inherit; }
   gap: 8px;
   align-items: center;
 }
+.set-row.no-check { grid-template-columns: 22px 1fr 1fr; }
 
 .set-num {
   font-size: 14px;
@@ -1219,7 +1221,16 @@ button.home-card { cursor: pointer; }
   transition: all 0.15s;
 }
 .effort-btn.active { border-color: var(--second); background: rgba(var(--second-rgb), 0.18); }
-.effort-btn.prev { border-style: dashed; border-color: var(--text-faint); }
+.effort-btn.toca { position: relative; border-color: var(--second); }
+.toca-tag {
+  position: absolute;
+  top: -9px;
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: var(--second);
+  color: var(--bg);
+  font-size: 11px;
+}
 .effort-rir { font-size: 11px; font-weight: 500; color: var(--text-dim); }
 
 /* Effort select en filas compactas */
@@ -1248,7 +1259,7 @@ button.home-card { cursor: pointer; }
 .set-effort-row {
   display: flex;
   justify-content: center;
-  padding: 6px 0 4px;
+  padding: 12px 0 4px;
 }
 
 .set-block.top-set-row .set-num {

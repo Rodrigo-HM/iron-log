@@ -166,7 +166,9 @@ Incrementos por defecto: barra +2.5kg · mancuernas +2kg · máquina +5kg
 
 Escala de esfuerzo (básicos y compuestos): 💪 Fácil · 😐 Regular · 😤 Justo · 💀 Al límite
 
-Apuntar son dos toques: marcar el esfuerzo da por buenos el peso y las reps que salen en gris (`acceptProposed`, `domain/session.js`) y enciende el ✓. Sin esfuerzo no hay ✓, salvo en las back off. Si no hay nada propuesto, no se inventa.
+Apuntar es un toque (Rodrigo, 27/12/2026): marcar el esfuerzo da por buenos el peso y las reps que salen en gris (`acceptProposed`, `domain/session.js`) y deja la serie hecha. Si no hay nada propuesto, no se inventa: señala lo que falta y sale el ✓. El ✓ queda también para las back off y para corregir. Un segundo toque antes de 0,6 s no cuenta, y «Aún no la he hecho» (al abrir la última hecha) deshace uno sin querer.
+
+En los botones va marcado con «Toca» el esfuerzo que se busca en esa serie (`aimEffort`, `domain/effort.js`), no el de la última vez.
 
 Los back offs se calculan automáticamente como % de reducción del top set según esfuerzo.
 

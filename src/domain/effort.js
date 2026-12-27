@@ -23,3 +23,17 @@ export function targetRpe(exDef) {
 
 /** ¿Se permite "Al límite" en la última serie? Sí con objetivo @9 o más (§2b). */
 export const limitOkOnLast = (exDef) => targetRpe(exDef)[0] >= 9;
+
+/**
+ * El esfuerzo que toca en la serie `si` de `n`: uno o dos de EFFORT_LEVELS. Con margen
+ * al empezar y más cerca del fallo al acabar; «Al límite», solo en la última y con
+ * objetivo @9 o más (conocimiento/reglas-entrenador.md §2b, «Esfuerzo orientativo»).
+ */
+export function aimEffort(exDef, si, n) {
+  const [lo, hi] = targetRpe(exDef);
+  const last = si >= n - 1, first = si === 0 && !last;
+  const [from, to] = exDef?.scheme === 'topback' || hi < 9 ? [lo, hi]
+    : lo < 9 ? (last ? [9, 9] : first ? [8, 8] : [8, 9])
+    : last ? [9, 10] : first ? [8, 9] : [9, 9];
+  return EFFORT_LEVELS.map(l => l.value).filter(v => EFFORT_RANK[v] + 6 >= from && EFFORT_RANK[v] + 6 <= to);
+}

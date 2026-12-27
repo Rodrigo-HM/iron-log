@@ -37,6 +37,8 @@ const change = (session, exIdx, fn) => {
 };
 
 export const setField = (session, exIdx, setIdx, field, value) => change(session, exIdx, ex => { ex.sets[setIdx][field] = value; });
+/** Marcada sin querer: la serie vuelve a estar por hacer. */
+export const clearSet = (session, exIdx, setIdx) => change(session, exIdx, ex => { Object.assign(ex.sets[setIdx], { kg: '', reps: '', effort: null }); });
 export const setNote = (session, exIdx, text) => change(session, exIdx, ex => { if (text) ex.note = text; else delete ex.note; });
 /** Se guarda aunque quede vacío: así se borran los de sesiones anteriores. */
 export const setSetup = (session, exIdx, text) => change(session, exIdx, ex => { ex.setup = text; });
