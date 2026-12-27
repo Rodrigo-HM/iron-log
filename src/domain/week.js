@@ -37,8 +37,9 @@ export const addDays = (iso, n) => {
 };
 /** El lunes de esa semana. */
 export const mondayOf = (iso) => addDays(iso, -((at(iso).getDay() + 6) % 7));
-const isDone = (s) => [s?.kg, s?.reps].every(v => v !== '' && v != null && Number.isFinite(parseFloat(String(v).replace(',', '.'))));
-const doneSets = (session) => (session.exercises ?? []).flatMap(e => (e.sets ?? []).filter(isDone).map(s => ({ ...s, groups: muscleGroups(e) })));
+/** Una serie con su peso y sus reps. */
+export const hasBoth = (s) => [s?.kg, s?.reps].every(v => v !== '' && v != null && Number.isFinite(parseFloat(String(v).replace(',', '.'))));
+const doneSets = (session) => (session.exercises ?? []).flatMap(e => (e.sets ?? []).filter(hasBoth).map(s => ({ ...s, groups: muscleGroups(e) })));
 
 function changeText(a, b, setsA, setsB) {
   if (a.kg !== b.kg) return `${fmtKg(a.kg)} → ${fmtKg(b.kg)} kg`;

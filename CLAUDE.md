@@ -38,6 +38,7 @@ src/
     live.js          avisos en directo tras cada serie; effort.js, la escala de esfuerzo
     warmup.js · recovery.js · deload.js   aproximación, poco descanso, semana de descarga
     progress.js · week.js                 pantalla de Progreso, la semana en curso (Inicio) e informe semanal
+    volume.js                             series por músculo en Progreso, con la cuenta de Rutinas (`muscleShares`); el informe semanal solo cuenta las directas
     coach.js         leer los mensajes del entrenador: series, semáforo, apartados y resumen de Inicio
     comment.js       comentario del entreno sin entrenador (mismas reglas que scripts/comentario_auto.py del repo entrenador)
     monday.js        informe del lunes sin entrenador: texto, 0-2 propuestas y el cambio de la rutina al aceptarlas (reglas-entrenador.md del repo entrenador)

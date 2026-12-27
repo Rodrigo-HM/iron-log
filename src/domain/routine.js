@@ -133,17 +133,23 @@ export function exampleRoutine(name = 'Mi rutina') {
   };
 }
 
-/** Series por músculo a la semana, de más a menos: una entera para los principales y media para los que ayudan. */
+/** Lo que suman `sets` series de un ejercicio: una entera para sus músculos principales y media para los que ayudan. */
+export function muscleShares(ex, sets) {
+  const def = musclesOf(ex);
+  const main = mainMuscles(def);
+  if (!main.length) main.push(groupOf(ex.name).split(' ')[0]);
+  if (main[0] === 'Otros') return [];
+  return [
+    ...main.map(muscle => ({ muscle, sets, helps: false })),
+    ...(def.muscles ?? []).map(muscle => ({ muscle, sets: sets / 2, helps: true })),
+  ];
+}
+
+/** Series por músculo a la semana, de más a menos. */
 export function weeklySets(days) {
   const sum = {};
-  const add = (muscle, n) => { sum[muscle] = (sum[muscle] ?? 0) + n; };
   for (const ex of days.flatMap(d => d.exercises)) {
-    const def = musclesOf(ex);
-    const main = mainMuscles(def);
-    if (!main.length) main.push(groupOf(ex.name).split(' ')[0]);
-    if (main[0] === 'Otros') continue;
-    for (const m of main) add(m, totalSets(ex));
-    for (const m of def.muscles ?? []) add(m, totalSets(ex) / 2);
+    for (const { muscle, sets } of muscleShares(ex, totalSets(ex))) sum[muscle] = (sum[muscle] ?? 0) + sets;
   }
   return Object.entries(sum).map(([muscle, sets]) => ({ muscle, sets })).sort((a, b) => b.sets - a.sets);
 }

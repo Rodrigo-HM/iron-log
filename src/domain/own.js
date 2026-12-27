@@ -68,8 +68,8 @@ function planned(ex, find) {
 
 function done(ex, find) {
   const mine = find(ex.name), other = find(ex.insteadOf), def = ex.def && planned(ex.def, find);
-  if ((!mine || (ex.name === mine.name && sameList(ex.main, mine.main))) && (!other || other.name === ex.insteadOf) && def === ex.def) return ex;
-  return { ...ex, ...(mine ? { name: mine.name, main: mine.main } : {}), ...(other ? { insteadOf: other.name } : {}), ...(def ? { def } : {}) };
+  if ((!mine || (ex.name === mine.name && sameList(ex.main, mine.main) && sameList(ex.muscles, mine.muscles))) && (!other || other.name === ex.insteadOf) && def === ex.def) return ex;
+  return { ...ex, ...(mine ? { name: mine.name, main: mine.main, muscles: mine.muscles } : {}), ...(other ? { insteadOf: other.name } : {}), ...(def ? { def } : {}) };
 }
 
 const eachExercise = (list, fn) => mapSame(list, x => {

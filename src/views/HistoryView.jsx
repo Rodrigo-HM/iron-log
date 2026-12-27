@@ -4,6 +4,7 @@ import { CorrectSession } from '../components/progress/CorrectSession';
 import { ExerciseDetail } from '../components/progress/ExerciseDetail';
 import { ExerciseRow, FormerRow } from '../components/progress/ExerciseRow';
 import { MonthCard } from '../components/progress/MonthCard';
+import { MuscleVolume } from '../components/progress/MuscleVolume';
 import { TREND, TrendTabs } from '../components/Trends';
 import { hasWords } from '../domain/exercise-library';
 import { blankSession } from '../domain/correct';
@@ -121,6 +122,7 @@ export function HistoryView({ sessions, routine, settings, start = {}, onCorrect
             onCorrect={(s, name) => setCorrecting({ session: sessions[joined.indexOf(s)], name })} // el guardado, sin nombres unidos
             onAdd={(on, i) => setCorrecting({ session: blankSession(routine.days[i], i, on), name: routine.days[i].name, isNew: true })}
           />
+          <MuscleVolume sessions={joined} routine={routine} today={today} />
           <h2>Tus ejercicios</h2>
         </>
       )}
