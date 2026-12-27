@@ -1,5 +1,6 @@
 package com.rodrigohm.ironlog.shared;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -16,7 +17,7 @@ public final class SetAction {
     public static JSONObject of(long id, String sid, JSONObject step, String kg, String reps, String effort,
                                 JSONObject next, String nextText, long now) throws JSONException {
         int rest = step.optInt("rest", 0);
-        int extra = rest > 0 ? extraRest(step, reps, effort) : 0;
+        int extra = rest > 0 && "fail".equals(effort) ? step.optInt("failRest", 0) : 0; // lo manda el móvil
         rest += extra;
         JSONObject a = new JSONObject();
         a.put("id", id);
@@ -33,7 +34,7 @@ public final class SetAction {
         a.put("endAt", rest > 0 ? now + rest * 1000L : 0);
         if (next != null) {
             // Mismo texto que extraLabel() en src/domain/live.js.
-            String why = extra > 0 ? "+" + extra + " s: al límite · " : "";
+            String why = extra > 0 ? "+" + extra + " s: fallo · " : "";
             a.put("next", new JSONObject()
                 .put("exercise", next.optString("name"))
                 .put("setText", why + next.optString("setText"))
@@ -42,18 +43,10 @@ public final class SetAction {
         return a;
     }
 
-    /**
-     * Segundos que se suman al descanso si la serie ha ido Al límite y quedan más.
-     * Los manda el móvil ("limitRest": {sec, minReps}); da igual el peso.
-     */
-    private static int extraRest(JSONObject step, String reps, String effort) {
-        JSONObject l = step.optJSONObject("limitRest");
-        if (l == null || !"limit".equals(effort)) return 0;
-        try {
-            double r = Double.parseDouble(reps.replace(',', '.'));
-            return r >= l.optInt("minReps", 99) ? l.optInt("sec", 0) : 0;
-        } catch (NumberFormatException | NullPointerException e) {
-            return 0;
-        }
+    /** ¿Es el esfuerzo que toca en esa serie? Un paso sin "aim" (descarga, app sin actualizar) no marca ninguno. */
+    public static boolean isAim(JSONObject step, String effort) {
+        JSONArray aim = step.optJSONArray("aim");
+        for (int i = 0; aim != null && i < aim.length(); i++) if (effort.equals(aim.optString(i))) return true;
+        return false;
     }
 }

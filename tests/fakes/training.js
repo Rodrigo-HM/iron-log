@@ -16,7 +16,7 @@ export const session = (date, workoutId, exercises, extra = {}) => ({
 });
 
 export const PRESS = { name: 'Press inclinado', type: 'compound', loadType: 'bar', sets: 3, reps: [8, 10], targetRpe: [8, 9], restBetweenSets: 180 };
-export const CURL = { name: 'Curl polea', type: 'iso', loadType: 'machine', stack: 'lb', sets: 3, reps: [10, 12], targetRpe: [9, 10], restBetweenSets: 90 };
+export const CURL = { name: 'Curl polea', type: 'iso', loadType: 'machine', stack: 'lb', sets: 3, reps: [10, 12], targetRpe: [9], restBetweenSets: 90 };
 export const SQUAT = { name: 'Sentadilla', type: 'compound', loadType: 'bar', sets: 3, reps: [6, 8], targetRpe: [8, 9], restBetweenSets: 180 };
 export const ROW = { name: 'Remo con barra', type: 'compound', loadType: 'bar', sets: 3, reps: [8, 10], targetRpe: [8, 9], restBetweenSets: 150 };
 

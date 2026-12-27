@@ -2044,7 +2044,8 @@ body:has(.rest-timer) :is(.spotify-mini, .spotify-mini-collapsed, .toast) { tran
 .coach-set.effort-easy { --c: #4ade80; }
 .coach-set.effort-good { --c: #60a5fa; }
 .coach-set.effort-hard { --c: var(--yellow); }
-.coach-set.effort-limit { --c: #ef4444; background: rgba(239, 68, 68, 0.12); }
+.coach-set.effort-limit { --c: #fb923c; }
+.coach-set.effort-fail { --c: #ef4444; background: rgba(239, 68, 68, 0.12); }
 .coach-set-reps { font-size: 17px; font-weight: 700; }
 .coach-set-kg { font-size: 11px; color: var(--text-dim); }
 .coach-set-effort { font-size: 11px; color: var(--c); white-space: nowrap; }
@@ -2231,8 +2232,9 @@ body:has(.rest-timer) :is(.spotify-mini, .spotify-mini-collapsed, .toast) { tran
 .effort-easy { --c: #4ade80; }
 .effort-good { --c: #60a5fa; }
 .effort-hard { --c: var(--yellow); }
-.effort-limit { --c: #ef4444; }
-.wk-legend { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--text-dim); }
+.effort-limit { --c: #fb923c; }
+.effort-fail { --c: #ef4444; }
+.wk-legend { display: grid; grid-auto-flow: column; justify-content: space-between; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--text-dim); }
 .wk-legend div { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 6px; }
 .wk-legend i { width: 9px; height: 9px; border-radius: 2px; background: var(--c); }
 .wk-legend strong { font-size: 16px; color: var(--text); }

@@ -166,7 +166,7 @@ export function weekReport(sessions, routine, refDate, { bodyWeight = 0 } = {}) 
     .sort((a, b) => b.sets - a.sets || (b.usual ?? 0) - (a.usual ?? 0));
 
   const all = inWeek.flatMap(doneSets);
-  const effort = { easy: 0, good: 0, hard: 0, limit: 0 };
+  const effort = { easy: 0, good: 0, hard: 0, limit: 0, fail: 0 };
   for (const s of all) if (s.effort in effort) effort[s.effort]++;
 
   return {

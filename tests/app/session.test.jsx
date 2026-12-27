@@ -166,8 +166,8 @@ describe('apuntar series', () => {
     start();
     write(0, 0, 1, 8);
     expect(row(0, 0).classList.contains('set-active')).toBe(true);
-    effort(0, 0, 'Al límite');
-    expect(savedEx(0).sets[0]).toMatchObject({ kg: '60', reps: '8', effort: 'limit' });
+    effort(0, 0, 'Fallo');
+    expect(savedEx(0).sets[0]).toMatchObject({ kg: '60', reps: '8', effort: 'fail' });
   });
 
   it('arrastrar el peso antes de marcar el esfuerzo', () => {
@@ -227,14 +227,14 @@ describe('apuntar series', () => {
     expect(saved().timer.exIdx).toBe(1);
   });
 
-  it('«Al límite» en el mínimo: avisa, baja el peso de las que quedan y suma 30 s', () => {
+  it('«Fallo» en el mínimo: avisa, baja el peso de las que quedan y suma 30 s', () => {
     start();
-    doSet(0, 0, 60, 8, 'Al límite');
+    doSet(0, 0, 60, 8, 'Fallo');
     expect(card(0).querySelector('.live-tip-label').textContent).toBe('AVISO · SERIE 1');
     expect(shown(0, 1)[0]).toBe('57.5');
     expect(goal(0).textContent).toContain('Ahora te quedan: 57,5 kg');
     expect(saved().timer).toMatchObject({ seconds: 210, extra: 30 });
-    expect(rest().textContent).toContain('+30 s: al límite');
+    expect(rest().textContent).toContain('+30 s: fallo');
     click('¿Por qué?');
     expect(card(0).querySelector('.live-tip-reason').textContent.length).toBeGreaterThan(20);
   });
@@ -242,7 +242,7 @@ describe('apuntar series', () => {
   it('con los avisos apagados en Ajustes, ni avisa ni suma descanso', () => {
     setOn('live', false);
     start();
-    doSet(0, 0, 60, 8, 'Al límite');
+    doSet(0, 0, 60, 8, 'Fallo');
     expect(card(0).querySelector('.live-tip')).toBeNull();
     expect(saved().timer).toMatchObject({ seconds: 180, extra: 0 });
   });
@@ -279,7 +279,7 @@ describe('corregir una serie ya marcada', () => {
 
   it('el aviso y lo que queda se calculan con lo corregido', () => {
     start();
-    doSet(0, 0, 60, 8, 'Al límite');
+    doSet(0, 0, 60, 8, 'Fallo');
     expect(shown(0, 1)[0]).toBe('57.5');
     fix(0, 0);
     write(0, 0, 1, 10);
@@ -292,7 +292,7 @@ describe('corregir una serie ya marcada', () => {
 
   it('marcada sin querer: «Aún no la he hecho» la vacía, vuelve a tocar y quita el descanso', () => {
     start();
-    doSet(0, 0, 60, 8, 'Al límite');
+    doSet(0, 0, 60, 8, 'Fallo');
     expect(shown(0, 1)[0]).toBe('57.5');
     fix(0, 0);
     click('Aún no la he hecho');
@@ -345,7 +345,7 @@ describe('corregir una serie ya marcada', () => {
 describe('el aviso, donde se mira', () => {
   it('sale encima de la serie que toca y señala el número que ha cambiado', () => {
     start();
-    doSet(0, 0, 60, 8, 'Al límite');
+    doSet(0, 0, 60, 8, 'Fallo');
     expect(row(0, 1).previousElementSibling.classList.contains('live-tip')).toBe(true);
     const lit = [...row(0, 1).querySelectorAll('.set-input')].map(x => x.classList.contains('lit'));
     expect(lit[0]).toBe(true);

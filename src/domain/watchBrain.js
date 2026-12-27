@@ -13,7 +13,8 @@
 
 import { FREE_DAY, dayOf, getExerciseHistory, getNextWorkoutDayIndex } from './workouts';
 import { computeTarget } from './target';
-import { liveAdvice, limitRest, restExtra } from './live';
+import { aimEffort } from './effort';
+import { failRest, liveAdvice, restExtra } from './live';
 import { pendingWarmup } from './warmup';
 import { deloadSetCount, deloadTarget } from './deload';
 import { nextAfterSet, buildWatchSnapshot, defOf } from './watchSteps';
@@ -103,10 +104,10 @@ function targetFor(ctx, session, i) {
 export function snapshotOf(ctx, session, { sid, startIdx, ack }) {
   const { live, warmup } = ctx.opts;
   const tipAt = live && !session.isDeload ? (i) => session.exercises[i]?.liveTip ?? null : null;
-  // Descanso extra si la serie acaba Al límite: lo suma el reloj al momento.
-  const limitRestAt = tipAt ? (i, si, kg) => {
+  // Descanso extra si la serie acaba en Fallo: lo suma el reloj al momento.
+  const failRestAt = tipAt ? (i, si) => {
     try {
-      return limitRest({ exDef: defFor(ctx, session, i), sets: session.exercises[i].sets, si, kg });
+      return failRest({ exDef: defFor(ctx, session, i), sets: session.exercises[i].sets, si });
     } catch { return null; }
   } : null;
   const warmupAt = warmup && !session.isDeload
@@ -120,7 +121,8 @@ export function snapshotOf(ctx, session, { sid, startIdx, ack }) {
     historyAt: (i) => historyFor(ctx, session, i),
     targetAt: (i) => targetFor(ctx, session, i),
     tipAt,
-    limitRestAt,
+    failRestAt,
+    aimAt: session.isDeload ? null : (i, si) => aimEffort(defFor(ctx, session, i), si, session.exercises[i].sets.length),
     warmupAt,
     startIdx,
     ack,

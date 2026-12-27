@@ -62,19 +62,20 @@ describe('aviso de atasco: qué dice', () => {
     const tired = 'En 2 de las 3 últimas dormiste mal o ibas sin energía: es eso, no cambies nada.';
     expect(says([...flat(4), [[9, 8, 8], bad], [[9, 8, 8], { checkin: { energia: 'baja' } }]])).toBe(tired);
     expect(says([...flat(4), [[9, 8, 8], bad]])).not.toBe(tired);
-    expect(says([...flat(4, {}, ['limit', 'limit', 'limit']), [[9, 8, 8], bad], [[9, 8, 8], bad]])).toBe(tired); // va antes que el esfuerzo
+    expect(says([...flat(4, {}, ['fail', 'fail', 'fail']), [[9, 8, 8], bad], [[9, 8, 8], bad]])).toBe(tired); // va antes que el esfuerzo
   });
   it('acaba por debajo de su esfuerzo objetivo las 2 últimas: apura', () => {
     const push = 'Las 2 últimas veces acabaste con reps de sobra: apura la última serie.';
     expect(says(flat(4, {}, ['easy', 'easy', 'easy']))).toBe(push);
-    expect(says(flat(4, {}, ['good', 'good', 'good']))).not.toBe(push); // Regular ya es @8, su objetivo
-    expect(target(flat(4, {}, ['good', 'good', 'good']), {}, { ...PRESS, targetRpe: [9] }).reason).toContain(push);
+    expect(says(flat(4, {}, ['good', 'good', 'good']))).toBe(push); // la última, hasta Justo
+    expect(says(flat(4, {}, ['good', 'good', 'hard']))).not.toBe(push);
+    expect(target(flat(4, {}, ['good', 'good', 'good']), {}, { ...PRESS, targetRpe: [8] }).reason).not.toContain(push); // con @8, Regular es lo que toca
   });
-  it('al límite antes de la última en 2 de las 3 últimas: guarda una en la primera', () => {
-    const save = 'En 2 de las 3 últimas llegaste al límite antes de la última: guarda una rep en la primera.';
-    expect(says([...flat(4), [[9, 9, 8], {}, ['limit', 'hard', 'hard']], [[9, 9, 8], {}, ['hard', 'limit', 'hard']]])).toBe(save);
-    expect(says(flat(4, {}, ['hard', 'hard', 'limit']))).not.toMatch(/al límite/);
-    expect(says(flat(4, {}, ['limit', 'hard', 'hard']))).toMatch(/^En 3 de las 3 últimas llegaste al límite/);
+  it('fallar antes de la última en 2 de las 3 últimas: guarda una en la primera', () => {
+    const save = 'En 2 de las 3 últimas fallaste antes de la última: para una rep antes.';
+    expect(says([...flat(4), [[9, 9, 8], {}, ['fail', 'hard', 'hard']], [[9, 9, 8], {}, ['hard', 'fail', 'hard']]])).toBe(save);
+    expect(says(flat(4, {}, ['hard', 'hard', 'fail']))).not.toMatch(/fallaste/);
+    expect(says(flat(4, {}, ['fail', 'hard', 'hard']))).toMatch(/^En 3 de las 3 últimas fallaste/);
   });
   it('si alguna serie quedó bajo el mínimo, sigue diciendo por qué pide menos en la primera', () => {
     expect(says([best, ...Array(4).fill([[10, 7, 7]])])).toBe('2 reps menos que la última vez en la 1.ª: guarda fuerzas para llegar a 8 en todas.');

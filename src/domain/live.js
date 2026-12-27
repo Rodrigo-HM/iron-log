@@ -4,19 +4,19 @@
 // e investigacion/2026-12-18-reglas-en-directo-propuesta.md, versión final).
 // Informan y sugieren: nunca cambian la rutina ni el programa.
 //
-// - "Fácil" y "Al límite" generan aviso; Regular o Justo, solo D9 y D8; sin botón, nada.
+// - "Fácil" y "Fallo" generan aviso; Regular o Justo, solo D9 y D8; sin botón, nada.
 // - Una sugerencia por serie y ninguna en la última serie prevista.
-// - D2 (objetivo @8 u @8-9) / D3 (@9 u @9-10): "Al límite" antes de la última →
-//   desde el 22/12/2026 (objetivo en directo, idea de Rodrigo): en la siguiente se
+// - D2 (objetivo @8 u @8-9) / D3 (@9): "Fallo" antes de la última → en la siguiente se
 //   espera 1 rep menos. Si sigue en el rango, mismo peso con 1 rep menos; si se
-//   sale (r <= mínimo) o es el segundo "Al límite", bajar un salto.
+//   sale (r <= mínimo) o es el segundo "Fallo", bajar un salto. Hasta el 27/12/2026
+//   saltaba ya con 0 en reserva ("Al límite"), que ahora es Justo.
 //   Con un peso recién subido o un salto de más del 10 %, los umbrales de antes:
 //   bajar solo con 2 (D2) o 3 (D3) o más reps por debajo del mínimo. Dos veces en
 //   el tope del rango no baja: el peso está bien.
 //   Volver al peso del objetivo si se pasó.
 // - Tras una bajada, "Fácil" → volver al peso de antes (D4-vuelve).
 // - D9 (desde el 20/12/2026): Regular o Justo antes de la última y 2 (objetivo
-//   @8 u @8-9) o 3 (@9 u @9-10) o más reps por debajo del mínimo → bajar un salto
+//   @8 u @8-9) o 3 (@9) o más reps por debajo del mínimo → bajar un salto
 //   (o volver al peso del objetivo si llevaba más). Desde el 22/12/2026, también
 //   Justo con 1 por debajo si el peso ya estaba dominado.
 // - D8: primera serie con el peso del objetivo 2 o más reps por debajo de la
@@ -32,7 +32,10 @@ import { EFFORT_RANK, targetRpe } from './effort';
 import { workingSets, weightStep, snapKg, fmtKg } from './target';
 
 const GAP_DAYS = 14;
-const LIMIT_REST = 30; // segundos de más tras una serie Al límite
+const FAIL_REST = 30; // segundos de más tras una serie al fallo
+
+// «Al límite» (lo de antes y el reloj sin actualizar) es un Justo; ver effort.js.
+const effortOf = (s) => (s?.effort === 'limit' ? 'hard' : s?.effort);
 
 const num = (v) => {
   if (v === '' || v === null || v === undefined) return null;
@@ -98,7 +101,7 @@ const canReturn = (exDef, w, r, up, lo) => isWeighted(exDef) || (w / up) * (EPLE
 export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = null, from = null, today = new Date().toISOString().slice(0, 10) }) {
   if (!exDef || exDef.scheme === 'topback') return null;
   const s = sets?.[si];
-  const w = num(s?.kg), r = num(s?.reps), e = s?.effort;
+  const w = num(s?.kg), r = num(s?.reps), e = effortOf(s);
   if (w === null || r === null) return null;
   const n = sets.length; // las de hoy: puede haber añadido o quitado series
   const isLast = si >= n - 1;
@@ -112,18 +115,18 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
   const bigStep = !isWeighted(exDef) && !!step && step > 0.101 * w;
   const dropped = sets.slice(0, si + 1).some(x => x?.live);
   const over = ref !== null && w > ref;
-  const cap = r + (e === 'good' ? 2 : e === 'hard' ? 1 : 0); // reps hechas + las que quedaban
+  const cap = r + (e === 'good' ? 2 : e === 'hard' ? 1 : 0); // reps hechas + las que quedaban (Justo, 1 como mucho: así solo baja un salto)
   const lower = dropKg(exDef, history, w, step, cap, lo);
   const canDrop = lower !== null || !step; // con lastre 0 no hay de dónde bajar
   // Umbral estricto: peso ya dominado, salto razonable y sin haber bajado ya hoy.
   const fresh = !isDominated(history, dayIndex, w, lo, exDef.sets ?? n, today);
   const strict = !!step && !bigStep && !dropped && !fresh;
 
-  // ── D2 / D3: "Al límite" antes de la última ──
-  let limitTip = null;
-  if (e === 'limit' && !isLast) {
+  // ── D2 / D3: "Fallo" antes de la última ──
+  let failTip = null;
+  if (e === 'fail' && !isLast) {
     const below = groupA ? 2 : 3;
-    const again = r < hi && sets.slice(0, si).some(x => x?.effort === 'limit' && num(x.kg) === w);
+    const again = r < hi && sets.slice(0, si).some(x => x?.effort === 'fail' && num(x.kg) === w);
     if (!over && canDrop && (r <= lo - below || (strict && (r <= lo || again)))) {
       const kg = lower;
       const reps = dropReps(exDef, w, kg, r, cap, lo, hi);
@@ -137,15 +140,15 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
           ? `Baja a ${fmtKg(kg)} kg: ${reps} reps en la siguiente, parando en Justo.${cold}`
           : `Baja al peso anterior de la máquina: ${reps} reps en la siguiente, parando en Justo.`,
         short: kg !== null ? `Baja a ${fmtKg(kg)} kg · para en Justo` : 'Baja un peso · para en Justo',
-        why: `Al límite antes de la última y ${motive}. Ir al fallo pronto cuesta reps en las siguientes sin más músculo [EVIDENCIA moderada]. Bajar el peso o dejar caer las reps da un músculo parecido [EVIDENCIA débil-moderada]: se baja para seguir en tu rango. No cuenta para la próxima vez. Umbral provisional [OPINIÓN].`,
+        why: `Fallo antes de la última y ${motive}. Fallar pronto cuesta reps en las siguientes sin más músculo [EVIDENCIA moderada]. Bajar el peso o dejar caer las reps da un músculo parecido [EVIDENCIA débil-moderada]: se baja para seguir en tu rango. No cuenta para la próxima vez. Umbral provisional [OPINIÓN].`,
       };
     }
     if (over) {
-      limitTip = {
+      failTip = {
         code: groupA ? 'D2-vuelve' : 'D3-vuelve', at, drop: false, kg: ref,
         text: `Vuelve a ${fmtKg(ref)} kg (el objetivo) y para en Justo hasta la última.`,
         short: `Vuelve a ${fmtKg(ref)} kg · para en Justo`,
-        why: `Esta serie llevaba más peso que el objetivo (${fmtKg(ref)} kg) y fue Al límite. El resto, con el peso de trabajo [OPINIÓN].`,
+        why: `Esta serie llevaba más peso que el objetivo (${fmtKg(ref)} kg) y fallaste. El resto, con el peso de trabajo [OPINIÓN].`,
       };
     } else {
       const max = Math.max(1, r - 1);
@@ -156,19 +159,19 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
           : fresh && !dropped && step ? ` Peso recién subido: tienes margen para llegar a ${lo}.`
           : ` Aunque te quedes por debajo de ${lo}.`)
         : '';
-      const whyReps = 'Tras una serie al límite sueles perder 1 rep en la siguiente [OPINIÓN sobre EVIDENCIA y 5 casos tuyos].';
-      limitTip = groupA
+      const whyReps = 'Tras fallar sueles perder al menos 1 rep en la siguiente [OPINIÓN sobre EVIDENCIA y 6 casos tuyos].';
+      failTip = groupA
         ? {
             code: 'D2', at, drop: false, kg: w, reps: max,
             text: `Mismo peso: ${next} reps en la siguiente, parando en Justo.${out}`,
             short: 'Mismo peso · para en Justo',
-            why: `En los principales (objetivo @8-9) el fallo antes de la última quita reps en las siguientes sin más músculo [EVIDENCIA moderada]; más descanso conserva reps [EVIDENCIA débil + CONSENSO]. ${whyReps}`,
+            why: `Fallar antes de la última quita reps en las siguientes sin más músculo [EVIDENCIA moderada]; más descanso conserva reps [EVIDENCIA débil + CONSENSO]. ${whyReps}`,
           }
         : {
             code: 'D3', at, drop: false, kg: w, reps: max,
-            text: `Mismo peso: ${next} reps en la siguiente, parando en Justo.${si + 1 === n - 1 ? ' Es la última: Al límite también vale.' : ' En la última, Al límite vale.'}${out}`,
+            text: `Mismo peso: ${next} reps en la siguiente, parando en Justo.${out}`,
             short: 'Mismo peso · para en Justo',
-            why: `Objetivo @9-10: Al límite solo en la última serie (§2b). Fallar antes resta reps en las siguientes [EVIDENCIA moderada]. ${whyReps}`,
+            why: `Fallar antes de la última resta reps en las siguientes [EVIDENCIA moderada]. ${whyReps}`,
           };
     }
   }
@@ -176,7 +179,6 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
   // ── D9: Regular o Justo muy por debajo del mínimo ──
   if ((e === 'good' || e === 'hard') && !isLast) {
     const below = groupA ? 2 : 3;
-    // Justo por debajo del mínimo = la misma capacidad que Al límite en el mínimo.
     if ((over || canDrop) && (r <= lo - below || (strict && !over && e === 'hard' && r < lo))) {
       const back = over;
       const kg = back ? ref : lower;
@@ -185,7 +187,7 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
         text: back ? `Vuelve a ${fmtKg(kg)} kg (el objetivo): con este peso hoy no llegas a ${lo}.`
           : `${kg !== null ? `Baja a ${fmtKg(kg)} kg` : 'Baja al peso anterior de la máquina'}: ${dropReps(exDef, w, kg, r, cap, lo, hi)} reps en la siguiente. Con este peso te quedas por debajo de ${lo}.`,
         short: kg !== null ? `${back ? 'Vuelve' : 'Baja'} a ${fmtKg(kg)} kg` : 'Baja un peso',
-        why: `${e === 'good' ? 'Regular' : 'Justo'} deja ${e === 'good' ? '2' : '1'} en reserva: ${cap < lo ? 'ni apurando llegarías' : 'solo yendo al fallo llegarías'} al mínimo (${lo}). Con un peso que te deje entrar en el rango cerca del fallo, la hipertrofia es parecida [EVIDENCIA débil-moderada: cargas distintas dan un músculo parecido cerca del fallo]. Umbral provisional, el mismo que con Al límite [OPINIÓN].`,
+        why: `${e === 'good' ? 'Regular deja 2' : 'Justo deja 1 o ninguna'} en reserva: ${cap < lo ? 'ni apurando llegarías' : 'solo sin dejarte ninguna llegarías'} al mínimo (${lo}). Con un peso que te deje entrar en el rango cerca del fallo, la hipertrofia es parecida [EVIDENCIA débil-moderada: cargas distintas dan un músculo parecido cerca del fallo]. Umbral provisional, el mismo que con Fallo [OPINIÓN].`,
       };
     }
   }
@@ -211,10 +213,10 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
       }
     }
   }
-  // Al límite: manda el aviso de mantener y, si toca, la nota del día flojo.
-  if (limitTip) {
-    if (d8) return { ...limitTip, text: `${limitTip.text} Hoy rindes menos que la última vez (${r} frente a ${d8.repsLast}): sin buscar récord.`, why: `${limitTip.why} ${d8.why}` };
-    return limitTip;
+  // Fallo: manda el aviso de mantener y, si toca, la nota del día flojo.
+  if (failTip) {
+    if (d8) return { ...failTip, text: `${failTip.text} Hoy rindes menos que la última vez (${r} frente a ${d8.repsLast}): sin buscar récord.`, why: `${failTip.why} ${d8.why}` };
+    return failTip;
   }
   if (d8) { const { repsLast, ...tip } = d8; return tip; }
 
@@ -268,23 +270,22 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
 
 /**
  * Segundos que la app suma sola al descanso tras ese aviso: 30 siempre que la serie
- * acabe Al límite y queden más (D2*, D3*), también si toca bajar el peso y en los
- * de objetivo @9 (desde el 23/12/2026, lo decidió Rodrigo; antes solo D2).
+ * acabe en Fallo y queden más (D2*, D3*), también si toca bajar el peso y en los
+ * de objetivo @9 (lo decidió Rodrigo). Hasta el 27/12/2026 también con 0 en reserva.
  */
-export const restExtra = (tip) => (/^D[23](-|$)/.test(tip?.code ?? '') ? LIMIT_REST : 0);
+export const restExtra = (tip) => (/^D[23](-|$)/.test(tip?.code ?? '') ? FAIL_REST : 0);
 
 /** Texto corto del descanso alargado (notificación y reloj; el mismo en Store.java). */
-export const extraLabel = (sec) => (sec > 0 ? `+${sec} s: al límite` : '');
+export const extraLabel = (sec) => (sec > 0 ? `+${sec} s: fallo` : '');
 
 /**
  * Para que el reloj sume los segundos él solo, sin esperar al móvil: cuántos si la
- * serie `si` acaba Al límite. Null si es la última o el ejercicio no lleva avisos.
- * Da igual el peso y las reps; `kg` y `minReps` son para la app del reloj de antes
- * del 23/12/2026, que solo suma con ese peso (con otro, lo hace el móvil).
+ * serie `si` acaba en Fallo. Null si es la última o el ejercicio no lleva avisos.
+ * El reloj sin actualizar no lo lee: su «Al límite» es un Justo y no suma nada.
  */
-export function limitRest({ exDef, sets, si, kg }) {
+export function failRest({ exDef, sets, si }) {
   if (!exDef || exDef.scheme === 'topback' || si >= sets.length - 1) return null;
-  return { sec: LIMIT_REST, kg: String(num(kg) ?? ''), minReps: 0 };
+  return FAIL_REST;
 }
 
 /**
@@ -292,7 +293,7 @@ export function limitRest({ exDef, sets, si, kg }) {
  * Lo usan la pantalla, la notificación del descanso y el reloj, para que digan lo mismo.
  *   base: el del día (target.sets[si]); prevReps: las de la última vez, si no hay objetivo;
  *   tip: aviso vigente (exercise.liveTip); sets: las de hoy.
- * Última serie hecha con ese peso: Al límite → como mucho 1 menos; Justo → como mucho
+ * Última serie hecha con ese peso: Fallo → como mucho 1 menos; Justo → como mucho
  * las mismas; Regular → como mucho 1 más; Fácil → al menos 1 más.
  */
 export function liveGoal({ exDef, base, prevReps = '', tip, sets, si, live = true }) {
@@ -312,8 +313,8 @@ export function liveGoal({ exDef, base, prevReps = '', tip, sets, si, live = tru
   if (reps === null) return { kg, reps: '' };
   if (r !== null && w !== null && num(kg) === w) {
     const [lo] = exDef?.reps ?? [8, 10];
-    const e = sets[k].effort;
-    if (e === 'limit') reps = Math.min(reps, Math.max(1, r - 1));
+    const e = effortOf(sets[k]);
+    if (e === 'fail') reps = Math.min(reps, Math.max(1, r - 1));
     else if (e === 'hard') reps = Math.min(reps, r);
     else if (e === 'good') reps = Math.min(reps, r + 1);
     else if (e === 'easy') reps = Math.max(reps, r + 1, lo);

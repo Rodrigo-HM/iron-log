@@ -92,12 +92,12 @@
             android:layout_weight="1"
             android:text="Justo" />
         <TextView
-            android:id="@+id/notif_limit"
+            android:id="@+id/notif_fail"
             style="@style/NotifButton"
             android:layout_width="0dp"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:text="Al límite" />
+            android:text="Fallo" />
     </LinearLayout>
 
     <TextView

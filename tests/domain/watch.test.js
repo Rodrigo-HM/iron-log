@@ -100,8 +100,8 @@ describe('ejercicio cambiado en el móvil', () => {
 });
 
 describe('ajustes en directo', () => {
-  it('«Al límite» en el mínimo baja el peso de las que quedan, también con la app cerrada', () => {
-    const actions = [start(0), set(0, T + 1, 0, 60, 8, 'limit')];
+  it('«Fallo» en el mínimo baja el peso de las que quedan, también con la app cerrada', () => {
+    const actions = [start(0), set(0, T + 1, 0, 60, 8, 'fail')];
     const { snapshot } = runClosed(menu().brain, actions);
     expect(snapshot.steps[0]).toMatchObject({ set: 1, kg: '57.5' });
     expect(snapshot).toMatchObject({ done: 1, ack: T + 1 });
@@ -109,7 +109,7 @@ describe('ajustes en directo', () => {
   });
   it('las series con el peso bajado se marcan y suma 30 s de descanso', () => {
     const s = buildEmptySession(ROUTINE.days[0], 0);
-    Object.assign(s.exercises[0].sets[0], { kg: '60', reps: '8', effort: 'limit' });
+    Object.assign(s.exercises[0].sets[0], { kg: '60', reps: '8', effort: 'fail' });
     const first = applyTip(ctx(), s, 0, 0);
     expect(first.extra).toBe(30);
     Object.assign(first.session.exercises[0].sets[1], { kg: '57.5', reps: '8', effort: 'hard' });
@@ -117,7 +117,7 @@ describe('ajustes en directo', () => {
   });
   it('al corregir una serie, los avisos se rehacen desde el principio', () => {
     const s = buildEmptySession(ROUTINE.days[0], 0);
-    Object.assign(s.exercises[0].sets[0], { kg: '60', reps: '8', effort: 'limit' });
+    Object.assign(s.exercises[0].sets[0], { kg: '60', reps: '8', effort: 'fail' });
     let now = applyTip(ctx(), s, 0, 0).session;
     Object.assign(now.exercises[0].sets[1], { kg: '57.5', reps: '8', effort: 'hard' });
     now = applyTip(ctx(), now, 0, 1).session;
@@ -130,7 +130,7 @@ describe('ajustes en directo', () => {
   });
   it('apagados o en descarga, nada', () => {
     const s = buildEmptySession(ROUTINE.days[0], 0);
-    Object.assign(s.exercises[0].sets[0], { kg: '60', reps: '8', effort: 'limit' });
+    Object.assign(s.exercises[0].sets[0], { kg: '60', reps: '8', effort: 'fail' });
     expect(applyTip({ ...ctx(), opts: { ...opts, live: false } }, s, 0, 0)).toEqual({ session: null, extra: 0 });
     expect(applyTip(ctx(), { ...s, isDeload: true }, 0, 0)).toEqual({ session: null, extra: 0 });
   });

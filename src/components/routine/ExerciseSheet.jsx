@@ -3,13 +3,16 @@ import { restOf, setCount, setScheme, swapExercise, topRestOf, withOption, withS
 import { isFixed } from '../../domain/own';
 import { EXERCISE_LIBRARY, mainMuscles, MUSCLES } from '../../domain/exercise-library';
 import { groupOf } from '../../domain/week';
+import { targetRpe } from '../../domain/effort';
 import { Sheet } from '../Sheet';
 import { Group, Row, SwitchRow } from '../settings/fields';
 import { ExercisePicker } from './ExercisePicker';
 import { EXERCISE_TYPES, LOAD_TYPES, OwnExercise } from './OwnExercise';
 import { NumberField, OptionalNumberField, RangeField, RestField } from './fields';
 
-const EFFORTS = ['8', '8-9', '9', '9-10'];
+const EFFORTS = { 8: 'Regular en todas', '8-9': 'De Regular a Justo', 9: 'Justo desde la segunda' };
+/** El de la rutina en esas tres opciones: «9-10», de antes, es lo mismo que «9». */
+const effortOf = (ex) => { const [lo, hi] = targetRpe(ex); return hi < 9 ? '8' : lo < 9 ? '8-9' : '9'; };
 const INCREMENTS = { bar: '2,5', dumbbell: '2', machine: 'auto' };
 
 function Select({ label, hint, value, options, onChange }) {
@@ -40,7 +43,7 @@ const ownStart = ({ name, type, loadType, main, muscles }) => ({
 /** Lo que no se toca casi nunca. Con lo que tenga puesto, para verlo sin abrirlo. */
 function moreHint(ex) {
   const on = [
-    ex.supersetNext && 'superserie', ex.scheme === 'topback' && 'serie principal', ex.targetRpe && `esfuerzo @${ex.targetRpe.join('-')}`,
+    ex.supersetNext && 'superserie', ex.scheme === 'topback' && 'serie principal', ex.targetRpe && `esfuerzo: ${EFFORTS[effortOf(ex)].toLowerCase()}`,
     ex.increment && `salto de ${String(ex.increment).replace('.', ',')} kg`, ex.stack === 'lb' && 'pila en libras',
   ].filter(Boolean).join(' · ');
   return on ? on[0].toUpperCase() + on.slice(1) : `Superserie, ${ex.type === 'basic' ? 'serie principal, ' : ''}esfuerzo y salto de peso`;
@@ -94,9 +97,9 @@ export function ExerciseSheet({ ex, onChange, onRemove, onClose }) {
               <SwitchRow label="Serie principal y back offs" hint="Una serie pesada primero y las demás con menos peso" on={topback} onClick={() => onChange(setScheme(ex, topback ? null : 'topback'))} />
             )}
             <Select
-              label="Esfuerzo objetivo" hint="Con @8-9, ninguna serie «Al límite»; con @9 o más, «Al límite» vale en la última."
-              value={ex.targetRpe?.join('-') ?? ''}
-              options={{ '': `Auto (${ex.type === 'iso' ? '@9-10' : '@8-9'})`, ...Object.fromEntries(EFFORTS.map(e => [e, `@${e}`])) }}
+              label="Esfuerzo objetivo" hint="Lo que marca «Toca» en cada serie."
+              value={ex.targetRpe ? effortOf(ex) : ''}
+              options={{ '': `Auto: ${EFFORTS[effortOf({ ...ex, targetRpe: undefined })].toLowerCase()}`, ...EFFORTS }}
               onChange={v => option('targetRpe', v && v.split('-').map(Number))}
             />
             <label className="line">

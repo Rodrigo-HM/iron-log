@@ -5,7 +5,7 @@ import {
   addForgotten, copyLastSet, deleteInfo, draftOf, fixedSession, isChanged, nextChanges, otherWithKg,
   removeExercise, removeSetAt, renameExercise, setChanged, setKgEverywhere,
 } from '../../domain/correct';
-import { EFFORT_LEVELS } from '../../domain/effort';
+import { EFFORT_LEVELS, effortLabel } from '../../domain/effort';
 import { kgMover } from '../../domain/machine';
 import { setField, setNote } from '../../domain/session';
 import { alternatives } from '../../domain/swap';
@@ -22,7 +22,7 @@ import { NoteField } from '../session/Notes';
 import { SetRow } from '../session/SetRow';
 import { shortDate } from './dates';
 
-const effortOf = (set) => EFFORT_LEVELS.find(l => l.value === set.effort)?.label;
+const effortOf = (set) => EFFORT_LEVELS.find(l => l.value === set.effort)?.label ?? effortLabel(set.effort);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Un entreno ya guardado, para corregirlo o borrarlo, o uno que no se apuntó (`isNew`). `onDelete` devuelve si lo ha podido borrar. */

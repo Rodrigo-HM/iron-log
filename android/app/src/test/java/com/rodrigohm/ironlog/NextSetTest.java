@@ -188,13 +188,23 @@ public class NextSetTest {
     }
 
     @Test
-    public void alLimiteSumaDescanso() throws Exception {
-        JSONObject s = step(0, 0, "Remo", "60", "10", 120).put("limitRest", new JSONObject().put("sec", 30).put("minReps", 8));
+    public void marcaElEsfuerzoQueToca() throws Exception {
+        left(step(0, 0, "Remo", "60", "10", 120).put("aim", new JSONArray().put("good").put("hard")));
+        View v = open();
+        assertEquals("Justo, es lo que toca", String.valueOf(v.findViewById(R.id.notif_hard).getContentDescription()));
+        assertEquals("Regular, es lo que toca", String.valueOf(v.findViewById(R.id.notif_good).getContentDescription()));
+        assertNull(v.findViewById(R.id.notif_easy).getContentDescription());
+        assertNull(v.findViewById(R.id.notif_fail).getContentDescription());
+    }
+
+    @Test
+    public void fallarSumaDescanso() throws Exception {
+        JSONObject s = step(0, 0, "Remo", "60", "10", 120).put("failRest", 30);
         left(s, step(0, 1, "Remo", "60", "10", 120));
-        tap(R.id.notif_limit);
+        tap(R.id.notif_fail);
         assertEquals(150, last().optInt("rest"));
         assertEquals(30, last().optInt("extra"));
-        assertEquals("+30 s: al límite · Serie 2 de 4", text(R.id.notif_set));
+        assertEquals("+30 s: fallo · Serie 2 de 4", text(R.id.notif_set));
     }
 
     @Test
@@ -289,7 +299,7 @@ public class NextSetTest {
         left(step(1, 1, "Sentadilla hack", "82.5", "10", 180), step(1, 2, "Sentadilla hack", "82.5", "9", 180));
         shot("toca", false);
         shot("toca-plegada", true);
-        left(step(1, 1, "Elevaciones laterales en polea", "82.5", "10", 180).put("info", "Última al límite: hoy, 1 rep menos en las que quedan"));
+        left(step(1, 1, "Elevaciones laterales en polea", "82.5", "10", 180).put("info", "Fallaste: hoy, 1 rep menos en las que quedan"));
         shot("toca-aviso", false);
         RuntimeEnvironment.setFontScale(1.3f);
         shot("toca-letra-grande", false);
