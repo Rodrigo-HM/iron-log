@@ -11,7 +11,7 @@ import { setField, setNote } from '../../domain/session';
 import { alternatives } from '../../domain/swap';
 import { fmtKg } from '../../domain/target';
 import { setLabel } from '../../domain/watchSteps';
-import { getExerciseHistory } from '../../domain/workouts';
+import { dayOf, getExerciseHistory } from '../../domain/workouts';
 import { useBack } from '../../hooks/useBack';
 import { ask } from '../ask';
 import { ConfirmModal } from '../ConfirmModal';
@@ -34,7 +34,7 @@ export function CorrectSession({ session, name, isNew, sessions: now, routine, p
   const [noting, setNoting] = useState(null); // ejercicio al que se le escribe una nota nueva
   const [deleting, setDeleting] = useState(false);
   const days = routine?.days ?? [];
-  const day = days[session.workoutId];
+  const day = dayOf(days, session.workoutId);
   const history = useMemo(() => sessions.filter(s => s !== session), [sessions, session]);
 
   const changed = isChanged(draft, session);

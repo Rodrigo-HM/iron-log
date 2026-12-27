@@ -295,9 +295,21 @@ export const DEFAULT_INCREMENT = {
 };
 
 // Devuelve el índice del día siguiente (0-based)
+/**
+ * Entreno libre: sin seguir la rutina. Va en el sitio del número de día, así que
+ * es un entero que ninguna rutina alcanza: el reloj, el Club y la base de datos lo leen como tal.
+ */
+export const FREE_DAY = 99;
+const FREE = { name: 'Entreno libre', focus: 'Sin seguir la rutina', exercises: [] };
+export const isFree = (session) => session.workoutId === FREE_DAY;
+/** El día que se entrena: uno de la rutina o el libre. */
+export const dayOf = (days, i) => (i === FREE_DAY ? FREE : days?.[i]);
+/** En otro gimnasio el mismo peso no es lo mismo: los libres solo valen de referencia si no hay otra cosa. */
+export const routineOnly = (list) => (list.every(isFree) ? list : list.filter(x => !isFree(x)));
+
 export function getNextWorkoutDayIndex(sessions, totalDays) {
-  if (!sessions || sessions.length === 0 || !totalDays) return 0;
-  const sorted = [...sessions].sort((a, b) => b.date.localeCompare(a.date));
+  const sorted = (sessions ?? []).filter(s => !isFree(s)).sort((a, b) => b.date.localeCompare(a.date));
+  if (!sorted.length || !totalDays) return 0;
   const lastDayIndex = sorted[0].workoutId; // workoutId almacena el dayIndex
   if (lastDayIndex === null || lastDayIndex === undefined) return 0;
   return (lastDayIndex + 1) % totalDays;
@@ -327,5 +339,5 @@ export function getExerciseHistory(sessions, exerciseName, { includeDeloads = fa
       }
     }
   }
-  return history.sort((a, b) => b.date.localeCompare(a.date));
+  return routineOnly(history).sort((a, b) => b.date.localeCompare(a.date));
 }

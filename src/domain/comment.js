@@ -13,7 +13,7 @@ import { muscleOf, shortRest } from './recovery';
 import { computeTarget, fmtKg, snapKg, weightStep, workingSets } from './target';
 import { muscleGroups } from './week';
 import { bestRecord } from './record';
-import { getExerciseHistory } from './workouts';
+import { dayOf, getExerciseHistory, isFree } from './workouts';
 
 const NOISE = 2;        // reps de diferencia en total: menos es ruido (§2c)
 const BIG_DROP = 0.08;  // bajar el peso más de un 8 % respecto a la última vez
@@ -211,6 +211,7 @@ const defOfDone = (ex, day) => ex.def ?? day?.exercises?.find(d => d.name === ex
  * `sessions`: todos los guardados; `days`: los de la rutina activa.
  */
 export function sessionComment(session, { sessions = [], days: routineDays = [], phase = null } = {}) {
+  const free = isFree(session); // no se compara con los de la rutina
   const planned = routineDays[session.workoutId];
   const day = planned?.exercises?.some(d => session.exercises.some(e => e.name === d.name)) ? planned : null;
   const past = sessions.filter(s => s.date < session.date);
@@ -220,7 +221,7 @@ export function sessionComment(session, { sessions = [], days: routineDays = [],
     const ss = doneSets(ex.sets);
     if (!ss.length || ex.cut) return null; // dejado con menos de la mitad: no hay nada que comparar
     const before = getExerciseHistory(past, ex.name).filter(h => doneSets(h.sets).length);
-    const prev = before.find(h => h.workoutId === session.workoutId) ?? before[0] ?? null;
+    const prev = free ? null : before.find(h => h.workoutId === session.workoutId) ?? before[0] ?? null;
     const def = defOfDone(ex, day);
     const history = [{ date: session.date, workoutId: session.workoutId, sets: ex.sets, checkin: session.checkin }, ...before];
     const { w } = work(ex.sets), { step } = weightStep(def, history);
@@ -239,7 +240,7 @@ export function sessionComment(session, { sessions = [], days: routineDays = [],
   }).filter(Boolean);
   if (!exs.length) return null;
 
-  const say = (title, lines) => ({ title: `${day?.name ?? 'Entreno'}: ${title}`, body: lines.filter(Boolean).join('\n\n') });
+  const say = (title, lines) => ({ title: `${(free ? dayOf([], session.workoutId) : day)?.name ?? 'Entreno'}: ${title}`, body: lines.filter(Boolean).join('\n\n') });
 
   const pain = pains(session, ck);
   if (pain.length) {
@@ -282,10 +283,10 @@ export function sessionComment(session, { sessions = [], days: routineDays = [],
   good = good.filter(g => !picked.some(f => f.type === 'start' && f.e.name === g.name)).slice(0, 3);
   const early = picked.filter(f => f.type === 'limit');
   early.slice(1).forEach(f => { f.text = f.text.replace(GOOD_WEIGHT, ''); }); // la explicación, una sola vez
-  const first = !exs.some(e => e.prev);
+  const first = !free && !exs.some(e => e.prev);
   const goodTitle = good.length && (!top || (['end', 'margin', 'raised'].includes(top.type) && early.length < 2));
   const rest = goodTitle ? good.slice(1) : good;
-  const flat = !good.length && !first && picked.length && picked.every(f => ['end', 'margin', 'limit'].includes(f.type));
+  const flat = !free && !good.length && !first && picked.length && picked.every(f => ['end', 'margin', 'limit'].includes(f.type));
   const sources = [...new Set(picked.flatMap(f => SOURCES[f.type]))].sort((a, b) => (a === OWN) - (b === OWN) || (a < b ? -1 : 1));
 
   const title = goodTitle ? goodLine(good.slice(0, 1))

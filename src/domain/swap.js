@@ -156,6 +156,18 @@ export function alternatives(name, { sessions, exclude }) {
   return { done, similar };
 }
 
+/** Todos los que ha hecho: [{ ex, last }], del entreno más reciente al más antiguo y en el orden en que los hizo. `own`: los propios. */
+export function doneExercises(sessions, { exclude = [], own = [] } = {}) {
+  const types = new Map();
+  for (const { name, type } of [...(sessions ?? [])].sort((a, b) => b.date.localeCompare(a.date)).flatMap(s => s.exercises ?? [])) {
+    if (!types.has(name) && !exclude.includes(name)) types.set(name, type);
+  }
+  return [...types].map(([name, type]) => ({
+    ex: [...own, ...EXERCISE_LIBRARY].find(e => e.name === name) ?? { name, type },
+    last: lastSummary(getExerciseHistory(sessions, name)[0], ' kg'),
+  })).filter(x => x.last);
+}
+
 // ─── Al terminar: solo hoy o siempre ─────────────────────────────────────
 
 /** Lo cambiado o añadido que ha hecho: [{ def, insteadOf? }]. */

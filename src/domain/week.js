@@ -7,7 +7,7 @@
 
 import { fmtKg, workingSets } from './target';
 import { sessionChanges, verdict } from './progress';
-import { getNextWorkoutDayIndex } from './workouts';
+import { dayOf, getNextWorkoutDayIndex } from './workouts';
 
 const GROUPS = [
   [/laterales/i, 'Hombro lateral'],
@@ -50,7 +50,7 @@ function changeText(a, b, setsA, setsB) {
   return d === 0 ? 'mismas reps' : `${d > 0 ? '+' : '−'}${Math.abs(d)} ${Math.abs(d) === 1 ? 'rep' : 'reps'}`;
 }
 
-const nameIn = (routine) => (s) => routine?.days?.[s.workoutId]?.name ?? 'Entreno';
+const nameIn = (routine) => (s) => dayOf(routine?.days, s.workoutId)?.name ?? 'Entreno';
 
 /**
  * La semana en curso, para Inicio: los nombres de lo entrenado cada día, cuántos

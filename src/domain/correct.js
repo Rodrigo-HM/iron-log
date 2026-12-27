@@ -5,7 +5,7 @@
 import { exerciseDef } from './swap';
 import { computeTarget } from './target';
 import { buildEmptySession } from './watchBrain';
-import { getExerciseHistory, getNextWorkoutDayIndex } from './workouts';
+import { getExerciseHistory, getNextWorkoutDayIndex, isFree } from './workouts';
 
 const copy = (x) => JSON.parse(JSON.stringify(x));
 const without = (obj, ...keys) => Object.fromEntries(Object.entries(obj).filter(([k]) => !keys.includes(k)));
@@ -92,7 +92,7 @@ export function nextChanges(draft, original, { sessions, day, phase, today }) {
 export function deleteInfo(session, sessions, days = []) {
   const rest = sessions.filter(s => s !== session);
   const same = rest.filter(s => s.workoutId === session.workoutId && !s.isDeload).map(s => s.date).sort();
-  const latest = !session.isDeload && !same.some(d => d > session.date);
+  const latest = !session.isDeload && !isFree(session) && !same.some(d => d > session.date);
   const [now, then] = [sessions, rest].map(list => getNextWorkoutDayIndex(list, days.length));
   return {
     sets: session.exercises.reduce((n, ex) => n + ex.sets.length, 0),

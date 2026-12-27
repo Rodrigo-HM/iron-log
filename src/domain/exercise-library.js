@@ -131,10 +131,10 @@ export const plain = (text) => (text ?? '').normalize('NFD').replace(/[\u0300-\u
 /** Si `text` tiene todas las palabras de `query`, en cualquier orden y sin mirar tildes. */
 export const hasWords = (query, text) => plain(query).split(/\s+/).every(w => plain(text).includes(w));
 
-/** Los que tienen todas las palabras en el nombre o en el músculo, en cualquier orden. `own`: los propios. */
-export function searchExercises(query, own = []) {
+/** Los que tienen todas las palabras en el nombre o en el músculo, en cualquier orden. `own`: los propios. `muscle`: solo los de ese. */
+export function searchExercises(query, own = [], muscle = null) {
   return [...own, ...EXERCISE_LIBRARY]
-    .filter(e => hasWords(query, `${e.name} ${mainMuscles(e).join(' ')}`))
+    .filter(e => (!muscle || mainMuscles(e).includes(muscle)) && hasWords(query, `${e.name} ${mainMuscles(e).join(' ')}`))
     .sort((a, b) => TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || a.name.localeCompare(b.name));
 }
 
