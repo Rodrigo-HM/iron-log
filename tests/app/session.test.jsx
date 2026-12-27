@@ -45,6 +45,16 @@ const savedEx = (i) => saved().session.exercises[i];
 const rest = () => document.querySelector('.rest-timer');
 const goal = (ex) => card(ex).querySelector('.exercise-goal');
 
+describe('aviso de atasco', () => {
+  it('sale en el recuadro del objetivo, en lugar del motivo', () => {
+    const weeks = [1, 2, 3, 4, 5].map(n => session(isoDaysAgo(7 * n), 0, { 'Press inclinado': [[60, 9, 'hard'], [60, 9, 'hard'], [60, 8, 'hard']] }));
+    open({ sessions: weeks });
+    expect(goal(0).textContent).toContain('Hoy: 60 kg × 9 · 9 · 9');
+    expect(goal(0).textContent).toContain('Llevas 4 sesiones sin pasar de 9 · 9 · 8. En definición, mantenerlo ya es buen resultado');
+    expect(goal(0).textContent).not.toContain('+1 rep');
+  });
+});
+
 describe('ajustes desde el entreno', () => {
   it('solo salen los del entreno y cambian al momento, sin perder lo apuntado', () => {
     start();

@@ -87,6 +87,8 @@ function look(ex, dayIndex, ctx) {
     easy: last.length > 1 && last.slice(0, 2).every(spare),
     tired: last.length > 1 && last.slice(0, 2).every(h => tiring(h.checkin)),
     live: liveDrops(history),
+    // El mismo aviso que sale en el entreno (target.js).
+    stalled: !!computeTarget(ex, history, { today, dayIndex, phase })?.stalled,
   };
 }
 
@@ -213,6 +215,9 @@ function watchFor(looks, week, inWeek, { phase, routine, past, today, light }) {
   if (turn && fits >= 2 && weeks.every(Boolean) && avg < routine.days.length * ATTENDANCE && fits < routine.days.length) {
     out.push(`Llevas 4 semanas entrenando unos ${fits} días y tu rutina es de ${routine.days.length}. En Rutinas, «Recomiéndame una» te da una pensada para ${fits}.`);
   }
+  // En definición no hay propuestas por estar parado: se dice que mantener vale.
+  const flat = phase === 'cut' ? looks.filter(x => x.done && x.stalled).slice(0, 3) : [];
+  if (flat.length) out.push(`${list(flat.map(x => x.ex.name))}: 4 sesiones o más sin mejorar con el mismo peso. En definición, ${flat.length > 1 ? 'mantenerlos' : 'mantenerlo'} ya es buen resultado: no cambies nada.`);
   if (week.marked < week.sets / 2) out.push('Marca el esfuerzo de cada serie: con eso la app acierta más con los pesos.');
   if (!out.length) out.push(phase === 'cut' ? 'Nada especial: mantén los pesos y no te vacíes en las primeras series.' : 'Nada especial: busca una rep más donde puedas.');
   return out.slice(0, 2).map(t => `- ${t}`).join('\n');
