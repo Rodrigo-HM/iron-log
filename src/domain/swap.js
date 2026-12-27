@@ -125,18 +125,18 @@ export function addExercise(session, def, current) {
 const MAX_DONE = 4;
 const MAX_SIMILAR = 6;
 /**
- * En vez de `name`: { done, similar }, del mismo músculo y sin los de `exclude`.
+ * En vez de `ex` ({ name, main? }): { done, similar }, del mismo músculo y sin los de `exclude`.
  * `done`: los que ya ha hecho, del más reciente al más antiguo, con su última vez.
  * `similar`: los de la biblioteca, los más parecidos primero.
  */
-export function alternatives(name, { sessions, exclude }) {
-  const muscle = muscleOf(name);
+export function alternatives(ex, { sessions, exclude }) {
+  const { name } = ex, muscle = muscleOf(ex);
   if (!muscle) return { done: [], similar: [] };
-  const fits = (n) => muscleOf(n) === muscle && !exclude.includes(n);
-  const library = EXERCISE_LIBRARY.filter(e => fits(e.name));
+  const fits = (e) => muscleOf(e) === muscle && !exclude.includes(e.name);
+  const library = EXERCISE_LIBRARY.filter(fits);
 
   const types = new Map(); // nombre → tipo con el que se apuntó
-  for (const ex of (sessions ?? []).flatMap(s => s.exercises ?? [])) if (fits(ex.name)) types.set(ex.name, ex.type);
+  for (const e of (sessions ?? []).flatMap(s => s.exercises ?? [])) if (fits(e)) types.set(e.name, e.type);
   const done = [...types]
     .map(([n, type]) => ({
       ex: library.find(e => e.name === n) ?? { name: n, type },

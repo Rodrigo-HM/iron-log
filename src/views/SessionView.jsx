@@ -307,7 +307,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     const { name, insteadOf } = session.exercises[i];
     const original = (day.exercises ?? []).find(e => e.name === insteadOf && !inSession.includes(insteadOf));
     const exclude = original ? [...inSession, insteadOf] : inSession;
-    const { done, similar } = alternatives(name, { sessions, exclude });
+    const { done, similar } = alternatives({ ...exDefAt(i), name }, { sessions, exclude });
     const later = canLeaveForLater(session, i, exDefAt) ? leaveForLater(session, i, exDefAt) : null;
     return (
       <ChangeSheet
@@ -585,7 +585,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
             bodyWeight={bodyWeight}
             targetsEnabled={targetsEnabled}
             liveEnabled={liveEnabled}
-            warmup={warmupEnabled && !session.isDeload && needsWarmup(session.exercises, i)}
+            warmup={warmupEnabled && !session.isDeload && needsWarmup(session.exercises.map((e, k) => ({ ...e, main: exDefAt(k).main })), i)}
             expanded={expandedIdx === i && !(ex.skipped && !ex.sets.length)}
             isActive={timerState.exIdx === i || (timerState.exIdx === null && expandedIdx === i)}
             onToggle={() => setExpandedIdx(expandedIdx === i ? -1 : i)}

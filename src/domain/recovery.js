@@ -7,18 +7,11 @@
 // músculo y al menos 2 menos de lo habitual en ese día de la rutina (mediana de
 // las últimas 8 veces). Solo informa: no cambia el objetivo.
 
-const MUSCLES = [
-  [/hack|extensi[oó]n cu[aá]dr|prensa|sentadilla/i, 'cuádriceps'],
-  [/femoral|rumano/i, 'femoral'],
-  [/press (inclinado|banca)|aperturas|fondos/i, 'pecho'],
-  [/dominadas|remo|jal[oó]n/i, 'espalda'],
-  [/press franc|tr[ií]ceps/i, 'tríceps'],
-  [/curl/i, 'bíceps'],
-  [/gemelo/i, 'gemelo'],
-  [/laterales/i, 'hombro lateral'],
-];
+import { muscleGroups } from './week';
 
-export const muscleOf = (name) => MUSCLES.find(([re]) => re.test(name ?? ''))?.[1] ?? null;
+const musclesOf = (ex) => muscleGroups(ex ?? {}).filter(m => m !== 'Otros').map(m => m.toLowerCase());
+/** El principal de un ejercicio ({ name, main? }), en minúsculas para las frases; null si no se sabe. */
+export const muscleOf = (ex) => musclesOf(ex)[0] ?? null;
 
 const isDone = (st) => [st?.kg, st?.reps].every(v => v !== '' && v != null && Number.isFinite(parseFloat(String(v).replace(',', '.'))));
 const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
@@ -27,7 +20,7 @@ const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000)
 export function shortRest(sessions, { date, dayIndex, muscle }) {
   if (!muscle) return null;
   const setsOf = (s) => (s.exercises ?? [])
-    .filter(e => muscleOf(e.name) === muscle)
+    .filter(e => musclesOf(e).includes(muscle))
     .reduce((n, e) => n + (e.sets ?? []).filter(isDone).length, 0);
   const trained = [...new Set(sessions.filter(s => setsOf(s) >= 3).map(s => s.date))].sort();
   const restAt = (d) => {
@@ -45,14 +38,13 @@ export function shortRest(sessions, { date, dayIndex, muscle }) {
   return days <= 3 && days <= median - 2 ? { days, usual: median } : null;
 }
 
-/** Músculos de los ejercicios grandes de hoy que llegan con poco descanso, con su primer ejercicio. */
+/** Músculos de los ejercicios grandes de hoy que llegan con poco descanso, con el primero de cada uno. */
 export function restWarnings(sessions, { date, dayIndex, exercises }) {
   const seen = new Set();
   const out = [];
   exercises.forEach((ex, exIdx) => {
-    const muscle = muscleOf(ex.name);
-    if (!muscle || seen.has(muscle)) return;
-    if (ex.type === 'iso' && !exercises.some(o => o.type !== 'iso' && muscleOf(o.name) === muscle)) return;
+    const muscle = muscleOf(ex);
+    if (!muscle || ex.type === 'iso' || seen.has(muscle)) return;
     seen.add(muscle);
     const rest = shortRest(sessions, { date, dayIndex, muscle });
     if (rest) out.push({ muscle, exercise: ex.name, exIdx, ...rest });

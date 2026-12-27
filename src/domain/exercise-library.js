@@ -1,9 +1,13 @@
+// Qué músculos trabaja cada ejercicio: es el único sitio donde se dice.
+//   muscle, muscles  el principal y los que ayudan
+//   group            el nombre más fino, si lo hay, para los avisos y el informe: el
+//                    hombro va por partes, que un press no cansa lo mismo que unos pájaros
 export const EXERCISE_LIBRARY = [
   // BÁSICOS. Series iguales; topReps, backReps y backSets son para quien ponga la serie principal en el editor.
   { name: 'Press banca',    type: 'basic', loadType: 'bar',      sets: 3, reps: [6, 8], topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Pecho',    muscles: ['Tríceps', 'Hombro'] },
   { name: 'Dominadas',      type: 'basic', loadType: 'bar',      sets: 3, reps: [6, 8], topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Espalda',  muscles: ['Bíceps'] },
   { name: 'Sentadilla',     type: 'basic', loadType: 'bar',      sets: 3, reps: [6, 8], topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Cuádriceps', muscles: ['Glúteo', 'Femoral'] },
-  { name: 'Press militar',  type: 'basic', loadType: 'bar',      sets: 3, reps: [6, 8], topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Hombro',   muscles: ['Tríceps'] },
+  { name: 'Press militar',  type: 'basic', loadType: 'bar',      sets: 3, reps: [6, 8], topReps: [4, 6], backReps: [6, 8], backSets: 3, muscle: 'Hombro', group: 'Hombro frontal', muscles: ['Tríceps'] },
   { name: 'Peso muerto',    type: 'basic', loadType: 'bar',      sets: 3, reps: [6, 8], topReps: [3, 5], backReps: [5, 7], backSets: 2, muscle: 'Espalda',  muscles: ['Glúteo', 'Femoral', 'Cuádriceps'] },
 
   // COMPUESTOS — Pecho
@@ -50,10 +54,10 @@ export const EXERCISE_LIBRARY = [
   { name: 'Zancadas',    type: 'compound', loadType: 'dumbbell', sets: 3, reps: [10, 12], muscle: 'Cuádriceps', muscles: ['Glúteo', 'Femoral'] },
 
   // COMPUESTOS — Hombro
-  { name: 'Press hombro máquina', type: 'compound', loadType: 'machine', sets: 3, reps: [8, 10], muscle: 'Hombro', muscles: ['Tríceps'] },
-  { name: 'Press hombro Smith', type: 'compound', loadType: 'bar', sets: 3, reps: [8, 10], muscle: 'Hombro', muscles: ['Tríceps'] },
-  { name: 'Press militar mancuernas', type: 'compound', loadType: 'dumbbell', sets: 3, reps: [8, 10], muscle: 'Hombro', muscles: ['Tríceps'] },
-  { name: 'Press Arnold',             type: 'compound', loadType: 'dumbbell', sets: 3, reps: [8, 10], muscle: 'Hombro', muscles: ['Tríceps'] },
+  { name: 'Press hombro máquina', type: 'compound', loadType: 'machine', sets: 3, reps: [8, 10], muscle: 'Hombro', group: 'Hombro frontal', muscles: ['Tríceps'] },
+  { name: 'Press hombro Smith', type: 'compound', loadType: 'bar', sets: 3, reps: [8, 10], muscle: 'Hombro', group: 'Hombro frontal', muscles: ['Tríceps'] },
+  { name: 'Press militar mancuernas', type: 'compound', loadType: 'dumbbell', sets: 3, reps: [8, 10], muscle: 'Hombro', group: 'Hombro frontal', muscles: ['Tríceps'] },
+  { name: 'Press Arnold',             type: 'compound', loadType: 'dumbbell', sets: 3, reps: [8, 10], muscle: 'Hombro', group: 'Hombro frontal', muscles: ['Tríceps'] },
 
   // AISLAMIENTO — Pecho
   { name: 'Aperturas inclinadas mancuernas', type: 'iso', loadType: 'dumbbell', sets: 2, reps: [10, 12], muscle: 'Pecho', muscles: [] },
@@ -62,14 +66,14 @@ export const EXERCISE_LIBRARY = [
   { name: 'Aperturas mancuernas', type: 'iso', loadType: 'dumbbell', sets: 2, reps: [10, 12], muscle: 'Pecho', muscles: [] },
 
   // AISLAMIENTO — Hombro
-  { name: 'Elevaciones laterales sentado', type: 'iso', loadType: 'dumbbell', sets: 2, reps: [10, 12], muscle: 'Hombro', muscles: [] },
-  { name: 'Pájaros mancuernas', type: 'iso', loadType: 'dumbbell', sets: 2, reps: [12, 15], muscle: 'Hombro', muscles: [] },
-  { name: 'Pájaros polea', type: 'iso', loadType: 'machine', sets: 2, reps: [12, 15], muscle: 'Hombro', muscles: [] },
-  { name: 'Face pull', type: 'iso', loadType: 'machine', sets: 2, reps: [12, 15], muscle: 'Hombro', muscles: ['Espalda'] },
-  { name: 'Elevaciones laterales mancuerna', type: 'iso', loadType: 'dumbbell', sets: 2, reps: [10, 12], muscle: 'Hombro', muscles: [] },
-  { name: 'Elevaciones laterales polea',     type: 'iso', loadType: 'machine',  sets: 2, reps: [10, 12], muscle: 'Hombro', muscles: [] },
-  { name: 'Pájaros máquina',                 type: 'iso', loadType: 'machine',  sets: 2, reps: [12, 15], muscle: 'Hombro', muscles: [] },
-  { name: 'Elevaciones frontales mancuerna', type: 'iso', loadType: 'dumbbell', sets: 2, reps: [10, 12], muscle: 'Hombro', muscles: [] },
+  { name: 'Elevaciones laterales sentado', type: 'iso', loadType: 'dumbbell', sets: 2, reps: [10, 12], muscle: 'Hombro', group: 'Hombro lateral', muscles: [] },
+  { name: 'Pájaros mancuernas', type: 'iso', loadType: 'dumbbell', sets: 2, reps: [12, 15], muscle: 'Hombro', group: 'Hombro posterior', muscles: [] },
+  { name: 'Pájaros polea', type: 'iso', loadType: 'machine', sets: 2, reps: [12, 15], muscle: 'Hombro', group: 'Hombro posterior', muscles: [] },
+  { name: 'Face pull', type: 'iso', loadType: 'machine', sets: 2, reps: [12, 15], muscle: 'Hombro', group: 'Hombro posterior', muscles: ['Espalda'] },
+  { name: 'Elevaciones laterales mancuerna', type: 'iso', loadType: 'dumbbell', sets: 2, reps: [10, 12], muscle: 'Hombro', group: 'Hombro lateral', muscles: [] },
+  { name: 'Elevaciones laterales polea',     type: 'iso', loadType: 'machine',  sets: 2, reps: [10, 12], muscle: 'Hombro', group: 'Hombro lateral', muscles: [] },
+  { name: 'Pájaros máquina',                 type: 'iso', loadType: 'machine',  sets: 2, reps: [12, 15], muscle: 'Hombro', group: 'Hombro posterior', muscles: [] },
+  { name: 'Elevaciones frontales mancuerna', type: 'iso', loadType: 'dumbbell', sets: 2, reps: [10, 12], muscle: 'Hombro', group: 'Hombro frontal', muscles: [] },
 
   // AISLAMIENTO — Espalda
   { name: 'Encogimientos mancuernas', type: 'iso', loadType: 'dumbbell', sets: 2, reps: [10, 12], muscle: 'Espalda', muscles: [] },
@@ -110,7 +114,7 @@ export const EXERCISE_LIBRARY = [
   { name: 'Femoral sentado',      type: 'iso', loadType: 'machine', sets: 2, reps: [10, 12], muscle: 'Femoral',    muscles: [] },
   { name: 'Gemelo máquina',       type: 'iso', loadType: 'machine', sets: 4, reps: [12, 15], muscle: 'Gemelo',     muscles: [] },
   { name: 'Gemelo de pie',        type: 'iso', loadType: 'bar',     sets: 4, reps: [12, 15], muscle: 'Gemelo',     muscles: [] },
-  { name: 'Abductores máquina',   type: 'iso', loadType: 'machine', sets: 2, reps: [12, 15], muscle: 'Abductores', muscles: [] },
+  { name: 'Abductores máquina',   type: 'iso', loadType: 'machine', sets: 2, reps: [12, 15], muscle: 'Abductores', group: 'Glúteo', muscles: [] },
 
   // AISLAMIENTO — Abdomen
   { name: 'Crunch polea', type: 'iso', loadType: 'machine', sets: 3, reps: [10, 15], muscle: 'Abdomen', muscles: [] },
@@ -121,7 +125,7 @@ export const EXERCISE_LIBRARY = [
 /** Los músculos que hay, para elegir los de un ejercicio propio. */
 export const MUSCLES = [...new Set(EXERCISE_LIBRARY.map(e => e.muscle))];
 /** Los principales: uno en los de la biblioteca; uno propio puede tener varios. */
-export const mainMuscles = (ex) => ex.main ?? [ex.muscle].filter(Boolean);
+export const mainMuscles = (ex) => (Array.isArray(ex.main) ? ex.main : [ex.muscle].filter(Boolean));
 
 const TYPE_ORDER = { basic: 0, compound: 1, iso: 2 };
 

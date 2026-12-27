@@ -110,7 +110,7 @@ export function snapshotOf(ctx, session, { sid, startIdx, ack }) {
     } catch { return null; }
   } : null;
   const warmupAt = warmup && !session.isDeload
-    ? (i) => pendingWarmup(session.exercises, i, defFor(ctx, session, i), historyFor(ctx, session, i), targetFor(ctx, session, i))
+    ? (i) => pendingWarmup(session.exercises.map((e, k) => ({ ...e, main: defFor(ctx, session, k).main })), i, defFor(ctx, session, i), historyFor(ctx, session, i), targetFor(ctx, session, i))
     : null;
   return buildWatchSnapshot({
     sid,

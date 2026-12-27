@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { fmtKg } from '../../domain/target';
 import { restOf } from '../../domain/routine';
 import { lastSummary, restLabel } from '../../domain/session';
+import { restAdvice } from '../../domain/warmup';
 
 export function ExerciseTarget({ exDef, deloadSets }) {
   const label = exDef.scheme === 'topback'
@@ -26,13 +27,12 @@ export function GoalBox({ target, lastSession, adjusted }) {
 }
 
 export function RestWarning({ warning }) {
-  const { muscle, exercise, days, usual } = warning;
+  const { muscle, days, usual } = warning;
   return (
     <div className="rest-warning">
       <div className="rest-warning-title">Poco descanso de {muscle}</div>
       <div className="rest-warning-text">
-        Lo entrenaste {days === 1 ? 'ayer' : `hace ${days} días`} y lo normal en ti son {usual}. No te saltes la
-        aproximación en {exercise} ni busques récord en la primera. Si te sale como siempre, sigue tu objetivo.
+        Lo entrenaste {days === 1 ? 'ayer' : `hace ${days} días`} y lo normal en ti son {usual}. {restAdvice(warning)} Si te sale como siempre, sigue tu objetivo.
       </div>
     </div>
   );

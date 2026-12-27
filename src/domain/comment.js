@@ -111,7 +111,7 @@ function review(e, before, ck) {
   if (diff !== null && diff <= -NOISE) {
     const causes = [];
     let advice = null;
-    if (e.rest) causes.push(`habías entrenado ${muscleOf(name)} hace solo ${e.rest.days} día${e.rest.days > 1 ? 's' : ''} (lo normal en ti son ${e.rest.usual})`);
+    if (e.rest) causes.push(`habías entrenado ${e.muscle.toLowerCase()} hace solo ${e.rest.days} día${e.rest.days > 1 ? 's' : ''} (lo normal en ti son ${e.rest.usual})`);
     const [a, b] = [t[n - 1].effort, pt[n - 1].effort].map(x => EFFORT_RANK[x]);
     if (a && b && a < b) {
       causes.push('apretaste menos que la última vez');
@@ -135,7 +135,7 @@ function review(e, before, ck) {
     let text = `${-diff} reps menos que la última vez con el mismo peso. `;
     if (causes.length) {
       text += `Lo que puede explicarlo: ${list(causes.slice(0, 3))}. `;
-      if (e.rest) text += `Si puedes, deja al menos ${Math.min(e.rest.usual, 4)} días entre los dos entrenos de ${muscleOf(name)}. `;
+      if (e.rest) text += `Si puedes, deja al menos ${Math.min(e.rest.usual, 4)} días entre los dos entrenos de ${e.muscle.toLowerCase()}. `;
       if (advice || !e.rest) text += advice ?? 'Con eso se entiende: no cambies nada.';
     } else {
       text += `No veo la causa en tus datos${ss.some(s => s.effort) ? '' : ', y sin el esfuerzo marcado no puedo afinar más'}. Un día flojo entra en lo normal; si se repite, míralo en Progreso.`;
@@ -233,7 +233,7 @@ export function sessionComment(session, { sessions = [], days: routineDays = [],
       topback: [def.scheme, ex.scheme].includes('topback'),
       up: step ? snapKg(def, history, w + step) : null, down: step ? snapKg(def, history, w - step) : null,
       muscle: muscleGroups(ex).find(m => m !== 'Otros') ?? null,
-      rest: shortRest([...past, session], { date: session.date, dayIndex: session.workoutId, muscle: muscleOf(ex.name) }),
+      rest: shortRest([...past, session], { date: session.date, dayIndex: session.workoutId, muscle: muscleOf(ex) }),
       days: lastDone ? daysSince(lastDone, session.date) : 0,
       prevPos: prev ? past.find(s => s.date === prev.date && s.workoutId === prev.workoutId).exercises.findIndex(e => e.name === ex.name) : null,
     };
