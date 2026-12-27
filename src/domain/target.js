@@ -7,8 +7,9 @@
 //   mayor). Una serie suelta más pesada no es una subida.
 // - Se compara con la última vez de ese ejercicio en ese día de la rutina.
 // - Subir: tope del rango en todas las series con el peso de trabajo y sin
-//   "Al límite" (con objetivo @9 o más, solo en la última; ver effort.js). Si no, se repite el peso
-//   y se sube la próxima vez que llegue al tope con ese peso.
+//   fallar (con objetivo @9 o más, en la última vale; con @8 en todas, tampoco
+//   "Justo"; ver effort.js). Si no, se repite el peso y se sube la próxima vez
+//   que llegue al tope con ese peso.
 // - Pausa general (14 días o más seguidos sin entrenar nada desde la última vez
 //   del ejercicio): la primera vez no se sube aunque llegara al tope; se repite.
 //   Sin bajar peso (repo entrenador: investigacion/2026-12-20-cerebro-propuesta.md).
@@ -27,7 +28,7 @@
 // No decide descargas ni cambia la rutina: eso se valora en el informe del lunes.
 
 import { DEFAULT_INCREMENT } from './workouts';
-import { EFFORT_RANK, limitOkOnLast, targetRpe } from './effort';
+import { EFFORT_RANK, failOkOnLast, fellShort, targetRpe } from './effort';
 
 const STALE_DAYS = 28;
 const GAP_DAYS = 14;
@@ -307,10 +308,10 @@ function stall(streak, n) {
 function stallAdvice(exDef, streak, n, phase) {
   const last = streak.slice(0, 3);
   if (last.filter(x => badDay(x.h)).length >= 2) return 'En 2 de las 3 últimas dormiste mal o ibas sin energía: es eso, no cambies nada.';
-  const spare = (x) => { const e = EFFORT_RANK[x.work.at(-1).effort]; return e && e + 6 < targetRpe(exDef)[0]; };
+  const spare = (x) => fellShort(exDef, x.work.at(-1).effort);
   if (last.slice(0, 2).every(spare)) return 'Las 2 últimas veces acabaste con reps de sobra: apura la última serie.';
-  const early = last.filter(x => x.work.slice(0, n - 1).some(s => s.effort === 'limit')).length;
-  if (early >= 2) return `En ${early} de las 3 últimas llegaste al límite antes de la última: guarda una rep en la primera.`;
+  const early = last.filter(x => x.work.slice(0, n - 1).some(s => s.effort === 'fail')).length;
+  if (early >= 2) return `En ${early} de las 3 últimas fallaste antes de la última: para una rep antes.`;
   return phase === 'cut' ? 'En definición, mantenerlo ya es buen resultado: sigue igual y lo vemos el lunes.' : 'Sigue igual y lo vemos en el informe del lunes.';
 }
 
@@ -323,10 +324,10 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round 
   const reps = (x) => Array.from({ length: n }, (_, i) => x.work[i]?.repsN ?? x.work[x.work.length - 1]?.repsN ?? lo);
   const lastReps = reps(last);
   const topped = (x) => x.work.length >= n && reps(x).every(r => r >= hi);
-  // Esfuerzo dentro del objetivo (§2b): con @8 u @8-9, ningún "Al límite";
-  // con @9 u @9-10, "Al límite" solo en la última.
-  const lastOk = limitOkOnLast(exDef);
-  const effortOk = (x) => x.work.slice(0, n).every((st, i) => st.effort !== 'limit' || (lastOk && i === n - 1));
+  // Esfuerzo dentro del objetivo (§2b): sin fallar, salvo en la última con @9 o más;
+  // con @8 en todas (rumano), tampoco más duro que Regular.
+  const lastOk = failOkOnLast(exDef), top = targetRpe(exDef)[1] < 9 ? EFFORT_RANK.good : EFFORT_RANK.hard;
+  const effortOk = (x) => x.work.slice(0, n).every((st, i) => (EFFORT_RANK[st.effort] ?? 0) <= top || (lastOk && i === n - 1));
   const ok = phase === 'cut' ? ' (igualar también vale)' : '';
   const plusOne = (arr) => {
     const r = arr.map(x => Math.min(hi, x));
@@ -362,7 +363,7 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round 
         stale: false,
         sets: same(lastReps, W),
         text: `Hoy: repite ${fmtKg(W)} kg × ${lastReps.join(' · ')}`,
-        reason: 'llegaste al tope con alguna serie "Al límite": repite el peso y, si vuelves a llegar, sube',
+        reason: `llegaste al tope${top < EFFORT_RANK.hard ? ', pero más duro de lo que toca' : ' fallando alguna serie'}: repite el peso y, si vuelves a llegar, sube`,
       };
     }
     // Primera vez tras una pausa general de 14 días o más: repetir, no subir.

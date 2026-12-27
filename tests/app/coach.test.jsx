@@ -100,9 +100,9 @@ describe('mensajes', () => {
   });
 
   it('las series salen como fichas con su esfuerzo; el resto, como texto', async () => {
-    await open(msg({ kind: 'session', body: 'Buen día.\n\n### Press\n60×8 @9 · 57,5×7 @10\n- Descansa más\n\nBase: consenso' }));
+    await open(msg({ kind: 'session', body: 'Buen día.\n\n### Press\n60×8 @9 · 57,5×7 @10 · 57,5×6 @fallo\n- Descansa más\n\nBase: consenso' }));
     expect([...document.querySelectorAll('.coach-set')].map(s => [s.className, s.textContent])).toEqual([
-      ['coach-set effort-hard', '860 kgJusto'], ['coach-set effort-limit', '757,5 kgAl límite'],
+      ['coach-set effort-hard', '860 kgJusto'], ['coach-set effort-limit', '757,5 kgAl límite'], ['coach-set effort-fail', '657,5 kgFallo'],
     ]);
     expect(document.querySelector('.coach-finding-title').textContent).toBe('Press');
     expect(document.querySelector('.coach-base').textContent).toBe('Base: consenso');

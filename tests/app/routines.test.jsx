@@ -435,11 +435,11 @@ describe('editar un ejercicio', () => {
 
   it('esfuerzo objetivo, superserie y pila en libras', async () => {
     await edit({ ...PRESS, loadType: 'machine' });
-    set(field('Esfuerzo objetivo'), '9-10');
+    set(field('Esfuerzo objetivo'), '9');
     flip('Superserie con el siguiente');
     flip('Pila en libras');
     await save();
-    expect(storedEx()).toMatchObject({ targetRpe: [9, 10], supersetNext: true, stack: 'lb' });
+    expect(storedEx()).toMatchObject({ targetRpe: [9], supersetNext: true, stack: 'lb' });
     await waitFor(() => expect(active()).toBe('La mía'));
     click('Editar');
     openEx();

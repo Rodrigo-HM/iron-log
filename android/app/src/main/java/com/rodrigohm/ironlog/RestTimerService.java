@@ -27,6 +27,8 @@ import android.os.VibratorManager;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
+import com.rodrigohm.ironlog.shared.SetAction;
+
 import org.json.JSONObject;
 
 /**
@@ -631,9 +633,19 @@ public class RestTimerService extends Service {
         v.setOnClickPendingIntent(R.id.notif_easy, setIntent(ACTION_SET, 12, key, r, "easy"));
         v.setOnClickPendingIntent(R.id.notif_good, setIntent(ACTION_SET, 13, key, r, "good"));
         v.setOnClickPendingIntent(R.id.notif_hard, setIntent(ACTION_SET, 14, key, r, "hard"));
-        v.setOnClickPendingIntent(R.id.notif_limit, setIntent(ACTION_SET, 15, key, r, "limit"));
+        v.setOnClickPendingIntent(R.id.notif_fail, setIntent(ACTION_SET, 15, key, r, "fail"));
+        aim(v, R.id.notif_easy, "easy", "Fácil", step);
+        aim(v, R.id.notif_good, "good", "Regular", step);
+        aim(v, R.id.notif_hard, "hard", "Justo", step);
         v.setOnClickPendingIntent(R.id.notif_done, setIntent(ACTION_SET, 16, key, r, null));
         return v;
+    }
+
+    /** Marca el botón si es el esfuerzo que toca en esta serie ("aim", de src/domain/effort.js). */
+    private static void aim(RemoteViews v, int id, String effort, String label, JSONObject step) {
+        if (!SetAction.isAim(step, effort)) return;
+        v.setInt(id, "setBackgroundResource", R.drawable.notif_button_aim);
+        v.setContentDescription(id, label + ", es lo que toca");
     }
 
     private static void show(RemoteViews v, int id, boolean on) { v.setViewVisibility(id, on ? View.VISIBLE : View.GONE); }

@@ -67,9 +67,10 @@ const prevReps = (history, si) => str(history?.[0]?.sets?.[si]?.reps);
  *   historyAt(i): historial del ejercicio (más reciente primero);
  *   targetAt(i): objetivo del programa o null; startIdx: ejercicio actual;
  *   warmupAt(i): series de aproximación que faltan antes del ejercicio ([] si no toca);
- *   limitRestAt(i, si, kg): descanso extra si la serie acaba Al límite (live.js) o null.
+ *   failRestAt(i, si): descanso extra si la serie acaba en Fallo (live.js) o null.
+ *   aimAt(i, si): el esfuerzo que toca (effort.js), o null en descarga.
  */
-export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, targetAt, tipAt, limitRestAt, warmupAt, startIdx, ack }) {
+export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, targetAt, tipAt, failRestAt, aimAt, warmupAt, startIdx, ack }) {
   const sim = exercises.map(ex => ({ ...ex, sets: ex.sets.map(s => ({ ...s })) }));
   let done = 0, total = 0;
   for (const ex of exercises) for (const s of ex.sets) { total++; if (isDone(s)) done++; }
@@ -139,7 +140,7 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
     set.reps = set.reps !== '' ? set.reps : 'x';
     const { target, rest } = nextAfterSet(sim, defAt, cur, isLast);
 
-    const plus = rest ? limitRestAt?.(cur, si, kg) ?? null : null;
+    const plus = rest ? failRestAt?.(cur, si) ?? null : null;
 
     steps.push({
       ex: cur,
@@ -151,8 +152,9 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
       reps: str(reps),
       kgStep,
       effort: !set.isBackOff,
+      ...(set.isBackOff || !aimAt ? {} : { aim: aimAt(cur, si) }),
       rest: rest ? restAfter(def, ex, set) : 0,
-      ...(plus ? { limitRest: plus } : {}),
+      ...(plus ? { failRest: plus } : {}),
       ...(warm.length ? {
         warmup: warm.map(w => ({ kg: w.kg > 0 ? `${fmtKg(w.kg)} kg` : 'Sin lastre', reps: str(w.reps) })),
         warmupText: warmupText(warm),

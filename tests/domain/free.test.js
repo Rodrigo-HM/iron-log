@@ -39,7 +39,7 @@ describe('entreno libre', () => {
 
   it('no cambia el historial ni el próximo objetivo', () => {
     const before = [session(MON, 0, { [PRESS.name]: same(3, 60, 10, 'hard') })];
-    const after = [...before, free(TUE, { [PRESS.name]: same(3, 30, 5, 'limit') })];
+    const after = [...before, free(TUE, { [PRESS.name]: same(3, 30, 5, 'fail') })];
     const goal = (list) => computeTarget(PRESS, getExerciseHistory(list, PRESS.name), { today: WED, dayIndex: 0 });
     expect(goal(after)).toEqual(goal(before));
     expect(exercisePoints(after, PRESS.name)).toHaveLength(1);
@@ -60,7 +60,7 @@ describe('entreno libre', () => {
     const { title, body } = sessionComment(today, { sessions: past, days });
     expect(title).toMatch(/^Entreno libre: /);
     expect(`${title} ${body}`).not.toMatch(/récord|última vez|primer entreno|próxima vez que lo hagas/i);
-    const tired = free(MON, { [PRESS.name]: [[62.5, 10, 'limit'], [62.5, 8, 'limit'], [62.5, 6, 'limit']] });
+    const tired = free(MON, { [PRESS.name]: [[62.5, 10, 'fail'], [62.5, 8, 'fail'], [62.5, 6, 'fail']] });
     const said = sessionComment(tired, { sessions: past, days, phase: 'cut' });
     expect(said.body).toContain('### Press inclinado'); // el esfuerzo sí se comenta
     expect(said.body).not.toMatch(/mantienes|última vez/);

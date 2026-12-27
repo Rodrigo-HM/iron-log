@@ -4,7 +4,7 @@
 
 export const CHECKIN_QUESTIONS = [
   { key: 'dureza', label: '¿Cómo fue la sesión?', options: [['facil', 'Fácil'], ['normal', 'Normal'], ['dura', 'Dura']] },
-  { key: 'rir_ultima', label: null, options: [['0', '0 (fallo)'], ['1', '1'], ['2', '2'], ['3+', '3 o más']] },
+  { key: 'rir_ultima', label: null, options: [['0', '0'], ['1', '1'], ['2', '2'], ['3+', '3 o más']] },
   { key: 'bombeo', label: 'Bombeo en los músculos de hoy', options: [['poco', 'Poco'], ['bien', 'Bien'], ['mucho', 'Mucho']] },
   { key: 'agujetas_llegada', label: '¿Llegabas con agujetas de la última vez?', options: [['no', 'No'], ['algo', 'Algo'], ['si', 'Sí']] },
   { key: 'sueno', label: '¿Cómo dormiste anoche?', options: [['mal', 'Mal'], ['normal', 'Normal'], ['bien', 'Bien']] },

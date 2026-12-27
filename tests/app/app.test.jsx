@@ -108,7 +108,7 @@ describe('entreno empezado en el reloj', () => {
     await open();
     await send(start(0, T));
     await waitFor(() => expect(title()).toBe('Empuje'), soon);
-    await send(set(0, T + 1, 0, 60, 8, 'limit'));
+    await send(set(0, T + 1, 0, 60, 8, 'fail'));
     await waitFor(() => expect(phone.snapshot).toMatchObject({ done: 1, ack: T + 1 }), soon);
     expect(phone.snapshot.steps[0]).toMatchObject({ set: 1, kg: '57.5' }); // aviso en directo
     await send(end(0, T + 2));
@@ -168,7 +168,7 @@ describe('apuntar desde la notificación, sin reloj', () => {
     fireEvent.click(button('Iniciar entrenamiento'));
     await waitFor(() => expect(phone.snapshot?.steps[0]).toMatchObject({ ex: 0, set: 0 }), soon);
     expect(phone.inSession).toBeGreaterThan(0);
-    await send(set(0, T + 1, 0, 60, 8, 'limit'));
+    await send(set(0, T + 1, 0, 60, 8, 'fail'));
     await waitFor(() => expect(phone.snapshot).toMatchObject({ done: 1 }), soon);
     expect(phone.snapshot.steps[0]).toMatchObject({ set: 1, kg: '57.5' });
   });
@@ -231,7 +231,6 @@ describe('el disco del centro', () => {
       fireEvent.blur(cell());
     }
     fireEvent.click(within(cells()).getByText(/Justo/));
-    fireEvent.click(cells().querySelector('.set-done-btn'));
   };
 
   it('lleva grabado el entreno que toca y lo abre; dentro no hay barra', async () => {

@@ -1,15 +1,18 @@
 // Los mensajes del entrenador, leídos: qué líneas son series, el semáforo de
 // descarga, los apartados del informe y el resumen que sale en Inicio.
 
-// "12 @8 · 11 @10" o "50×7 @9 · 41×8"
-const SET_RE = /^(?:([\d,.]+)×)?(\d+)(?: @(\d+(?:\.\d+)?))?$/;
-const EFFORT_BY_RPE = { 7: ['easy', 'Fácil'], 8: ['good', 'Regular'], 9: ['hard', 'Justo'], 10: ['limit', 'Al límite'] };
+import { effortLabel } from './effort';
+
+// "12 @8 · 11 @fallo" o "50×7 @9 · 41×8"
+const SET_RE = /^(?:([\d,.]+)×)?(\d+)(?: @(\d+(?:\.\d+)?|fallo))?$/;
+// @10 es el «Al límite» de los mensajes de antes; el fallo va con su nombre.
+const EFFORT_BY_RPE = { 7: 'easy', 8: 'good', 9: 'hard', 10: 'limit', fallo: 'fail' };
 
 /** Las series de una línea, o null si no es una línea de series. */
 export function parseSets(line) {
   const parts = line.trim().split(' · ').map(p => SET_RE.exec(p));
   if (parts.length < 2 || parts.some(p => !p)) return null;
-  return parts.map(([, kg, reps, rpe]) => ({ kg, reps, effort: EFFORT_BY_RPE[rpe] ?? null }));
+  return parts.map(([, kg, reps, rpe]) => ({ kg, reps, effort: EFFORT_BY_RPE[rpe] ? [EFFORT_BY_RPE[rpe], effortLabel(EFFORT_BY_RPE[rpe])] : null }));
 }
 
 export const LIGHT_RE = /^Semáforo:\s*(verde|ámbar|rojo|sin datos)\b\s*[·:.–-]?\s*(.*)$/i;

@@ -83,16 +83,29 @@ describe('objetivo del día: doble progresión', () => {
     expect(asked(target([past('2026-06-08', same(2, 60, 10))]))).toBe('60x10 60x10 60x10');
   });
 
-  it('tope con «Al límite»: repite una vez y, si vuelve a llegar, sube', () => {
-    const top = [[60, 10], [60, 10], [60, 10, 'limit']];
+  it('tope con «Fallo»: repite una vez y, si vuelve a llegar, sube', () => {
+    const top = [[60, 10], [60, 10], [60, 10, 'fail']];
     expect(target([past('2026-06-08', top)]).text).toMatch(/^Hoy: repite 60 kg/);
     expect(target([past('2026-06-08', top), past('2026-06-01', top)]).text).toMatch(/^Sube a 62,5/);
   });
 
-  it('con objetivo @9-10, «Al límite» en la última sí vale para subir; antes, no', () => {
+  it('un «Al límite» de antes cuenta como Justo: sube', () => {
+    expect(target([past('2026-06-08', [[60, 10], [60, 10], [60, 10, 'limit']])]).text).toMatch(/^Sube a 62,5/);
+  });
+
+  it('con @8 en todas (rumano), un Justo también frena, una vez', () => {
+    const rdl = { ...PRESS, targetRpe: [8] };
+    const top = (e) => past('2026-06-08', [[60, 10, 'good'], [60, 10, 'good'], [60, 10, e]]);
+    expect(target([top('good')], rdl).text).toMatch(/^Sube a 62,5/);
+    for (const e of ['hard', 'limit', 'fail']) expect(target([top(e)], rdl).text).toMatch(/^Hoy: repite 60 kg/);
+    expect(target([top('hard')], rdl).reason).toMatch(/más duro de lo que toca/);
+    expect(target([top('hard'), past('2026-06-01', same(3, 60, 10, 'hard'))], rdl).text).toMatch(/^Sube a 62,5/);
+  });
+
+  it('en máquinas y aislamientos, «Fallo» en la última sí vale para subir; antes, no', () => {
     const curl = { ...CURL, stack: undefined, increment: 2 };
-    expect(target([past('2026-06-08', [[20, 12], [20, 12], [20, 12, 'limit']])], curl).text).toMatch(/^Sube a 22/);
-    expect(target([past('2026-06-08', [[20, 12, 'limit'], [20, 12], [20, 12]])], curl).text).toMatch(/repite/);
+    expect(target([past('2026-06-08', [[20, 12], [20, 12], [20, 12, 'fail']])], curl).text).toMatch(/^Sube a 22/);
+    expect(target([past('2026-06-08', [[20, 12, 'fail'], [20, 12], [20, 12]])], curl).text).toMatch(/repite/);
   });
 
   it('compara con el mismo día de la rutina aunque haya algo más reciente en otro', () => {

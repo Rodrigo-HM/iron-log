@@ -8,7 +8,7 @@
 
 import { mainExerciseName } from './checkin';
 import { pains } from './comment';
-import { EFFORT_RANK, targetRpe } from './effort';
+import { fellShort } from './effort';
 import { similarExercises } from './exercise-library';
 import { fatigue, trackKey } from './fatigue';
 import { exercisePoints, exerciseTrend, verdict } from './progress';
@@ -75,7 +75,7 @@ function look(ex, dayIndex, ctx) {
   const [now, before] = trend.points.slice(-2).reverse();
   const recovering = !!before && now.score > before.score;
   const done = history[0]?.date >= addDays(today, -7); // si esa semana no lo hizo, no hay nada nuevo que decir
-  const spare = (h) => { const e = workingSets(h.sets).work.at(-1)?.effort; return e && EFFORT_RANK[e] + 6 < targetRpe(ex)[0]; };
+  const spare = (h) => fellShort(ex, workingSets(h.sets).work.at(-1)?.effort);
   return {
     ex, dayIndex, day: routine.days[dayIndex].name, history, trend,
     main: mainExerciseName(routine.days[dayIndex].exercises) === ex.name,
@@ -205,8 +205,8 @@ function watchFor(looks, week, inWeek, { phase, routine, past, today, light }) {
   if (slept >= 2) out.push(`Dormiste mal en ${slept} de ${inWeek.length} entrenos. Es lo que más te puede ayudar esta semana.`);
   else if (low >= 2) out.push(`Fuiste con poca energía en ${low} de ${inWeek.length} entrenos. Mira cómo duermes y qué comes antes de entrenar.`);
   const early = inWeek.flatMap(s => s.exercises).flatMap(e => e.sets.slice(0, -1));
-  const limit = early.filter(s => s.effort === 'limit').length;
-  if (limit >= 4 && limit >= early.length / 4) out.push(`${limit} series fueron al límite antes de la última. Déjate 1 rep en las primeras y guarda el fallo para el final.`);
+  const failed = early.filter(s => s.effort === 'fail').length;
+  if (failed >= 4 && failed >= early.length / 4) out.push(`En ${failed} series fallaste antes de la última. Para cuando no veas clara la siguiente: te quedarán más reps para las demás.`);
   const easy = looks.filter(x => x.stuck && x.easy);
   if (easy.length) out.push(`En ${list(easy.slice(0, 3).map(x => x.ex.name.toLowerCase()))} no mejoras, pero acabas con reps de sobra: apura la última.`);
   const weeks = [0, 1, 2, 3].map(w => past.filter(s => s.date >= addDays(today, -7 * (w + 1)) && s.date < addDays(today, -7 * w)).length);

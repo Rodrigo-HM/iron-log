@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import App from '../../src/App';
 import { cancelRest } from '../../src/adapters/restTimer';
 import { FREE_DAY } from '../../src/domain/workouts';
+import { aSecond } from '../fakes/clock';
 import { db, resetDb } from '../fakes/supabase';
 import { resetPhone } from '../fakes/capacitor';
 import { CURL, isoDaysAgo, PRESS, ROUTINE, ROW, same, session } from '../fakes/training';
@@ -43,8 +44,8 @@ const running = () => JSON.parse(localStorage.getItem('iron_log_active_session')
 const filter = () => within(screen.getByRole('group', { name: 'Filtrar por músculo' }));
 const doSet = (ex, si) => {
   const row = cards()[ex].querySelectorAll('.set-block')[si];
+  aSecond();
   fireEvent.click(within(row).getByText(/Justo/));
-  fireEvent.click(row.querySelector('.set-done-btn'));
 };
 const openFree = async () => {
   const v = render(<App />);

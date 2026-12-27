@@ -164,9 +164,11 @@ Cada ejercicio tiene:
 
 Incrementos por defecto: barra +2.5kg · mancuernas +2kg · máquina +5kg
 
-Escala de esfuerzo (básicos y compuestos): 💪 Fácil · 😐 Regular · 😤 Justo · 💀 Al límite
+Escala de esfuerzo, en todas las series (`domain/effort.js`; reglas aprobadas por Rodrigo el 27/12/2026, repo entrenador, `investigacion/2026-12-27-esfuerzo/0-reglas.md`): 💪 Fácil (`easy`, quedan 3 o más) · 😐 Regular (`good`, 2) · 😤 Justo (`hard`, 1 o ninguna) · 💀 Fallo (`fail`, intentó otra y no salió). `limit` («Al límite», 0 en reserva) es de antes de esa fecha: no se marca, se sigue enseñando con su nombre y las reglas lo leen como Justo. No le cambies el significado: hay entrenos guardados y relojes sin actualizar que lo usan. La app no pide nunca fallar.
 
-Apuntar son dos toques: marcar el esfuerzo da por buenos el peso y las reps que salen en gris (`acceptProposed`, `domain/session.js`) y enciende el ✓. Sin esfuerzo no hay ✓, salvo en las back off. Si no hay nada propuesto, no se inventa.
+Apuntar es un toque (Rodrigo, 27/12/2026): marcar el esfuerzo da por buenos el peso y las reps que salen en gris (`acceptProposed`, `domain/session.js`) y deja la serie hecha. Si no hay nada propuesto, no se inventa: señala lo que falta y sale el ✓. El ✓ queda también para las back off y para corregir. Un segundo toque antes de 0,6 s no cuenta, y «Aún no la he hecho» (al abrir la última hecha) deshace uno sin querer.
+
+En los botones va marcado con «Toca» el esfuerzo que se busca en esa serie (`aimEffort`, `domain/effort.js`), no el de la última vez.
 
 Los back offs se calculan automáticamente como % de reducción del top set según esfuerzo.
 

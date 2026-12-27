@@ -41,10 +41,10 @@ describe('informe del lunes', () => {
   });
   it('en qué fijarte: el sueño, el fallo antes de tiempo y las bajadas en directo; dos como mucho', () => {
     const tired = i => ({ checkin: i > 4 ? { sueno: 'mal' } : {} });
-    const week = [0, 1, 2].map(d => session(back(0, d), d, { [ROUTINE.days[d].exercises[0].name]: [[60, 9, 'limit'], [60, 9, 'limit'], [60, 8, 'limit']] }, tired(9)));
+    const week = [0, 1, 2].map(d => session(back(0, d), d, { [ROUTINE.days[d].exercises[0].name]: [[60, 9, 'fail'], [60, 9, 'fail'], [60, 8, 'fail']] }, tired(9)));
     const r = report(week);
     expect(r.body).toMatch(/Dormiste mal en 3 de 3 entrenos/);
-    expect(r.body).toMatch(/6 series fueron al límite antes de la última/);
+    expect(r.body).toMatch(/En 6 series fallaste antes de la última/);
     const live = pressWeeks(Array(3).fill([[60, 8], [60, 7], [55, 8, null, { live: true }]]));
     expect(report(live).body).toMatch(/3 sesiones seguidas bajando de 60 a 55 kg[^]*empieza con 55 kg/);
   });

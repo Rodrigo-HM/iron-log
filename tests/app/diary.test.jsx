@@ -28,7 +28,7 @@ describe('diario pendiente en Inicio', () => {
     expect(screen.getByRole('button', { name: 'Guardar diario' }).disabled).toBe(true);
     screen.getByText('Última serie de Press inclinado: ¿cuántas reps te dejaste?');
     click('Dura');
-    click('0 (fallo)');
+    click('0');
     fireEvent.change(screen.getByPlaceholderText('Dónde y con qué ejercicio'), { target: { value: ' rodilla ' } });
     click('Guardar diario');
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Diario guardado ✓'));

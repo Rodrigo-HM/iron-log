@@ -132,7 +132,7 @@ describe('qué se guarda y qué cuenta', () => {
   });
   it('hacer aquí un ejercicio de otro día no mueve el objetivo de ese día', () => {
     const friday = session(isoDaysAgo(3), 4, { [DB.name]: same(3, 30, 9, 'hard') });
-    const today = session(isoDaysAgo(0), 0, { [DB.name]: same(3, 22, 6, 'limit') });
+    const today = session(isoDaysAgo(0), 0, { [DB.name]: same(3, 22, 6, 'fail') });
     const target = (list) => computeTarget(DB, getExerciseHistory(list, DB.name), { dayIndex: 4 });
     expect(target([today, friday])).toEqual(target([friday]));
   });

@@ -29,7 +29,7 @@ public class ScreensTest {
 
     private static JSONObject snapshot() throws Exception {
         JSONArray steps = new JSONArray()
-            .put(step(0, 0, "Press banca plano con barra", "TOP", "Serie 1 de 3", "100", "8", 2.5, true, 240, "Objetivo: 100 kg × 8"))
+            .put(step(0, 0, "Press banca plano con barra", "TOP", "Serie 1 de 3", "100", "8", 2.5, true, 240, "Objetivo: 100 kg × 8").put("aim", new JSONArray().put("good").put("hard")))
             .put(step(0, 1, "Press banca plano con barra", "B1", "Serie 2 de 3", "90", "9", 2.5, false, 180, "Objetivo: 90 kg × 9"))
             .put(step(1, 0, "Elevaciones laterales en polea", "1", "Serie 1 de 3", "7.5", "15", 1, false, 90, "Última vez: 7,5 kg × 14"));
         return new JSONObject().put("v", 1).put("sid", "0-2026-12-16").put("title", "Torso A").put("ack", 0)
@@ -93,6 +93,7 @@ public class ScreensTest {
         // "Hecha" en un básico → pregunta el esfuerzo.
         View done = findByText(c.get().getWindow().getDecorView(), "✓  Hecha");
         done.performClick();
+        if (findByText(c.get().getWindow().getDecorView(), "Toca Regular o Justo") == null) throw new AssertionError("no dice qué esfuerzo toca");
         shot(c, "3-esfuerzo");
 
         View hard = findByText(c.get().getWindow().getDecorView(), "Justo");
@@ -128,23 +129,23 @@ public class ScreensTest {
         if (store.isFinishing()) throw new AssertionError("sigue en guardando");
     }
 
-    /** Al límite: el reloj suma los segundos él solo y dice por qué, sin esperar al móvil. */
+    /** Fallo: el reloj suma los segundos él solo y dice por qué, sin esperar al móvil. */
     @Test
-    public void limitAddsRest() throws Exception {
+    public void failAddsRest() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         Store store = Store.get(c.get());
         // kg, reps, esfuerzo, segundos de descanso esperados (150 de base)
         Object[][] cases = {
-            { "50", "9", "limit", 180 }, { "50.0", "12", "limit", 180 },
-            { "50", "6", "limit", 180 },   // aunque toque bajar el peso
+            { "50", "9", "fail", 180 }, { "50.0", "12", "fail", 180 },
+            { "50", "6", "fail", 180 },   // aunque toque bajar el peso
             { "50", "9", "hard", 150 },
-            { "52.5", "9", "limit", 180 }, // o lleve otro peso
+            { "52.5", "9", "fail", 180 }, // o lleve otro peso
         };
         int n = 0;
         for (Object[] k : cases) {
             store.onSnapshot(null);
             JSONObject first = step(0, 0, "Press inclinado en multipower", "1", "Serie 1 de 4", "50", "10", 2.5, true, 150, "Objetivo: 50 kg × 10")
-                .put("limitRest", new JSONObject().put("sec", 30).put("kg", "50").put("minReps", 0));
+                .put("failRest", 30);
             JSONObject second = step(0, 1, "Press inclinado en multipower", "2", "Serie 2 de 4", "50", "10", 2.5, true, 150, "Objetivo: 50 kg × 10");
             store.onSnapshot(new JSONObject().put("v", 1).put("sid", "t" + (n++)).put("title", "Push").put("ack", 0)
                 .put("done", 0).put("total", 4).put("steps", new JSONArray().put(first).put(second)));
@@ -152,10 +153,10 @@ public class ScreensTest {
             JSONObject r = store.rest();
             int want = (Integer) k[3];
             String set = r.optString("setText");
-            String wantSet = (want > 150 ? "+30 s: al límite · " : "") + "Serie 2 de 4";
+            String wantSet = (want > 150 ? "+30 s: fallo · " : "") + "Serie 2 de 4";
             if (r.optLong("total") != want * 1000L || !set.equals(wantSet))
                 throw new AssertionError(java.util.Arrays.toString(k) + " → " + r);
-            if (n == 1) { prefix = ""; shot(c, "4b-descanso-limite"); }
+            if (n == 1) { prefix = ""; shot(c, "4b-descanso-fallo"); }
         }
         store.onSnapshot(null);
     }
@@ -357,7 +358,7 @@ public class ScreensTest {
         store.onSnapshot(phone("1-" + today, 0, 0));
         store.onSnapshot(phone(sid, 0, 0));
         see(root, "Ejercicio Pull");
-        store.completeSet(store.steps().get(0), "50", "10", "limit");
+        store.completeSet(store.steps().get(0), "50", "10", "fail");
         store.restAction("skip");
         see(root, "Serie 2 de 2");
         check(store.doneCount() == 1, "cuenta la serie");

@@ -505,7 +505,8 @@ button { font-family: inherit; }
 
 .set-block.can-open { pointer-events: auto; cursor: pointer; }
 .set-block.can-open.set-completed .set-done-btn { width: 44px; height: 44px; }
-.fixing { padding: 2px 0 8px; font-size: 13px; font-weight: 700; color: var(--second); }
+.fixing { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 0 8px; font-size: 13px; font-weight: 700; color: var(--second); }
+.fixing button { min-height: 40px; padding: 0; border: 0; background: none; color: var(--text-dim); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 
 /* Cuánto va del entreno */
 .set-strip { display: flex; gap: 9px; margin: -8px 0 16px; }
@@ -539,6 +540,7 @@ button { font-family: inherit; }
   gap: 8px;
   align-items: center;
 }
+.set-row.no-check { grid-template-columns: 22px 1fr 1fr; }
 
 .set-num {
   font-size: 14px;
@@ -1219,7 +1221,16 @@ button.home-card { cursor: pointer; }
   transition: all 0.15s;
 }
 .effort-btn.active { border-color: var(--second); background: rgba(var(--second-rgb), 0.18); }
-.effort-btn.prev { border-style: dashed; border-color: var(--text-faint); }
+.effort-btn.toca { position: relative; border-color: var(--second); }
+.toca-tag {
+  position: absolute;
+  top: -9px;
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: var(--second);
+  color: var(--bg);
+  font-size: 11px;
+}
 .effort-rir { font-size: 11px; font-weight: 500; color: var(--text-dim); }
 
 /* Effort select en filas compactas */
@@ -1248,7 +1259,7 @@ button.home-card { cursor: pointer; }
 .set-effort-row {
   display: flex;
   justify-content: center;
-  padding: 6px 0 4px;
+  padding: 12px 0 4px;
 }
 
 .set-block.top-set-row .set-num {
@@ -2033,7 +2044,8 @@ body:has(.rest-timer) :is(.spotify-mini, .spotify-mini-collapsed, .toast) { tran
 .coach-set.effort-easy { --c: #4ade80; }
 .coach-set.effort-good { --c: #60a5fa; }
 .coach-set.effort-hard { --c: var(--yellow); }
-.coach-set.effort-limit { --c: #ef4444; background: rgba(239, 68, 68, 0.12); }
+.coach-set.effort-limit { --c: #fb923c; }
+.coach-set.effort-fail { --c: #ef4444; background: rgba(239, 68, 68, 0.12); }
 .coach-set-reps { font-size: 17px; font-weight: 700; }
 .coach-set-kg { font-size: 11px; color: var(--text-dim); }
 .coach-set-effort { font-size: 11px; color: var(--c); white-space: nowrap; }
@@ -2220,8 +2232,9 @@ body:has(.rest-timer) :is(.spotify-mini, .spotify-mini-collapsed, .toast) { tran
 .effort-easy { --c: #4ade80; }
 .effort-good { --c: #60a5fa; }
 .effort-hard { --c: var(--yellow); }
-.effort-limit { --c: #ef4444; }
-.wk-legend { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--text-dim); }
+.effort-limit { --c: #fb923c; }
+.effort-fail { --c: #ef4444; }
+.wk-legend { display: grid; grid-auto-flow: column; justify-content: space-between; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--text-dim); }
 .wk-legend div { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 6px; }
 .wk-legend i { width: 9px; height: 9px; border-radius: 2px; background: var(--c); }
 .wk-legend strong { font-size: 16px; color: var(--text); }

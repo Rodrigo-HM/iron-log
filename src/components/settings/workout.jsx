@@ -8,7 +8,7 @@ import { Row, SwitchRow } from './fields';
 
 const SWITCHES = [
   { key: 'targets', label: 'Objetivo del programa', hint: 'Peso y reps de hoy en cada serie' },
-  { key: 'live', label: 'Avisos en directo', hint: 'Qué hacer tras una serie fácil o al límite' },
+  { key: 'live', label: 'Avisos en directo', hint: 'Qué hacer tras una serie fácil o si fallas' },
   { key: 'warmup', label: 'Series de aproximación', hint: 'Con cuánto calentar en los grandes' },
 ];
 

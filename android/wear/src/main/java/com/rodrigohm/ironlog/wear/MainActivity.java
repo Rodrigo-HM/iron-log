@@ -18,8 +18,11 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import com.rodrigohm.ironlog.shared.SetAction;
+
 import org.json.JSONObject;
 
 /**
@@ -29,7 +32,7 @@ import org.json.JSONObject;
  *  - aproximación (antes de la serie 1 de los principales): los pesos juntos y
  *    "Hecha", que se pone en verde un momento y pasa a la serie;
  *  - serie: ejercicio, objetivo, kg y reps con − / + y "Hecha";
- *  - esfuerzo (básicos y compuestos): Fácil / Regular / Justo / Al límite;
+ *  - esfuerzo (básicos y compuestos): Fácil / Regular / Justo / Fallo, con el que toca marcado;
  *  - descanso: cuenta atrás grande, lo siguiente y −30 / +30 / Saltar;
  *  - salir: deslizando a la derecha, guardar, descartar o seguir;
  *  - fin: "Terminar" y
@@ -857,20 +860,24 @@ public class MainActivity extends Activity implements Store.Listener {
     private void renderEffort(JSONObject step) {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         column.setPadding(dp(18), dp(10), dp(18), dp(6));
-        heading(text("¿Cómo ha ido?", 14, TEXT, true), text(fmtKg(kg) + " kg × " + reps, 11, dim(), false));
-        space(6);
         String[][] levels = {
             { "easy", "Fácil", "#2E7D32" },
             { "good", "Regular", "#8A7800" },
             { "hard", "Justo", "#E65100" },
-            { "limit", "Al límite", "#B71C1C" },
+            { "fail", "Fallo", "#B71C1C" },
         };
+        List<String> aim = new ArrayList<>();
+        for (String[] l : levels) if (SetAction.isAim(step, l[0])) aim.add(l[1]);
+        heading(text("¿Cómo ha ido?", 14, TEXT, true),
+            text(aim.isEmpty() ? fmtKg(kg) + " kg × " + reps : "Toca " + String.join(" o ", aim), 11, dim(), false));
+        space(6);
         for (int r = 0; r < 2; r++) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             for (int c = 0; c < 2; c++) {
                 String[] l = levels[r * 2 + c];
                 TextView b = button(l[1], Color.parseColor(l[2]), TEXT, 46);
+                if (aim.contains(l[1])) ((GradientDrawable) b.getBackground()).setStroke(dp(2), TEXT);
                 b.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(13));
                 b.setOnClickListener(v -> {
                     v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);

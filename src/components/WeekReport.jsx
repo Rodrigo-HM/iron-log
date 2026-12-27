@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { effortLabel } from '../domain/effort';
 
 // ─── GRÁFICOS DEL INFORME SEMANAL ───────────────────────────────────────────
 // Los datos los prepara src/domain/week.js.
 
 const LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const EFFORT = [['easy', 'Fácil'], ['good', 'Regular'], ['hard', 'Justo'], ['limit', 'Al límite']];
+const EFFORT = ['easy', 'good', 'hard', 'limit', 'fail'].map(k => [k, effortLabel(k)]); // `limit`, solo en semanas de antes
 const dec = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 const fmtDay = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 
@@ -72,7 +73,7 @@ function Effort({ week }) {
         ))}
       </div>
       <div className="wk-legend">
-        {EFFORT.map(([k, label]) => (
+        {EFFORT.filter(([k]) => k !== 'limit' || week.effort[k]).map(([k, label]) => (
           <div key={k} className={`effort-${k}`}><i /><strong>{week.effort[k]}</strong><span>{label}</span></div>
         ))}
       </div>

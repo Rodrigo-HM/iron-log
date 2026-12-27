@@ -7,7 +7,7 @@
 // El texto es el mismo Markdown mínimo de sus mensajes (components/Coach.jsx).
 
 import { mainExerciseDone } from './checkin';
-import { EFFORT_RANK, targetRpe } from './effort';
+import { aimEffort, EFFORT_RANK, failOkOnLast, fellShort, targetRpe } from './effort';
 import { EXERCISE_LIBRARY } from './exercise-library';
 import { muscleOf, shortRest } from './recovery';
 import { computeTarget, fmtKg, snapKg, weightStep, workingSets } from './target';
@@ -50,20 +50,20 @@ const work = (sets) => {
   return { w, t: done.map(s => ({ kg: s.kgN, reps: s.repsN, effort: s.effort ?? null })) };
 };
 
-/** Las series en la línea que se pinta como fichas: "12 @8 · 11 @10" (o "50×7 @9" si cambia el peso). */
+/** Las series en la línea que se pinta como fichas: "12 @8 · 11 @fallo" (o "50×7 @9" si cambia el peso). */
 function setsLine(ss) {
   const mixed = new Set(ss.map(s => s.kg)).size > 1;
-  return ss.map(s => `${mixed ? `${fmtKg(s.kg)}×` : ''}${s.reps}${s.effort ? ` @${EFFORT_RANK[s.effort] + 6}` : ''}`).join(' · ');
+  return ss.map(s => `${mixed ? `${fmtKg(s.kg)}×` : ''}${s.reps}${s.effort ? ` @${{ limit: 10, fail: 'fallo' }[s.effort] ?? EFFORT_RANK[s.effort] + 6}` : ''}`).join(' · ');
 }
 
-/** Primera serie "Al límite" que no es la última, y reps que pierde la siguiente con el mismo peso. */
-function earlyLimit(ss) {
-  const i = ss.slice(0, -1).findIndex(s => s.effort === 'limit');
+/** Primera serie al fallo que no es la última, y reps que pierde la siguiente con el mismo peso. */
+function earlyFail(ss) {
+  const i = ss.slice(0, -1).findIndex(s => s.effort === 'fail');
   return i < 0 ? { i: null, drop: null } : { i, drop: ss[i + 1].kg === ss[i].kg ? ss[i].reps - ss[i + 1].reps : null };
 }
 
 /** Cuántas reps dejarse en la última, según el esfuerzo que pide el ejercicio. */
-const reserve = ([lo, hi]) => (lo >= 9 ? 'te quede 1 como mucho' : hi > lo ? 'te queden 1 o 2' : `te queden ${10 - lo}`);
+const reserve = (def) => (aimEffort(def, 0, 1)[0] === 'hard' ? 'te quede 1 como mucho' : `te queden ${10 - targetRpe(def)[1]}`);
 
 /** Lo más útil que se puede decir de un ejercicio: { weight, type, title, text }, o null. */
 function review(e, before, ck) {
@@ -73,18 +73,18 @@ function review(e, before, ck) {
   const { w: pw, t: pt } = prev ? work(prev) : { w: null, t: [] };
   const n = pw === w ? Math.min(t.length, pt.length) : 0;
   const diff = n ? sum(t.slice(0, n)) - sum(pt.slice(0, n)) : null;
-  const { i: li, drop } = earlyLimit(ss);
+  const { i: li, drop } = earlyFail(ss);
   const far = rpe[0] < 9 ? 2 : 3; // reps por debajo del mínimo para bajar peso (D2/D3/D9)
   const under = t.map((s, i) => i).filter(i => t[i].reps < lo);
   const farUnder = under.filter(i => t[i].reps <= lo - far);
   const raised = pw !== null && w > pw;
   const down = e.down ? `a ${fmtKg(e.down)} kg` : 'un salto';
-  const tired = before.find(b => b.muscle && b.muscle === e.muscle && b.ss.filter(s => s.effort === 'limit').length >= 2);
+  const tired = before.find(b => b.muscle && b.muscle === e.muscle && b.ss.filter(s => s.effort === 'fail').length >= 2);
 
-  // 1. Primera serie más pesada que el resto y al límite.
-  if (ss.length > 2 && ss[0].kg > w && ss[0].effort === 'limit') {
+  // 1. Primera serie más pesada que el resto y al fallo.
+  if (ss.length > 2 && ss[0].kg > w && ss[0].effort === 'fail') {
     return { weight: 4, type: 'start', title: `empezaste muy pesado en ${short(name)}`,
-      text: `Abriste con ${fmtKg(ss[0].kg)} kg y al límite, y las demás las hiciste con ${fmtKg(w)}. Esa primera serie le quita reps a las que más cuentan. Si te gusta abrir pesado, córtala con 1 rep en reserva; si no, todas con ${fmtKg(w)} kg.` };
+      text: `Abriste con ${fmtKg(ss[0].kg)} kg y fallaste, y las demás las hiciste con ${fmtKg(w)}. Esa primera serie le quita reps a las que más cuentan. Si te gusta abrir pesado, córtala con 1 rep en reserva; si no, todas con ${fmtKg(w)} kg.` };
   }
 
   // 2. El peso le quedó grande y no lo bajó.
@@ -96,7 +96,7 @@ function review(e, before, ck) {
     }
     return { weight: 5, type: 'weight', title: `demasiado peso en ${short(name)}`,
       text: from + (li !== null && ss[li].reps >= lo
-        ? `La ${ORD[li + 1]} fue al límite y te pasó factura: déjate 1 rep ahí. Si aun así no llegas a ${lo}, baja ${down} para las que queden.`
+        ? `En la ${ORD[li + 1]} fallaste y te pasó factura: déjate 1 rep ahí. Si aun así no llegas a ${lo}, baja ${down} para las que queden.`
         : `Hoy ese peso era mucho: cuando pase, baja ${down} en las que queden. Trabajas igual el músculo y no te sales del rango.`) };
   }
 
@@ -117,16 +117,16 @@ function review(e, before, ck) {
       causes.push('apretaste menos que la última vez');
       advice = 'No estás más flojo: te quedaban reps. Apura más la última.';
     }
-    const cold = ss.length > 1 && ss[0].effort === 'limit' && ss[1].kg === ss[0].kg && ss[1].reps >= ss[0].reps
+    const cold = ss.length > 1 && ss[0].effort === 'fail' && ss[1].kg === ss[0].kg && ss[1].reps >= ss[0].reps
       && EFFORT_RANK[ss[1].effort] < 4 && !before.some(x => x.muscle === e.muscle);
     if (cold) {
       causes.push('la 1.ª te pilló en frío (la 2.ª te salió igual con más margen)');
       advice ??= 'La próxima vez haz antes las series de aproximación que te pone la app.';
     } else if (li !== null) {
-      causes.push(`la ${ORD[li + 1]} fue al límite antes de tiempo`);
+      causes.push(`en la ${ORD[li + 1]} fallaste antes de tiempo`);
       advice ??= `Deja 1 rep en la ${ORD[li + 1]} y mira si aguantas mejor las siguientes.`;
     }
-    if (tired) causes.push(`venías cargado de ${short(tired.name)}, con varias series al límite`);
+    if (tired) causes.push(`venías cargado de ${short(tired.name)}, con varias series al fallo`);
     if (e.prevPos !== null && e.pos >= e.prevPos + 2) causes.push('lo hiciste más tarde que la última vez');
     if (ck.sueno === 'mal') causes.push('dormiste mal');
     if (ck.energia === 'baja') causes.push('ibas con poca energía');
@@ -144,30 +144,34 @@ function review(e, before, ck) {
     return { weight: causes.length ? 4 : 3, type: 'worse', title: `${short(name)} flojeó`, text: text.trim() };
   }
 
-  // 5. Al límite antes de la última y se nota después.
+  // 5. Fallo antes de la última y se nota después.
   const last = ss[ss.length - 1];
   const less = diff !== null && diff < 0;
   if (li !== null && drop !== null && (drop >= 2 || (drop >= 1 && (less || ss[li + 1].reps < lo || last.reps < lo)))) {
-    let text = `La ${ORD[li + 1]} fue al límite y la siguiente cayó de ${ss[li].reps} a ${ss[li + 1].reps}. `;
+    let text = `En la ${ORD[li + 1]} fallaste y la siguiente cayó de ${ss[li].reps} a ${ss[li + 1].reps}. `;
     if (less) text += `En total, ${-diff} rep${diff < -1 ? 's' : ''} menos que la última vez. `;
-    if (tired) text += `También pesa que venías de ${short(tired.name)} con varias series al límite. `;
+    if (tired) text += `También pesa que venías de ${short(tired.name)} con varias series al fallo. `;
     const good = last.reps >= lo && t.every(s => s.reps >= lo);
     if (last.reps < lo) text += `La última se quedó en ${last.reps}, por debajo de ${lo}. `;
     else if (good) text += GOOD_WEIGHT;
-    text += `Corta la ${ORD[li + 1]} con 1 rep en reserva${rpe[0] >= 9 ? ' y deja el fallo para la última.' : good ? '.' : ': aquí no hace falta el fallo.'}`;
+    text += `Corta la ${ORD[li + 1]} con 1 rep en reserva${good ? '.' : ': no hace falta fallar.'}`;
     return { weight: less ? 4 : 3, type: 'limit', title: `te vaciaste pronto en ${short(name)}`, text };
   }
 
-  // 6. Solo la última al límite, en un ejercicio que pide parar antes.
-  if (rpe[0] < 9 && last.effort === 'limit') {
+  // 6. Solo falló la última: sobra en los pesados y si luego viene otro de ese músculo.
+  if (last.effort === 'fail' && !failOkOnLast(e.def)) {
     return { weight: 2, type: 'end', title: `te sobró el fallo en ${short(name)}`,
-      text: 'La última fue al límite y aquí conviene parar antes: no da más músculo y, aunque llegues al tope, la app te hará repetir el peso antes de subir.' };
+      text: 'En la última fallaste y aquí conviene parar antes: apenas da más músculo y, aunque llegues al tope, la app te hará repetir el peso antes de subir.' };
+  }
+  if (last.effort === 'fail' && e.next) {
+    return { weight: 1, type: 'end', title: `te sobró el fallo en ${short(name)}`,
+      text: `En la última fallaste y luego venía ${short(e.next)}, del mismo músculo. Guárdate una ahí; donde menos molesta fallar es en el último ejercicio de cada músculo.` };
   }
 
   // 7. Se dejó reps: la última, lejos del objetivo.
-  if (last.effort === 'easy' || (last.effort === 'good' && rpe[0] >= 9)) {
+  if (fellShort(e.def, last.effort)) {
     return { weight: 2, type: 'margin', title: `te dejaste margen en ${short(name)}`,
-      text: `Acabaste la última con ${last.effort === 'easy' ? '3 o más' : '2'} reps en reserva. Es la serie en la que menos arriesgas: apúrala hasta que ${reserve(rpe)}, aunque te pases del rango.` };
+      text: `Acabaste la última con ${last.effort === 'easy' ? '3 o más' : '2'} reps en reserva. Es la serie en la que menos arriesgas: apúrala hasta que ${reserve(e.def)}, aunque te pases del rango.` };
   }
   return null;
 }
@@ -239,6 +243,7 @@ export function sessionComment(session, { sessions = [], days: routineDays = [],
     };
   }).filter(Boolean);
   if (!exs.length) return null;
+  exs.forEach((e, i) => { e.next = e.muscle ? exs.slice(i + 1).find(x => x.muscle === e.muscle)?.name ?? null : null; });
 
   const say = (title, lines) => ({ title: `${(free ? dayOf([], session.workoutId) : day)?.name ?? 'Entreno'}: ${title}`, body: lines.filter(Boolean).join('\n\n') });
 
@@ -290,7 +295,7 @@ export function sessionComment(session, { sessions = [], days: routineDays = [],
   const sources = [...new Set(picked.flatMap(f => SOURCES[f.type]))].sort((a, b) => (a === OWN) - (b === OWN) || (a < b ? -1 : 1));
 
   const title = goodTitle ? goodLine(good.slice(0, 1))
-    : early.length > 1 ? 'al límite demasiado pronto'
+    : early.length > 1 ? 'fallaste demasiado pronto en varios'
       : top ? top.title : first ? 'primer entreno apuntado' : 'nada que corregir';
   return say(title, [
     rest.length && `**${goodTitle ? 'También bien' : 'Bien'}:** ${goodLine(rest)}.`,
