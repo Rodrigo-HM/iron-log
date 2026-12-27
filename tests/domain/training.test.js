@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { needsWarmup, pendingWarmup, warmupSets, warmupText } from '../../src/domain/warmup';
+import { needsWarmup, pendingWarmup, restAdvice, warmupSets, warmupText } from '../../src/domain/warmup';
 import { muscleOf, restWarnings, shortRest } from '../../src/domain/recovery';
+import { weekReport } from '../../src/domain/week';
 import { deloadKg, deloadSetCount, deloadTarget, deloadWeek } from '../../src/domain/deload';
 import { kgMover, lastSetup } from '../../src/domain/machine';
+import { EXERCISE_LIBRARY } from '../../src/domain/exercise-library';
 import { CURL, isoDaysAgo, past, PRESS, same, session, sets, SQUAT } from '../fakes/training';
 
 const kgs = (list) => list.map(s => `${s.kg}x${s.reps}`).join(' ');
@@ -29,6 +31,11 @@ describe('aproximación', () => {
     expect(day.map((_, i) => needsWarmup(day, i))).toEqual([true, false, false, true]);
     expect(needsWarmup([ex('Press inclinado', 'compound', true)], 0)).toBe(false);
   });
+  it('hip thrust y press de hombro, sin aproximación: llegan calientes de los grandes de antes', () => {
+    const ex = (name, main) => ({ name, main, type: 'compound', sets: sets([['', '']]) });
+    const day = [ex('Peso muerto rumano'), ex('Hip Thrust'), ex('Press hombro máquina'), ex('Máquina azul', ['Pecho'])];
+    expect(day.map((_, i) => needsWarmup(day, i))).toEqual([true, false, false, true]);
+  });
   it('marcada como hecha, deja de salir', () => {
     const day = [{ name: 'Press inclinado', type: 'compound', sets: sets([['', '']]) }];
     expect(pendingWarmup(day, 0, PRESS, [], { sets: [{ kg: 60 }] })).toHaveLength(2);
@@ -48,8 +55,39 @@ describe('poco descanso de un músculo', () => {
     expect(shortRest(usual, { date: '2026-06-15', dayIndex: 0, muscle: 'pecho' })).toBeNull();
     expect(shortRest(usual.slice(0, 3), { date: '2026-06-10', dayIndex: 0, muscle: 'pecho' })).toBeNull();
   });
-  it('sabe de qué músculo es cada ejercicio', () => {
-    expect(['Hack squat', 'Curl femoral', 'Curl polea', 'Jalón al pecho', 'Yoga'].map(muscleOf)).toEqual(['cuádriceps', 'femoral', 'bíceps', 'espalda', null]);
+  it('sabe de qué músculo es cada ejercicio de la lista', () => {
+    expect(EXERCISE_LIBRARY.filter(e => !muscleOf(e)).map(e => e.name)).toEqual([]);
+    const of = (...names) => names.map(name => muscleOf({ name }));
+    expect(of('Hip Thrust', 'Press hombro máquina', 'Elevaciones laterales polea', 'Pájaros máquina', 'Fondos tríceps'))
+      .toEqual(['glúteo', 'hombro frontal', 'hombro lateral', 'hombro posterior', 'tríceps']);
+  });
+  it('de uno que no está en la lista, por el nombre; de uno propio, lo que dijo quien lo creó', () => {
+    expect(['Hack squat raro', 'Curl femoral', 'Jalón al pecho', 'Yoga'].map(name => muscleOf({ name }))).toEqual(['cuádriceps', 'femoral', 'espalda', null]);
+    expect(muscleOf({ name: 'Máquina azul', main: ['Glúteo'] })).toBe('glúteo');
+  });
+  it('`main: true` en la rutina solo dice que es el principal del día, no sus músculos', () => {
+    expect(['Hack squat', 'Sentadilla rara'].map(name => muscleOf({ name, main: true }))).toEqual(['cuádriceps', 'cuádriceps']);
+    const routine = { days: [{ exercises: [{ name: 'Hack squat', main: true }] }] };
+    expect(weekReport([session('2026-06-08', 0, { 'Hack squat': same(3, 80, 8) })], routine, '2026-06-15').muscles.map(m => m.name)).toEqual(['Cuádriceps']);
+  });
+  it('avisa también con los que no se reconocían por el nombre y con los propios', () => {
+    const thrust = [1, 2, 3, 4, 5].map(n => session(isoDaysAgo(7 * n, Date.parse('2026-06-15')), 0, { 'Hip Thrust': same(3, 90, 8) }));
+    const after = (name, main) => {
+      const s = session('2026-06-13', 3, { [name]: same(3, 80, 8) });
+      const list = [{ ...s, exercises: s.exercises.map(e => ({ ...e, main })) }, ...thrust];
+      return restWarnings(list, { date: '2026-06-15', dayIndex: 0, exercises: [{ name: 'Hip Thrust', type: 'compound' }] });
+    };
+    expect(after('Hip Thrust máquina')).toMatchObject([{ muscle: 'glúteo', days: 2, usual: 7 }]);
+    expect(after('Máquina azul', ['Femoral', 'Glúteo'])).toHaveLength(1);
+    expect(after('Pájaros máquina')).toEqual([]);
+  });
+  it('habla del primer ejercicio grande, y de la aproximación solo donde la hay', () => {
+    const thrust = [1, 2, 3, 4, 5].map(n => session(isoDaysAgo(7 * n, Date.parse('2026-06-15')), 0, { 'Hip Thrust': same(3, 90, 8), 'Hack squat': same(3, 90, 8) }));
+    const list = [session('2026-06-13', 3, { 'Hip Thrust': same(3, 90, 8), Prensa: same(3, 90, 8) }), ...thrust];
+    const [glute, quad] = restWarnings(list, { date: '2026-06-15', dayIndex: 0, exercises: [{ name: 'Abductores máquina', type: 'iso' }, { name: 'Hip Thrust', type: 'compound' }, { name: 'Hack squat', type: 'compound' }] });
+    expect([glute.exercise, glute.exIdx]).toEqual(['Hip Thrust', 1]);
+    expect(restAdvice(glute)).toBe('No busques récord en la primera serie de Hip Thrust.');
+    expect(restAdvice(quad)).toBe('No te saltes la aproximación en Hack squat ni busques récord en la primera.');
   });
 });
 

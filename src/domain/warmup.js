@@ -66,16 +66,24 @@ export function pendingWarmup(exercises, i, exDef, history, target) {
   return warmupSets(exDef, history, kg);
 }
 
+/** Glúteo y hombro llegan calientes del peso muerto o del press que va delante. */
+const NO_WARMUP = /^(glúteo|hombro)/;
+
 /**
  * ¿Toca aproximar en el ejercicio `i`? Solo en el principal de cada músculo (el
  * primero grande de la rutina de hoy), si no lleva ninguna serie hecha y su
  * músculo aún no ha trabajado. En los demás no sale nunca, aunque se abran o se
- * hagan antes (Rodrigo, 23/12/2026).
+ * hagan antes (Rodrigo, 23/12/2026). `exercises`: uno propio, con su `main`.
  */
 export function needsWarmup(exercises, i) {
   const ex = exercises[i];
-  const muscle = muscleOf(ex?.name);
-  if (!muscle || ex.type === 'iso' || (ex.sets ?? []).some(isDone)) return false;
-  const big = exercises.filter(o => o.type !== 'iso' && muscleOf(o.name) === muscle);
+  const muscle = muscleOf(ex);
+  if (!muscle || NO_WARMUP.test(muscle) || ex.type === 'iso' || (ex.sets ?? []).some(isDone)) return false;
+  const big = exercises.filter(o => o.type !== 'iso' && muscleOf(o) === muscle);
   return big.find(o => !o.skipped) === ex && !big.some(o => (o.sets ?? []).some(isDone));
 }
+
+/** Qué hacer si un músculo llega con poco descanso (`restWarnings`). */
+export const restAdvice = ({ muscle, exercise }) => (NO_WARMUP.test(muscle)
+  ? `No busques récord en la primera serie de ${exercise}.`
+  : `No te saltes la aproximación en ${exercise} ni busques récord en la primera.`);

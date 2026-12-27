@@ -140,7 +140,7 @@ describe('qué se guarda y qué cuenta', () => {
 
 describe('qué se ofrece', () => {
   const sessions = [session(isoDaysAgo(20), 3, { [DB.name]: same(3, 26, 9, 'hard'), 'Aperturas máquina': same(3, 40, 12) }), session(isoDaysAgo(9), 3, { 'Press inclinado': same(3, 60, 9) })];
-  const found = alternatives('Press inclinado', { sessions, exclude: ['Press inclinado', 'Press inclinado barra'] });
+  const found = alternatives({ name: 'Press inclinado' }, { sessions, exclude: ['Press inclinado', 'Press inclinado barra'] });
   it('primero los del mismo músculo que ya ha hecho, con su última vez', () => {
     expect(found.done.map(x => [x.ex.name, x.last])).toEqual([[DB.name, '26 kg × 9 · 9 · 9'], ['Aperturas máquina', '40 kg × 12 · 12 · 12']]);
   });
@@ -152,11 +152,16 @@ describe('qué se ofrece', () => {
     expect(found.similar.every(x => x.ex.muscle === 'Pecho')).toBe(true);
   });
   it('manda el movimiento, no el aparato: si la Smith está ocupada, otro inclinado antes que otra Smith', () => {
-    const list = alternatives('Press inclinado Smith', { sessions: [], exclude: ['Press inclinado Smith'] }).similar.map(x => x.ex.name);
+    const list = alternatives({ name: 'Press inclinado Smith' }, { sessions: [], exclude: ['Press inclinado Smith'] }).similar.map(x => x.ex.name);
     expect(list.slice(0, 3).every(n => n.startsWith('Press inclinado'))).toBe(true);
   });
+  it('hip thrust y los propios también tienen parecidos', () => {
+    const names = (ex) => alternatives(ex, { sessions: [], exclude: [ex.name] }).similar.map(x => x.ex.name);
+    expect(names({ name: 'Hip Thrust' })).toContain('Hip Thrust máquina');
+    expect(names({ name: 'Máquina azul', main: ['Pecho'] })).toHaveLength(6);
+  });
   it('de un músculo que no conoce, nada', () => {
-    expect(alternatives('Mi máquina rara', { sessions, exclude: [] })).toEqual({ done: [], similar: [] });
+    expect(alternatives({ name: 'Mi máquina rara' }, { sessions, exclude: [] })).toEqual({ done: [], similar: [] });
   });
 });
 

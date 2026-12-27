@@ -179,7 +179,8 @@ Los back offs se calculan automáticamente como % de reducción del top set seg�
 - `domain/exercise-library.js`: los ejercicios que salen al buscar (escritos a mano, con músculo, carga, series y reps). El buscador no mira tildes ni orden, busca también por músculo y lleva debajo un filtro por músculo; no abre el teclado solo, para que se vea la lista.
 - `domain/exercise-guide.js`: la ficha de cada uno («Cómo se hace» en el entreno, ⓘ en el buscador). Textos propios; un ejercicio que no está en la biblioteca no tiene ficha.
 - Dibujos de RepDB en `public/exercises` (`node scripts/dibujos.mjs` baja los que falten). Hay que citarlos (README y ficha) y mirarlos antes: si uno enseña mal el recorrido, se hace uno propio (`own-…`, SVG en `scripts/dibujos-propios.mjs`) o la ficha va sin dibujo.
-- **Al añadir un ejercicio:** biblioteca, ficha y, si hace falta, su músculo en `GROUPS` de `domain/week.js`. Las pruebas avisan de lo que falte.
+- **Los músculos se dicen solo en la biblioteca** (`muscle`, `muscles` y, si hace falta afinar, `group`: hombro frontal, lateral o posterior). De ahí salen el filtro, las series, el informe, el aviso de poco descanso y los parecidos al cambiar. `muscleGroups` (`domain/week.js`) es quien pregunta: lista, propio o, si no está en ningún sitio, por el nombre (`GROUPS`). Ojo: `main` es una lista en los propios, pero `main: true` en algunas rutinas solo marca el principal del día.
+- **Al añadir un ejercicio:** biblioteca (con `group` si es de hombro) y ficha. Las pruebas avisan de lo que falte.
 
 ## Convenciones
 - Español en la UI

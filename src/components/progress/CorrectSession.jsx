@@ -148,7 +148,7 @@ export function CorrectSession({ session, name, isNew, sessions: now, routine, p
         />
       )}
       {sheet?.type === 'rename' && (() => {
-        const { done, similar } = alternatives(picked.name, { sessions, exclude: inDraft });
+        const { done, similar } = alternatives(picked, { sessions, exclude: inDraft });
         return (
           <ExercisePicker
             title={`No era ${picked.name}, era…`} exclude={inDraft}

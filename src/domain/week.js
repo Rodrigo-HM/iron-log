@@ -8,7 +8,10 @@
 import { fmtKg, workingSets } from './target';
 import { sessionChanges, verdict } from './progress';
 import { dayOf, getNextWorkoutDayIndex } from './workouts';
+import { EXERCISE_LIBRARY } from './exercise-library';
 
+// Solo para los que no están en la lista de la app ni son propios (nombres antiguos o
+// de otra app): se saca del nombre.
 const GROUPS = [
   [/laterales/i, 'Hombro lateral'],
   [/p[aá]jaros|face pull/i, 'Hombro posterior'],
@@ -25,8 +28,12 @@ const GROUPS = [
   [/crunch|colgado/i, 'Abdomen'],
 ];
 export const groupOf = (name) => GROUPS.find(([re]) => re.test(name ?? ''))?.[1] ?? 'Otros';
-/** Los de un ejercicio: uno propio (own.js) dice los suyos. */
-export const muscleGroups = (ex) => ex.main ?? [groupOf(ex.name)];
+const LISTED = new Map(EXERCISE_LIBRARY.map(e => [e.name, e.group ?? e.muscle]));
+/**
+ * Los de un ejercicio: la lista de la app o, si es propio (own.js), los que dijo quien
+ * lo creó. En algunas rutinas `main: true` solo marca el principal del día.
+ */
+export const muscleGroups = (ex) => (Array.isArray(ex.main) ? ex.main : [LISTED.get(ex.name) ?? groupOf(ex.name)]);
 
 const pad = (n) => String(n).padStart(2, '0');
 const at = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };

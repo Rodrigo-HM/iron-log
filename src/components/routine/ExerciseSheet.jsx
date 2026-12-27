@@ -34,7 +34,7 @@ function whatIs(ex) {
 
 /** Con qué se abre el formulario de uno propio. Si es de antes de poder crearlos, el músculo sale del nombre. */
 const ownStart = ({ name, type, loadType, main, muscles }) => ({
-  name, type, loadType, main: main ?? MUSCLES.filter(m => m === groupOf(name).split(' ')[0]), muscles: muscles ?? [],
+  name, type, loadType, main: Array.isArray(main) ? main : MUSCLES.filter(m => m === groupOf(name).split(' ')[0]), muscles: muscles ?? [],
 });
 
 /** Lo que no se toca casi nunca. Con lo que tenga puesto, para verlo sin abrirlo. */
