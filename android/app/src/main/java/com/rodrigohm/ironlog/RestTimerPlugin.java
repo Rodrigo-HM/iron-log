@@ -120,7 +120,7 @@ public class RestTimerPlugin extends Plugin {
     }
 
     /**
-     * Entreno con reloj: el servicio se queda en primer plano entre descansos (se
+     * Entreno en curso: el servicio se queda en primer plano entre descansos (se
      * llama con la app delante, al empezar o retomar). Acaba en WearBridge.endSession.
      */
     @PluginMethod

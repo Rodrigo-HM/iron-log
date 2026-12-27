@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import com.rodrigohm.ironlog.shared.SetAction;
 import java.util.ArrayList;
 import java.util.List;
 import org.json.JSONArray;
@@ -259,13 +260,6 @@ final class Store {
         if (snapshot == null) return false;
         long now = System.currentTimeMillis();
         long id = Math.max(now, lastId() + 1);
-        int restSec = step.optInt("rest", 0);
-        int extra = restSec > 0 ? extraRest(step, reps, effort) : 0;
-        restSec += extra;
-        // Mismo texto que extraLabel() en src/domain/live.js.
-        String why = extra > 0 ? "+" + extra + " s: al límite · " : "";
-        long endAt = restSec > 0 ? now + restSec * 1000L : 0;
-
         // Lo siguiente, para el texto del descanso (aquí y en el móvil).
         JSONObject next = null;
         List<JSONObject> left = steps();
@@ -275,39 +269,25 @@ final class Store {
             break;
         }
 
-        JSONObject a = new JSONObject();
+        JSONObject a;
         try {
-            a.put("id", id);
-            a.put("sid", snapshot.optString("sid"));
-            a.put("type", "set");
-            a.put("ex", step.optInt("ex"));
-            a.put("set", step.optInt("set"));
-            a.put("kg", kg);
-            a.put("reps", reps);
-            if (effort != null) a.put("effort", effort);
-            a.put("at", now);
-            a.put("rest", restSec);
-            if (extra > 0) a.put("extra", extra);
-            a.put("endAt", endAt);
-            if (next != null) {
-                JSONObject n = new JSONObject();
-                n.put("exercise", next.optString("name"));
-                n.put("setText", why + next.optString("setText"));
-                n.put("lastText", nextText(next));
-                a.put("next", n);
-            }
-        } catch (JSONException ignored) {}
+            a = SetAction.of(id, snapshot.optString("sid"), step, kg, reps, effort, next, next != null ? nextText(next) : "", now);
+        } catch (JSONException e) {
+            return false;
+        }
         pending.put(a);
 
+        long endAt = a.optLong("endAt");
         if (endAt > 0) {
             JSONObject r = new JSONObject();
+            JSONObject n = a.optJSONObject("next");
             try {
                 r.put("endAt", endAt);
-                r.put("total", restSec * 1000L);
+                r.put("total", a.optInt("rest") * 1000L);
                 r.put("ts", now);
-                r.put("exercise", next != null ? next.optString("name") : "");
-                r.put("setText", next != null ? why + next.optString("setText") : "");
-                r.put("lastText", next != null ? nextText(next) : "");
+                r.put("exercise", n != null ? n.optString("exercise") : "");
+                r.put("setText", n != null ? n.optString("setText") : "");
+                r.put("lastText", n != null ? n.optString("lastText") : "");
             } catch (JSONException ignored) {}
             rest = r;
             RestAlarm.schedule(ctx, endAt);
@@ -335,21 +315,6 @@ final class Store {
         pending.put(a);
         PhoneLink.send(ctx, a);
         changed();
-    }
-
-    /**
-     * Segundos que se suman al descanso si la serie ha ido Al límite y quedan más.
-     * Los manda el móvil ("limitRest": {sec, minReps}); da igual el peso.
-     */
-    private static int extraRest(JSONObject step, String reps, String effort) {
-        JSONObject l = step.optJSONObject("limitRest");
-        if (l == null || !"limit".equals(effort)) return 0;
-        try {
-            double r = Double.parseDouble(reps.replace(',', '.'));
-            return r >= l.optInt("minReps", 99) ? l.optInt("sec", 0) : 0;
-        } catch (NumberFormatException | NullPointerException e) {
-            return 0;
-        }
     }
 
     /** −30 s, +30 s o saltar el descanso. */

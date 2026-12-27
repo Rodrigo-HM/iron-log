@@ -27,6 +27,7 @@ import android.os.VibratorManager;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
+import org.json.JSONObject;
 
 /**
  * Cronómetro de descanso nativo.
@@ -42,11 +43,10 @@ import androidx.core.content.ContextCompat;
  *   la música) y pidiendo foco de audio "transitorio con atenuación": Spotify
  *   baja el volumen, no se para. Suenan dos archivos incluidos en la app
  *   (res/raw); si fallan, se usa el generador de tonos del sistema.
- * - Al terminar: vibración, y la MISMA notificación pasa a "Descanso
- *   terminado" con la serie que toca (no se crea otra). Sin reloj se queda
- *   un minuto y se puede quitar; con reloj se queda fija hasta el siguiente
- *   descanso. Las notificaciones son solo del móvil (setLocalOnly): el reloj
- *   tiene su propia app y no recibe copias.
+ * - Al terminar: vibración, y la MISMA notificación pasa a la serie que toca,
+ *   con el esfuerzo para apuntarla de un toque (NextSet). Se queda fija hasta
+ *   guardar el entreno. Las notificaciones son solo del móvil (setLocalOnly):
+ *   el reloj tiene su propia app y no recibe copias.
  */
 public class RestTimerService extends Service {
 
@@ -60,6 +60,16 @@ public class RestTimerService extends Service {
     static final String EXTRA_ACTIVE = "active";
     /** Cambia lo que toca después sin tocar la cuenta atrás (WatchBrain). */
     static final String ACTION_TEXT = "com.rodrigohm.ironlog.REST_TEXT";
+
+    /** Lo que toca ha cambiado (NextSet): se repinta la notificación si no hay descanso. */
+    static final String ACTION_REFRESH = "com.rodrigohm.ironlog.REST_REFRESH";
+    /** Botones de la serie que toca: apuntarla o cambiar las reps. */
+    static final String ACTION_SET = "com.rodrigohm.ironlog.SET_DONE";
+    static final String ACTION_REPS = "com.rodrigohm.ironlog.SET_REPS";
+    static final String EXTRA_KEY = "key";
+    static final String EXTRA_REPS = "reps";
+    static final String EXTRA_EFFORT = "effort";
+    private static final long DOUBLE_TAP_MS = 1500;
 
     static final String EXTRA_END_AT = "endAt";
     static final String EXTRA_TITLE = "title";
@@ -115,20 +125,24 @@ public class RestTimerService extends Service {
     private String setText = "";
     private String lastText = "";
     private long totalMs = 1;
-    /** Con reloj: la notificación enseña "Descanso terminado" (hasta el siguiente). */
+    /** Reps cambiadas en la notificación, y de qué serie. */
+    private String repsKey = "";
+    private String reps = "";
+    private long setAt = -DOUBLE_TAP_MS; // última serie apuntada aquí
+    /** En un entreno: el último descanso ha terminado (hasta el siguiente). */
     private boolean showingDone = false;
 
     /** El servicio está en marcha (en primer plano). */
     static volatile boolean running = false;
     /**
-     * Entreno con el reloj conectado: entre descansos el servicio no se para,
-     * se queda en primer plano con un aviso discreto ("Entreno en curso").
-     * Así, cuando el reloj marca una serie con el móvil bloqueado, Android
-     * deja arrancar el siguiente descanso aquí.
+     * Entreno en curso: entre descansos el servicio no se para, se queda en
+     * primer plano con la serie que toca. Así se puede apuntar desde la
+     * notificación, y cuando se marca en el reloj con el móvil bloqueado
+     * Android deja arrancar el siguiente descanso aquí.
      */
     private static volatile boolean watchSession = false;
 
-    /** Empieza o acaba un entreno con reloj (watchSession). Lo que reciba el servicio va en orden. */
+    /** Empieza o acaba un entreno (watchSession). Lo que reciba el servicio va en orden. */
     static void session(Context ctx, boolean active) {
         Intent i = new Intent(ctx, RestTimerService.class).setAction(ACTION_SESSION).putExtra(EXTRA_ACTIVE, active);
         try {
@@ -137,6 +151,13 @@ public class RestTimerService extends Service {
             if (!active) return; // Android no deja: no hay cronómetro en marcha que parar
             try { ContextCompat.startForegroundService(ctx, i); } catch (Exception ignored) {}
         }
+    }
+
+    static void refresh(Context ctx) {
+        if (!running) return;
+        try {
+            ctx.startService(new Intent(ctx, RestTimerService.class).setAction(ACTION_REFRESH));
+        } catch (Exception ignored) {}
     }
 
     /** Quita el descanso en curso. */
@@ -218,10 +239,26 @@ public class RestTimerService extends Service {
                 refreshNotification();
                 publishRest("changed");
             }
+        } else if (ACTION_REFRESH.equals(action) && running) {
+            // Solo se repinta: si acaba de terminar un descanso, aún suena el pitido.
+            if (watchSession && endAt <= 0) repaint();
+        } else if (ACTION_REPS.equals(action) && running) {
+            repsKey = valueOr(intent.getStringExtra(EXTRA_KEY), "");
+            reps = valueOr(intent.getStringExtra(EXTRA_REPS), "");
+            if (watchSession && endAt <= 0) repaint();
+        } else if (ACTION_SET.equals(action) && running) {
+            long now = SystemClock.elapsedRealtime();
+            // Descansando no hay botones: es un toque que llega tarde.
+            if (watchSession && endAt <= 0 && now - setAt > DOUBLE_TAP_MS) {
+                JSONObject a = NextSet.action(this, intent.getStringExtra(EXTRA_KEY), intent.getStringExtra(EXTRA_REPS), intent.getStringExtra(EXTRA_EFFORT));
+                if (a != null) {
+                    setAt = now;
+                    WearListenerService.setDone(this, a);
+                }
+            }
         } else if (ACTION_SESSION.equals(action)) {
             watchSession = intent.getBooleanExtra(EXTRA_ACTIVE, false);
             if (endAt <= 0) {
-                // Volver a la app no cambia "Descanso terminado" por "Entreno en curso".
                 if (watchSession) idle(showingDone);
                 else stopOrIdle();
             } else goForeground(); // ya en primer plano: solo se repite el aviso
@@ -291,7 +328,7 @@ public class RestTimerService extends Service {
         publishRest("finished");
         // La cuenta atrás se convierte en "Descanso terminado" (misma notificación).
         try {
-            getSystemService(NotificationManager.class).notify(NOTIF_RUNNING, buildDoneNotification(watchSession));
+            getSystemService(NotificationManager.class).notify(NOTIF_RUNNING, watchSession ? idleNotification(true) : buildDoneNotification());
         } catch (SecurityException ignored) {
             // Sin permiso de notificaciones: quedan los pitidos y la vibración.
         }
@@ -303,7 +340,7 @@ public class RestTimerService extends Service {
         }, 900);
     }
 
-    /** Sin descanso: se para, o se queda esperando si hay entreno con reloj. */
+    /** Sin descanso: se para, o se queda esperando si hay un entreno en curso. */
     private void stopOrIdle() {
         if (!watchSession) {
             stopTimer();
@@ -313,32 +350,13 @@ public class RestTimerService extends Service {
         idle(false);
     }
 
-    /**
-     * Entreno con reloj, entre descansos: el servicio sigue en primer plano con
-     * la misma notificación ("Descanso terminado" si acaba de terminar uno,
-     * "Entreno en curso" si se saltó o aún no ha empezado ninguno).
-     */
+    /** En un entreno, entre descansos: el servicio sigue en primer plano con la serie que toca. */
     private void idle(boolean afterRest) {
         handler.removeCallbacksAndMessages(null);
         endAt = 0;
         releaseAudio();
         releaseWakeLock();
-        Notification n = afterRest
-            ? buildDoneNotification(true)
-            : new NotificationCompat.Builder(this, CHANNEL_RUNNING)
-                .setSmallIcon(R.drawable.ic_stat_ironlog)
-                .setColor(accent(this))
-                .setContentTitle("Entreno en curso")
-                .setContentText("Reloj conectado: marca las series desde la muñeca")
-                .setShowWhen(false)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setSilent(true)
-                .setLocalOnly(true)
-                .setCategory(NotificationCompat.CATEGORY_WORKOUT)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setContentIntent(openAppIntent())
-                .build();
+        Notification n = idleNotification(afterRest);
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
             ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             : 0;
@@ -362,7 +380,7 @@ public class RestTimerService extends Service {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH);
         // Ya separada del servicio: se vuelve a publicar para que deje de ser fija.
         try {
-            getSystemService(NotificationManager.class).notify(NOTIF_RUNNING, buildDoneNotification(false));
+            getSystemService(NotificationManager.class).notify(NOTIF_RUNNING, buildDoneNotification());
         } catch (SecurityException ignored) {}
         running = false;
         stopSelf();
@@ -548,30 +566,111 @@ public class RestTimerService extends Service {
         return true;
     }
 
-    /**
-     * "Descanso terminado", en la misma notificación que la cuenta atrás.
-     * fixed: con reloj se queda fija (el servicio sigue en primer plano); sin
-     * reloj se puede quitar y desaparece sola al minuto.
-     */
-    private Notification buildDoneNotification(boolean fixed) {
-        String text = body.isEmpty() ? "¡A por la siguiente serie!" : body;
-        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_RUNNING)
+    // ─── La serie que toca ──────────────────────────────────────────────
+
+    private void repaint() {
+        try {
+            getSystemService(NotificationManager.class).notify(NOTIF_RUNNING, idleNotification(showingDone));
+        } catch (SecurityException ignored) {}
+    }
+
+    /** Entre descansos: la serie que toca, con los botones para apuntarla. */
+    private Notification idleNotification(boolean afterRest) {
+        JSONObject step = NextSet.step(this);
+        NotificationCompat.Builder b = base().setOngoing(true);
+        if (step == null) {
+            return b.setContentTitle("Entreno en curso").setContentText(NextSet.ready() ? "No quedan series: ábrela para guardar" : null).build();
+        }
+        String goal = goal(step);
+        if (afterRest) b.setSubText("Descanso terminado");
+        return b
+            .setContentTitle(step.optString("name"))
+            .setContentText(goal.isEmpty() ? step.optString("setText") : step.optString("setText") + " · " + goal)
+            .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(setView(step, false))
+            .setCustomBigContentView(setView(step, true))
+            .build();
+    }
+
+    /** Las reps que se van a apuntar: las previstas o las cambiadas aquí. */
+    private String repsFor(JSONObject step) {
+        return step.optString("key").equals(repsKey) ? reps : step.optString("reps");
+    }
+
+    /** "82,5 kg × 10"; vacío si la app aún no sabe el peso o las reps. */
+    private String goal(JSONObject step) {
+        String kg = step.optString("kg"), r = repsFor(step);
+        if (kg.isEmpty() || r.isEmpty()) return "";
+        return kg.replace('.', ',') + " kg × " + r;
+    }
+
+    private RemoteViews setView(JSONObject step, boolean expanded) {
+        RemoteViews v = new RemoteViews(getPackageName(), expanded ? R.layout.notif_set_expanded : R.layout.notif_set_collapsed);
+        String goal = goal(step);
+        v.setTextViewText(R.id.notif_exercise, step.optString("name"));
+        v.setTextViewText(R.id.notif_set, step.optString("setText"));
+        v.setTextColor(R.id.notif_set, accent(this));
+        v.setTextViewText(R.id.notif_goal, goal);
+        if (!expanded) return v;
+
+        boolean known = !goal.isEmpty(), effort = step.optBoolean("effort", true);
+        String info = known ? NextSet.text(step) : "Pon el peso en la app";
+        if (info.startsWith("Objetivo")) info = ""; // ya está en grande
+        v.setTextViewText(R.id.notif_last, info);
+        show(v, R.id.notif_last, !info.isEmpty());
+        show(v, R.id.notif_goal_row, known);
+        show(v, R.id.notif_efforts, known && effort);
+        show(v, R.id.notif_done, known && !effort);
+        if (!known) return v;
+
+        String key = step.optString("key"), r = repsFor(step);
+        int n = 0;
+        try { n = Integer.parseInt(r); } catch (NumberFormatException ignored) {}
+        v.setOnClickPendingIntent(R.id.notif_less, setIntent(ACTION_REPS, 10, key, String.valueOf(Math.max(1, n - 1)), null));
+        v.setOnClickPendingIntent(R.id.notif_more, setIntent(ACTION_REPS, 11, key, String.valueOf(n + 1), null));
+        v.setOnClickPendingIntent(R.id.notif_easy, setIntent(ACTION_SET, 12, key, r, "easy"));
+        v.setOnClickPendingIntent(R.id.notif_good, setIntent(ACTION_SET, 13, key, r, "good"));
+        v.setOnClickPendingIntent(R.id.notif_hard, setIntent(ACTION_SET, 14, key, r, "hard"));
+        v.setOnClickPendingIntent(R.id.notif_limit, setIntent(ACTION_SET, 15, key, r, "limit"));
+        v.setOnClickPendingIntent(R.id.notif_done, setIntent(ACTION_SET, 16, key, r, null));
+        return v;
+    }
+
+    private static void show(RemoteViews v, int id, boolean on) { v.setViewVisibility(id, on ? View.VISIBLE : View.GONE); }
+
+    private PendingIntent setIntent(String action, int code, String key, String r, String effort) {
+        Intent i = new Intent(this, RestTimerService.class).setAction(action).putExtra(EXTRA_KEY, key).putExtra(EXTRA_REPS, r);
+        if (effort != null) i.putExtra(EXTRA_EFFORT, effort);
+        return PendingIntent.getService(this, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** Lo común a las notificaciones sin cuenta atrás. */
+    private NotificationCompat.Builder base() {
+        return new NotificationCompat.Builder(this, CHANNEL_RUNNING)
             .setSmallIcon(R.drawable.ic_stat_ironlog)
             .setColor(accent(this))
-            .setContentTitle("Descanso terminado")
-            .setContentText(text)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
             .setShowWhen(false)
-            .setOngoing(fixed)
-            .setAutoCancel(!fixed)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setLocalOnly(true)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openAppIntent());
-        if (!fixed) b.setTimeoutAfter(DONE_VISIBLE_MS);
-        return b.build();
+    }
+
+    /**
+     * "Descanso terminado", en la misma notificación que la cuenta atrás, si no hay
+     * un entreno en curso (la prueba de sonido): se puede quitar y se va sola.
+     */
+    private Notification buildDoneNotification() {
+        String text = body.isEmpty() ? "¡A por la siguiente serie!" : body;
+        return base()
+            .setContentTitle("Descanso terminado")
+            .setContentText(text)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setTimeoutAfter(DONE_VISIBLE_MS)
+            .build();
     }
 
     // ─── Wake lock ──────────────────────────────────────────────────────

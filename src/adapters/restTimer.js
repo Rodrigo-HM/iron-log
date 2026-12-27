@@ -211,12 +211,12 @@ export async function setNotificationColor(color) {
 }
 
 /**
- * Entreno con reloj: el cronómetro nativo se queda en primer plano entre
- * descansos para poder arrancar el siguiente aunque el móvil esté bloqueado
- * (la serie se marca en el reloj). Hay que llamarlo con la app delante; acaba
- * con el entreno (clearWatch).
+ * Entreno en curso: el cronómetro nativo se queda en primer plano entre
+ * descansos, con la serie que toca en la notificación, y puede arrancar el
+ * siguiente aunque el móvil esté bloqueado (la serie se marca allí o en el
+ * reloj). Hay que llamarlo con la app delante; acaba con el entreno (clearWatch).
  */
-export async function startWatchSession() {
+export async function keepNotification() {
   if (!isNativeTimer()) return;
   try { await NativeRestTimer.session(); } catch {}
 }

@@ -158,6 +158,22 @@ describe('descartar no cuenta en absoluto', () => {
   });
 });
 
+describe('apuntar desde la notificación, sin reloj', () => {
+  it('sale la serie que toca y lo que se marca allí se apunta aquí, con su aviso', async () => {
+    resetPhone({ watchNear: false });
+    await open();
+    fireEvent.click(document.querySelector('.tab-disc'));
+    fireEvent.click(button(/cambiar de entreno/));
+    fireEvent.click(screen.getByRole('radio', { name: /Empuje/ }));
+    fireEvent.click(button('Iniciar entrenamiento'));
+    await waitFor(() => expect(phone.snapshot?.steps[0]).toMatchObject({ ex: 0, set: 0 }), soon);
+    expect(phone.inSession).toBeGreaterThan(0);
+    await send(set(0, T + 1, 0, 60, 8, 'limit'));
+    await waitFor(() => expect(phone.snapshot).toMatchObject({ done: 1 }), soon);
+    expect(phone.snapshot.steps[0]).toMatchObject({ set: 1, kg: '57.5' });
+  });
+});
+
 describe('Ajustes → Personalización', () => {
   it('elegir un color cambia la app, el reloj y la notificación, y se recuerda', async () => {
     const app = await open();

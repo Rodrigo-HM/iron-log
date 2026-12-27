@@ -20,9 +20,9 @@ import org.json.JSONObject;
 
 /**
  * Puente entre la web (src/adapters/watch.js) y la app del reloj (módulo "wear").
- *  - sync: deja en la capa de datos de Wear OS las series que faltan.
+ *  - sync: deja en la capa de datos de Wear OS las series que faltan (y en la notificación, la que toca).
  *  - clear: el entreno se ha guardado o descartado.
- *  - takeActions: series hechas en el reloj que la web aún no ha apuntado.
+ *  - takeActions: series hechas en el reloj o en la notificación que la web aún no ha apuntado.
  *  - menu: los días de la rutina ya preparados, para empezar desde el reloj.
  *  - takeStart: entrenos empezados en el reloj que la web aún no tiene.
  *  - status: si hay algún reloj conectado.
@@ -98,6 +98,11 @@ public class WearBridgePlugin extends Plugin {
         try { return new JSONArray(prefs.getString("queue", "[]")); } catch (JSONException e) { return new JSONArray(); }
     }
 
+    /** Número para una acción hecha en el móvil (la notificación): detrás de las que ya hay. */
+    static synchronized long nextId(Context ctx) {
+        return Math.max(System.currentTimeMillis(), ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("lastId", 0) + 1);
+    }
+
     /** Posición del primer "empezar" de la cola, o -1. */
     private static int startAt(JSONArray q) {
         for (int i = 0; i < q.length(); i++) {
@@ -161,7 +166,7 @@ public class WearBridgePlugin extends Plugin {
         }
         setSessionOn(getContext(), true);
         WatchBrain.saveBase(getContext(), call.getString("base"));
-        put(getContext(), SESSION, json)
+        putSession(getContext(), json)
             .addOnSuccessListener(item -> call.resolve())
             .addOnFailureListener(e -> call.reject(e.getMessage()));
     }
@@ -179,10 +184,16 @@ public class WearBridgePlugin extends Plugin {
         return Wearable.getDataClient(ctx).putDataItem(req);
     }
 
-    static void putSession(Context ctx, String json) { put(ctx, SESSION, json); }
+    /** Las series que faltan, para el reloj y para la notificación. */
+    static Task<DataItem> putSession(Context ctx, String json) {
+        NextSet.show(json);
+        RestTimerService.refresh(ctx);
+        return put(ctx, SESSION, json);
+    }
 
     /** El entreno ha terminado (o se ha descartado): el reloj vuelve al menú. */
     static void endSession(Context ctx) {
+        NextSet.show(null);
         WatchBrain.saveBase(ctx, null);
         Wearable.getDataClient(ctx).deleteDataItems(new Uri.Builder().scheme("wear").path(SESSION).build());
         Wearable.getDataClient(ctx).deleteDataItems(new Uri.Builder().scheme("wear").path(REST).build());

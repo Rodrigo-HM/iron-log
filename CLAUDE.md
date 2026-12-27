@@ -84,7 +84,7 @@ src/
     components/Sheet.jsx · Wheel.jsx   panel que sube desde abajo (hooks/useSheet.js: se cierra arrastrando y el fondo no se mueve) y rueda para elegir números
     components/FullPage.jsx   pantalla que tapa cabecera y barra: cuestionario, detalle y editor de rutinas
     components/routine/   piezas de Rutinas: Quiz (cuestionario), RoutineDetail, RoutineEditor, ExerciseSheet (un ejercicio), ShareRoutine y ReceivedRoutine (mandar y recibir por enlace), biblioteca y campos
-android/       app del móvil (app) y del reloj (wear)
+android/       app del móvil (app) y del reloj (wear); lo que comparten, en shared
 tests/         domain · adapters · app (la app entera) · fakes (Supabase y Android de mentira)
 ```
 
@@ -126,7 +126,7 @@ Normas (las comprueba `tests/arquitectura.test.js`):
 ```bash
 npm test             # web: segundos
 npm run test:watch   # mientras se programa
-cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # móvil y reloj (capturas en wear/build/capturas)
+cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # móvil y reloj (capturas en wear/build/capturas y app/build/capturas)
 # Como en GitHub, donde la versión no es la 1: IRONLOG_VERSION_CODE=999 ./gradlew …
 ```
 
@@ -138,6 +138,7 @@ cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # móvi
 - Solo una rutina puede estar activa (`is_active = true`)
 - La secuencia de días es automática: el día siguiente al último registrado (circular)
 - `workoutId` en sessions = índice del día dentro de la rutina (0-based), o `FREE_DAY` (99) en un entreno libre
+- **Notificación del entreno** (Rodrigo, 27/12/2026): descansando, la cuenta atrás; si no, la serie que toca, y un toque en el esfuerzo la apunta (`NextSet.java`). Va por el camino del reloj: la misma instantánea (`buildWatchSnapshot`), la misma acción (`shared/SetAction.java`) y la misma cola. En el diseño de una notificación solo valen las vistas que Android permite (un `<View>` suelto la rompe entera)
 - **Entreno libre** (Rodrigo, 27/12/2026): sale al final de la lista de días, empieza vacío y el cronómetro arranca al elegir el primer ejercicio. Suma series al músculo y cuenta como entreno de la semana, pero no mueve el día que toca, ni los próximos pesos, ni los récords (en otro gimnasio el peso no es el mismo). El día se pide siempre con `dayOf` y el historial con `getExerciseHistory`, que deja fuera los libres si hay otros (`domain/workouts.js`). Tiene que ser un entero positivo: el reloj parte el `sid` por el primer guion
 - Cambiar ejercicios entrenando (`domain/swap.js`) solo toca el entreno de hoy; la rutina cambia si al terminar elige «Siempre» (`keepInRoutine`). El ejercicio lleva su definición (`def`): la de un ejercicio del entreno se pide siempre con `defOf` (`watchSteps.js`), nunca por posición. Un ejercicio dejado con menos de la mitad se guarda con `cut`: suma al músculo, pero no a su historial
 - **Compartir por enlace** (`#rutina=…`, `supabase/compartir.sql`): la base de datos guarda una copia de la rutina al crear el enlace y solo la huella del código. Viajan solo los campos de `domain/share.js`, y lo que llega pasa por el mismo filtro: un campo nuevo de la rutina no se comparte hasta que se añada ahí. La copia llega sin activar y con `received` en sus días
