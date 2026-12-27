@@ -34,7 +34,7 @@ Las reglas van en el centro y no saben nada de fuera. Lo de fuera (Supabase, And
 ```
 src/
   domain/      reglas puras: datos que entran, datos que salen. Sin React, red ni navegador
-    target.js        objetivo del día (cuándo subir, repetir o volver)
+    target.js        objetivo del día (cuándo subir, repetir o volver) y aviso si llevas 4 sesiones parado con el mismo peso
     live.js          avisos en directo tras cada serie; effort.js, la escala de esfuerzo
     warmup.js · recovery.js · deload.js   aproximación, poco descanso, semana de descarga
     progress.js · week.js                 pantalla de Progreso, la semana en curso (Inicio) e informe semanal

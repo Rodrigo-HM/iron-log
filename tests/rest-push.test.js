@@ -29,7 +29,9 @@ function browser() {
 const keys = () => {
   const ecdh = createECDH('prime256v1');
   const publicKey = ecdh.generateKeys().toString('base64url');
-  return { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: ecdh.getPrivateKey().toString('base64url').padStart(43, 'A'), PUSH_SECRET: 's3creto' };
+  const d = ecdh.getPrivateKey(); // sin los ceros de delante: a veces llega con menos de 32 bytes
+  const privateKey = Buffer.concat([Buffer.alloc(32 - d.length), d]).toString('base64url');
+  return { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey, PUSH_SECRET: 's3creto' };
 };
 const call = (env, pushes, secret = env.PUSH_SECRET) => handler(
   new Request('https://x/', { method: 'POST', headers: { 'x-push-secret': secret }, body: JSON.stringify({ pushes }) }), k => env[k]);
