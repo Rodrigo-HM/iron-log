@@ -251,3 +251,35 @@ describe('detalle de un ejercicio', () => {
     }
   });
 });
+
+describe('series por músculo', () => {
+  const PLAN = { days: [{ name: 'Todo', exercises: ['Press banca máquina', 'Dominadas lastradas', 'Hack squat', 'Femoral tumbado', 'Gemelo máquina', 'Aductor máquina'].map(ex) }] };
+  const DATA = [0, 1, 2, 3, 4].map(i => session(isoDaysAgo(7 * i), 0, { 'Press banca máquina': same(i ? 2 : 3, 50, 8) }));
+  const muscles = () => [...document.querySelectorAll('.volume-row')].map(x => x.textContent);
+
+  it('empieza por la media, se puede ver esta semana y al tocar un músculo dice de qué ejercicios sale', () => {
+    open(DATA, PLAN);
+    expect(muscles()[0]).toBe('Pecho2 de 3');
+    fireEvent.click(screen.getByRole('tab', { name: 'Esta semana' }));
+    expect(muscles()[0]).toBe('Pecho3 de 3');
+    fireEvent.click(button(/^Pecho/));
+    expect(document.querySelector('.volume-from').textContent).toMatch(/Press banca máquina3 de 3/);
+  });
+
+  it('salen seis y el resto con un toque', () => {
+    open(DATA, PLAN);
+    expect(muscles()).toHaveLength(6);
+    fireEvent.click(button('Ver los 9 músculos'));
+    expect(muscles()).toHaveLength(9);
+    expect(screen.queryByRole('button', { name: /músculos$/ })).toBeNull();
+  });
+
+  it('la primera semana no hay media que enseñar; sin entrenos, no sale', () => {
+    open(DATA.slice(0, 1), PLAN);
+    expect(screen.queryByRole('tab', { name: /Media/ })).toBeNull();
+    expect(muscles()[0]).toBe('Pecho3 de 3');
+    cleanup();
+    open([], PLAN);
+    expect(screen.queryByText('Series por músculo')).toBeNull();
+  });
+});

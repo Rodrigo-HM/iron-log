@@ -97,6 +97,7 @@ function Muscles({ week }) {
           <strong>{m.sets}</strong>
         </div>
       ))}
+      <div className="wk-note">Aquí, solo las directas. En Progreso cuentan también las de ayuda.</div>
       {usual && <div className="wk-note"><i className="wk-usual-key" /> Tu media de las 4 semanas anteriores</div>}
     </div>
   );
