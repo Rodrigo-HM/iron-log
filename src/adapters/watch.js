@@ -1,10 +1,11 @@
 // Galaxy Watch (Wear OS): la app del reloj (android/wear) enseña la serie que
-// toca y el descanso, y deja marcar la serie desde la muñeca.
+// toca y el descanso, y deja marcar la serie desde la muñeca. La notificación del
+// móvil hace lo mismo por el mismo camino (NextSet.java), haya reloj o no.
 //
-// El móvil decide todo (orden, pesos propuestos, descansos) y se lo manda al
-// reloj ya calculado: así el reloj casi nunca necesita actualizarse.
+// La app decide todo (orden, pesos propuestos, descansos) y lo manda ya
+// calculado: así el reloj casi nunca necesita actualizarse.
 //   - syncWatch(snapshot): series que faltan, en orden (capa de datos de Wear OS).
-//   - takeWatchActions(): series hechas en el reloj que aún no se han apuntado.
+//   - takeWatchActions(): series hechas en el reloj o en la notificación que aún no se han apuntado.
 //   - onWatchAction(fn): avisa cuando llegan series nuevas del reloj.
 //   - publishWatchMenu(menu, brain): los días de la rutina ya preparados, para
 //     empezar desde el reloj, y lo que necesita watchBrain.js si la app está cerrada.
@@ -19,14 +20,8 @@ const Native = registerPlugin('WearBridge');
 
 const isAndroid = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
-export async function watchStatus() {
-  if (!isAndroid()) return { nodes: 0 };
-  try {
-    return await Native.status();
-  } catch {
-    return { nodes: 0 };
-  }
-}
+/** La app de Android: la serie que toca sale en la notificación y, si lo hay, en el reloj. */
+export const marksOutside = isAndroid;
 
 let syncTimer = null;
 let lastJson = null;

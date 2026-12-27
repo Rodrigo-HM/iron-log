@@ -4,6 +4,7 @@ apply plugin: 'com.android.application'
 // que la del móvil: Google Play Services solo deja que se hablen así.
 android {
     namespace = "com.rodrigohm.ironlog.wear"
+    sourceSets.main.java.srcDirs += "../shared/java" // lo que comparten el móvil y el reloj
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.rodrigohm.ironlog"

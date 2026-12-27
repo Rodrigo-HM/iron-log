@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Botón de la notificación: gris translúcido, vale sobre fondo claro y oscuro. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#66888888">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="14dp" />
+            <solid android:color="#3D888888" />
+        </shape>
+    </item>
+</ripple>

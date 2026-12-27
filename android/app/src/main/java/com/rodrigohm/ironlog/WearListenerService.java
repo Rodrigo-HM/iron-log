@@ -85,36 +85,13 @@ public class WearListenerService extends com.google.android.gms.wearable.Wearabl
                 WearBridgePlugin.setSessionOn(this, true);
                 RestTimerService.session(this, true);
             }
-            changed();
+            changed(this);
         } else if ("set".equals(type)) {
             MusicWatch.check(this);
-            if (!WearBridgePlugin.enqueue(this, a)) return;
-            long endAt = a.optLong("endAt", 0);
-            if (a.optInt("rest", 0) > 0 && endAt > System.currentTimeMillis()) {
-                JSONObject next = a.optJSONObject("next");
-                String exercise = next != null ? next.optString("exercise") : "";
-                String setText = next != null ? next.optString("setText") : "";
-                String lastText = next != null ? next.optString("lastText") : "";
-                Intent i = new Intent(this, RestTimerService.class);
-                i.setAction(RestTimerService.ACTION_START);
-                i.putExtra(RestTimerService.EXTRA_END_AT, endAt);
-                i.putExtra(RestTimerService.EXTRA_TITLE, "Descanso");
-                i.putExtra(RestTimerService.EXTRA_BODY, body(exercise, setText, lastText));
-                i.putExtra(RestTimerService.EXTRA_OFFSETS, new long[] { -2000, -1000, 0 });
-                i.putExtra(RestTimerService.EXTRA_EXERCISE, exercise);
-                i.putExtra(RestTimerService.EXTRA_SET_TEXT, setText);
-                i.putExtra(RestTimerService.EXTRA_LAST_TEXT, lastText);
-                startTimer(i);
-            } else {
-                // Superserie: sin descanso.
-                Intent i = new Intent(this, RestTimerService.class);
-                i.setAction(RestTimerService.ACTION_CANCEL_SILENT);
-                send(i);
-            }
-            changed();
+            setDone(this, a);
         } else if ("warmup".equals(type)) {
             // Aproximación hecha: no toca el descanso.
-            if (WearBridgePlugin.enqueue(this, a)) changed();
+            if (WearBridgePlugin.enqueue(this, a)) changed(this);
         } else if ("finish".equals(type) || "discard".equals(type)) {
             if (!WearBridgePlugin.enqueue(this, a)) return;
             RestTimerService.cancel(this);
@@ -137,14 +114,45 @@ public class WearListenerService extends com.google.android.gms.wearable.Wearabl
             if (action == null) return;
             Intent i = new Intent(this, RestTimerService.class);
             i.setAction(action);
-            send(i);
+            send(this, i);
         }
     }
 
+    /** Una serie hecha en el reloj o en la notificación: a la cola, y empieza el descanso. */
+    static void setDone(Context ctx, JSONObject a) {
+        if (!WearBridgePlugin.enqueue(ctx, a)) return;
+        NextSet.done(a);
+        long endAt = a.optLong("endAt", 0);
+        if (a.optInt("rest", 0) > 0 && endAt > System.currentTimeMillis()) {
+            JSONObject next = a.optJSONObject("next");
+            String exercise = next != null ? next.optString("exercise") : "";
+            String setText = next != null ? next.optString("setText") : "";
+            String lastText = next != null ? next.optString("lastText") : "";
+            Intent i = new Intent(ctx, RestTimerService.class);
+            i.setAction(RestTimerService.ACTION_START);
+            i.putExtra(RestTimerService.EXTRA_END_AT, endAt);
+            i.putExtra(RestTimerService.EXTRA_TITLE, "Descanso");
+            i.putExtra(RestTimerService.EXTRA_BODY, body(exercise, setText, lastText));
+            i.putExtra(RestTimerService.EXTRA_OFFSETS, new long[] { -2000, -1000, 0 });
+            i.putExtra(RestTimerService.EXTRA_EXERCISE, exercise);
+            i.putExtra(RestTimerService.EXTRA_SET_TEXT, setText);
+            i.putExtra(RestTimerService.EXTRA_LAST_TEXT, lastText);
+            startTimer(ctx, i);
+        } else {
+            // Superserie: sin descanso.
+            Intent i = new Intent(ctx, RestTimerService.class);
+            i.setAction(RestTimerService.ACTION_CANCEL_SILENT);
+            send(ctx, i);
+        }
+        changed(ctx);
+    }
+
     /** Hay algo nuevo en la cola: lo recoge la app o, si está cerrada, WatchBrain. */
-    private void changed() {
-        if (WearBridgePlugin.alive()) WearBridgePlugin.emitAction();
-        else WatchBrain.update(this);
+    private static void changed(Context ctx) {
+        if (WearBridgePlugin.alive()) {
+            WearBridgePlugin.emitAction();
+            WatchBrain.updateIfAsleep(ctx);
+        } else WatchBrain.update(ctx);
     }
 
     /**
@@ -153,17 +161,17 @@ public class WearListenerService extends com.google.android.gms.wearable.Wearabl
      * le puede mandar la orden aunque la app esté en segundo plano. Si Android
      * lo cerró, el reloj sigue llevando su propio descanso.
      */
-    private void startTimer(Intent i) {
+    private static void startTimer(Context ctx, Intent i) {
         try {
-            startService(i);
+            ctx.startService(i);
         } catch (Exception e) {
-            try { ContextCompat.startForegroundService(this, i); } catch (Exception ignored) {}
+            try { ContextCompat.startForegroundService(ctx, i); } catch (Exception ignored) {}
         }
     }
 
-    private void send(Intent i) {
+    private static void send(Context ctx, Intent i) {
         if (!RestTimerService.running) return;
-        try { startService(i); } catch (Exception ignored) {}
+        try { ctx.startService(i); } catch (Exception ignored) {}
     }
 
     private static String body(String exercise, String setText, String lastText) {

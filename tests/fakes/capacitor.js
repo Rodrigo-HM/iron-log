@@ -10,6 +10,8 @@ const fresh = () => ({
   snapshot: null,   // última serie que se ha mandado al reloj
   menu: null,
   cleared: 0,       // veces que se le ha dicho "sin entreno"
+  watchNear: true,  // hay un reloj conectado
+  inSession: 0,     // veces que se ha dejado puesta la notificación del entreno
   notificationColor: null,
   files: [],        // lo guardado en Descargas
   hearing: null,    // el micro, escuchando: { done, fail }
@@ -36,7 +38,7 @@ const plugins = {
     addListener: async (_name, fn) => { phone.onWords = fn; return { remove: () => { phone.onWords = null; } }; },
   },
   WearBridge: {
-    status: async () => ({ nodes: 1 }),
+    status: async () => ({ nodes: phone.watchNear ? 1 : 0 }),
     musicStatus: async () => ({ allowed: true, playing: '' }),
     openMusicAccess: async () => {},
     sync: async ({ json }) => { phone.snapshot = JSON.parse(json); },
@@ -57,7 +59,7 @@ const plugins = {
       return { remove: () => { phone.listeners = phone.listeners.filter(f => f !== fn); } };
     },
   },
-  RestTimer: { setColor: async ({ color }) => { phone.notificationColor = color; } },
+  RestTimer: { session: async () => { phone.inSession++; }, setColor: async ({ color }) => { phone.notificationColor = color; } },
   FileSaver: { save: async ({ name, text }) => { phone.files.push({ name, text }); } },
   AppUpdater: { info: async () => ({ versionName: `1.0.${phone.versionCode}`, versionCode: phone.versionCode }), install: async ({ url }) => { phone.installed.push(url); return { status: 'installing' }; } },
 };

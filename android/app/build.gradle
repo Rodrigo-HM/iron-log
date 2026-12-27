@@ -10,6 +10,7 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 android {
     testOptions { unitTests { includeAndroidResources = true } }
     namespace = "com.rodrigohm.ironlog"
+    sourceSets.main.java.srcDirs += "../shared/java" // lo que comparten el móvil y el reloj
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.rodrigohm.ironlog"

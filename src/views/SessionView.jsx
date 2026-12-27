@@ -1,8 +1,8 @@
 import { useState, useMemo, useEffect, useRef, useCallback, useContext } from 'react';
 import { isOn } from '../adapters/preferences';
 import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../adapters/storage';
-import { cancelRest, ensureTimerPermissions, getRest, keepScreenOn, startWatchSession } from '../adapters/restTimer';
-import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction } from '../adapters/watch';
+import { cancelRest, ensureTimerPermissions, getRest, keepNotification, keepScreenOn } from '../adapters/restTimer';
+import { marksOutside, syncWatch, clearWatch, takeWatchActions, onWatchAction } from '../adapters/watch';
 import { FREE_DAY, getExerciseHistory } from '../domain/workouts';
 import { needsWarmup } from '../domain/warmup';
 import { setRecord } from '../domain/record';
@@ -327,10 +327,10 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     );
   };
 
-  // ─── RELOJ (Galaxy Watch) ──────────────────────────────────────────────
-  // Con un reloj conectado: el reloj enseña la serie que toca y el descanso,
-  // y las series marcadas en él se apuntan aquí (al momento, o al volver a la
-  // app si el móvil estaba bloqueado).
+  // ─── RELOJ (Galaxy Watch) Y NOTIFICACIÓN ───────────────────────────────
+  // En Android, los dos enseñan la serie que toca y el descanso, y las series
+  // marcadas en ellos se apuntan aquí (al momento, o al volver a la app si el
+  // móvil estaba bloqueado).
   const [watchOn, setWatchOn] = useState(false);
   const [watchAck, setWatchAck] = useState(0);
   const [forcedActive, setForcedActive] = useState({});
@@ -343,17 +343,13 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
 
   useEffect(() => {
     if (!started || existingSession) return;
-    let alive = true;
-    const check = () => watchStatus().then(st => {
-      if (!alive || watchEndedRef.current) return;
-      const on = (st?.nodes ?? 0) > 0;
-      setWatchOn(prev => prev || on);
-      if (on) startWatchSession();
-    });
-    check();
-    const onVis = () => { if (document.visibilityState === 'visible') check(); };
-    document.addEventListener('visibilitychange', onVis);
-    return () => { alive = false; document.removeEventListener('visibilitychange', onVis); };
+    if (watchEndedRef.current || !marksOutside()) return;
+    setWatchOn(true);
+    // Al volver a la app, otra vez: Android puede haberla quitado.
+    const keep = () => { if (document.visibilityState === 'visible' && !watchEndedRef.current) keepNotification(); };
+    keep();
+    document.addEventListener('visibilitychange', keep);
+    return () => document.removeEventListener('visibilitychange', keep);
   }, [started, existingSession]);
 
   const applyWatchAction = (a) => {
