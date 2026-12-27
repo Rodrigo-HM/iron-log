@@ -11,6 +11,7 @@
 // de trabajo), para que subir de peso y bajar de reps no parezca un retroceso.
 
 import { workingSets } from './target';
+import { isFree, routineOnly } from './workouts';
 
 export const UP_PCT = 2;
 export const DOWN_PCT = -3;
@@ -57,14 +58,14 @@ export function sessionPoint(h, bodyWeight = 0) {
 export function exercisePoints(sessions, name, { dayIndex = null, bodyWeight = 0 } = {}) {
   const out = [];
   for (const s of sessions ?? []) {
-    if (s.isDeload || (dayIndex !== null && s.workoutId !== dayIndex)) continue;
+    if (s.isDeload || (dayIndex !== null && (s.workoutId !== dayIndex || isFree(s)))) continue;
     for (const ex of s.exercises ?? []) {
       if (ex.name !== name || ex.cut) continue;
       const p = sessionPoint({ name, date: s.date, workoutId: s.workoutId, sets: ex.sets }, bodyWeight);
       if (p) out.push(p);
     }
   }
-  return out.sort((a, b) => a.date.localeCompare(b.date));
+  return routineOnly(out).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // Un cambio de más del 25 % (y de más de 3 kg) de una sesión a la siguiente es

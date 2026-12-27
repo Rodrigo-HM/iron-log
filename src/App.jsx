@@ -57,7 +57,7 @@ import {
   clearActiveSession,
   addDiaryTodo
 } from './adapters/storage';
-import { getNextWorkoutDayIndex } from './domain/workouts';
+import { dayOf, getNextWorkoutDayIndex } from './domain/workouts';
 import './styles/styles.css';
 import './styles/motion.css';
 import { refreshPushSubscription } from './adapters/webPush';
@@ -241,7 +241,10 @@ function Main({ user, links, onLinkClosed }) {
     const namesIn = (day, running) => [...(day.exercises ?? []), ...(running?.session?.exercises ?? [])].map(e => e.name);
     const { finished, active } = importWatchActions(
       actions,
-      (i) => (days[i] ? dayContext({ day: days[i], dayIndex: i, sessions, opts, names: namesIn(days[i], before) }) : null),
+      (i) => {
+        const day = dayOf(days, i);
+        return day ? dayContext({ day, dayIndex: i, sessions, opts, names: namesIn(day, before) }) : null;
+      },
       before,
     );
     // Se cierra la pantalla del entreno (si estaba abierta) para que no escriba encima.
@@ -249,7 +252,7 @@ function Main({ user, links, onLinkClosed }) {
     for (const s of finished) {
       const same = sessions.find(x => x.date === s.date && x.workoutId === s.workoutId);
       handleSaveSession(same ? mergeSaved(same, s) : s, null, { stay: true });
-      const day = days[s.workoutId];
+      const day = dayOf(days, s.workoutId);
       if (day) {
         addDiaryTodo({
           date: s.date, workoutId: s.workoutId, dayName: day.name,
@@ -537,7 +540,7 @@ function Main({ user, links, onLinkClosed }) {
 
   let currentView;
   if (inSession) {
-    const day = activeRoutine.days[sessionDayIndex];
+    const day = dayOf(activeRoutine.days, sessionDayIndex);
     const today = new Date().toISOString().split('T')[0];
     const saved = sessions.find(
       s => s.date === today && s.workoutId === sessionDayIndex

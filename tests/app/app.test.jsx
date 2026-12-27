@@ -318,7 +318,7 @@ describe('mantener pulsado el disco', () => {
     await open();
     await hold();
     expect(title()).toBeNull(); // soltar no abre el que toca
-    expect(days().map(d => d.textContent)).toEqual([expect.stringMatching(/Empuje/), expect.stringMatching(/Pierna.*Te toca/), expect.stringMatching(/Tirón/)]);
+    expect(days().map(d => d.textContent)).toEqual([expect.stringMatching(/Empuje/), expect.stringMatching(/Pierna.*Te toca/), expect.stringMatching(/Tirón/), expect.stringMatching(/Entreno libre/)]);
     fireEvent.click(days()[2]);
     expect(title()).toBe('Tirón');
     expect(days()).toHaveLength(0);
@@ -333,7 +333,7 @@ describe('mantener pulsado el disco', () => {
       [true, () => act(() => pressBack())],
     ]) {
       await hold({ click });
-      expect(days()).toHaveLength(3);
+      expect(days()).toHaveLength(4);
       way();
       expect(days()).toHaveLength(0);
       expect(title()).toBeNull();
@@ -376,8 +376,8 @@ describe('elegir otro entreno sin salir de la pantalla', () => {
     fireEvent.click(pick());
     expect(pick().getAttribute('aria-expanded')).toBe('true');
     const days = screen.getAllByRole('radio');
-    expect(days.map(d => d.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
-    expect(days.map(d => d.textContent)).toEqual([expect.stringMatching(/Empuje/), expect.stringMatching(/Pierna.*Te toca/), expect.stringMatching(/Tirón/)]);
+    expect(days.map(d => d.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false']);
+    expect(days.map(d => d.textContent)).toEqual([expect.stringMatching(/Empuje/), expect.stringMatching(/Pierna.*Te toca/), expect.stringMatching(/Tirón/), expect.stringMatching(/Entreno libre/)]);
     fireEvent.click(days[2]);
     expect(screen.queryByRole('radio')).toBeNull();
     expect(title()).toBe('Tirón');
@@ -397,7 +397,7 @@ describe('elegir otro entreno sin salir de la pantalla', () => {
     ];
     for (const close of ways) {
       fireEvent.click(pick());
-      expect(screen.getAllByRole('radio')).toHaveLength(3);
+      expect(screen.getAllByRole('radio')).toHaveLength(4);
       close();
       expect(screen.queryByRole('radio')).toBeNull();
       expect(title()).toBe('Pierna');

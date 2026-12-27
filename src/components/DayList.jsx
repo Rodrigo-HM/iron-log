@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { getLastWorkoutDate } from '../domain/workouts';
+import { FREE_DAY, dayOf, getLastWorkoutDate } from '../domain/workouts';
 import { useBack } from '../hooks/useBack';
 import { Icon } from './Icon';
 
 const shortDate = (date) => new Date(`${date}T12:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 
-/** Los días de la rutina para elegir uno. `dayIndex`: el que está abierto, si hay. Tocar fuera, Escape o el atrás del móvil cierran. */
+/** Los días de la rutina y, al final, el entreno libre, para elegir uno. `dayIndex`: el que está abierto, si hay. Tocar fuera, Escape o el atrás del móvil cierran. */
 export function DayList({ days, dayIndex = null, nextDayIndex, sessions, onPick, onClose }) {
   useBack(true, onClose);
   useEffect(() => {
@@ -17,7 +17,8 @@ export function DayList({ days, dayIndex = null, nextDayIndex, sessions, onPick,
     <>
       <div className="day-back" onClick={onClose} />
       <div className="day-list" role="radiogroup" aria-label="Entrenos de la rutina">
-        {days.map((d, i) => {
+        {[...days.keys(), FREE_DAY].map(i => {
+          const d = dayOf(days, i);
           const last = getLastWorkoutDate(sessions, i);
           return (
             <button key={i} className="line" role="radio" aria-checked={i === dayIndex} onClick={() => { onClose(); onPick(i); }}>

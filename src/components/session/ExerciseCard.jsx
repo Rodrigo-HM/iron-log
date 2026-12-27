@@ -5,6 +5,7 @@ import { computeTarget, workingSets } from '../../domain/target';
 import { warmupSets } from '../../domain/warmup';
 import { deloadTarget } from '../../domain/deload';
 import { kgMover } from '../../domain/machine';
+import { FREE_DAY } from '../../domain/workouts';
 import { restAfter, setLabel } from '../../domain/watchSteps';
 import { adjustedSummary, isDone, nextSetInfo } from '../../domain/session';
 import { guideFor } from '../../domain/exercise-guide';
@@ -112,7 +113,7 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
       <div className="exercise-header" onClick={onToggle} style={{ cursor: 'pointer' }}>
         <div>
           <div className="exercise-name">{exercise.name}</div>
-          {exercise.def && (exercise.insteadOf || !exercise.skipped) && (
+          {exercise.def && (exercise.insteadOf || !(exercise.skipped || dayIndex === FREE_DAY)) && (
             <div className="superset-tag">{exercise.insteadOf ? `Hoy, en vez de ${exercise.insteadOf}` : 'Añadido hoy'}</div>
           )}
           {supersetWith && <div className="superset-tag">⇄ Superserie con {supersetWith}</div>}

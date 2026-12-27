@@ -302,6 +302,8 @@ button { font-family: inherit; }
   text-overflow: ellipsis;
 }
 .day-picker { overflow: visible; }
+/* Entrenando comparte sitio con el cronómetro: con la letra grande, en dos líneas antes que cortado. */
+.training .session-title { white-space: normal; }
 .session-pick { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; padding: 0; background: none; border: none; color: var(--text); font: inherit; letter-spacing: inherit; cursor: pointer; }
 .session-pick span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .session-pick svg { flex-shrink: 0; color: var(--second); stroke-width: 2.6; transition: transform 0.18s; }
@@ -1115,6 +1117,12 @@ button.home-card { cursor: pointer; }
   padding: 4px 2px;
   flex-shrink: 0;
 }
+
+/* Entero desde el principio: al filtrar no cambia de alto. */
+.picker-sheet.tall { height: 88vh; max-height: 88vh; }
+.picker-muscles { flex-shrink: 0; margin: 10px 0; padding: 0 16px; }
+.picker-none { margin: 0; padding: 18px 16px; font-size: 14px; color: var(--text-dim); }
+.free-empty { margin: 8px 0 16px; font-size: 15px; line-height: 1.45; color: var(--text-dim); }
 
 .picker-list {
   overflow-y: auto;

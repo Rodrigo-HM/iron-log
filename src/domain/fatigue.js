@@ -8,6 +8,7 @@
 import { mainExerciseName } from './checkin';
 import { sessionPoint } from './progress';
 import { addDays as add, mondayOf } from './week';
+import { isFree } from './workouts';
 
 const DROP = -3;          // % por debajo de su referencia para contar que un ejercicio baja
 const PART = 1 / 3;       // parte de los ejercicios de la semana que tiene que bajar
@@ -112,7 +113,7 @@ export function routineSince(sessions, routine) {
     const planned = (routine?.days?.[s.workoutId]?.exercises ?? []).map(e => e.name);
     return names.filter(n => planned.includes(n)).length >= names.length / 2;
   };
-  const sorted = [...sessions].sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = sessions.filter(s => !isFree(s)).sort((a, b) => a.date.localeCompare(b.date));
   const last = sorted.findLastIndex(s => !fits(s));
   return last < 0 ? null : sorted[last + 1]?.date ?? null;
 }

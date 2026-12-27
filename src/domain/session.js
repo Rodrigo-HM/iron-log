@@ -2,7 +2,7 @@
 // terminar y los textos que se calculan a partir de él. Cada cambio devuelve una
 // sesión nueva y no toca la que recibe.
 
-import { getExerciseHistory } from './workouts';
+import { getExerciseHistory, isFree } from './workouts';
 import { extraLabel } from './live';
 import { bestRecord } from './record';
 import { fmtKg } from './target';
@@ -121,7 +121,7 @@ export function sessionSummary(session, durationSeconds, sessions, defs) {
         totalReps += reps;
       }
     }
-    const record = !session.isDeload && bestRecord({ def: defOf(defs, ex), name: ex.name, history: getExerciseHistory(sessions, ex.name), sets: ex.sets });
+    const record = !session.isDeload && !isFree(session) && bestRecord({ def: defOf(defs, ex), name: ex.name, history: getExerciseHistory(sessions, ex.name), sets: ex.sets });
     if (record) prs.push({ name: ex.name, ...record });
   }
 

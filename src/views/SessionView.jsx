@@ -1,9 +1,9 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback, useContext } from 'react';
 import { isOn } from '../adapters/preferences';
 import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo } from '../adapters/storage';
 import { cancelRest, ensureTimerPermissions, getRest, keepScreenOn, startWatchSession } from '../adapters/restTimer';
 import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction } from '../adapters/watch';
-import { getExerciseHistory } from '../domain/workouts';
+import { FREE_DAY, getExerciseHistory } from '../domain/workouts';
 import { needsWarmup } from '../domain/warmup';
 import { setRecord } from '../domain/record';
 import { restWarnings } from '../domain/recovery';
@@ -11,12 +11,13 @@ import { lastSetup } from '../domain/machine';
 import { defOf, nextAfterSet, supersetGroup } from '../domain/watchSteps';
 import { buildEmptySession, dayContext, extraHistories, snapshotOf, applyTip, retip, watchSid as sidOf, isDiscard } from '../domain/watchBrain';
 import { addSet, isDone, markWarmup, markWatchSet, putSetBack, removeSet, resumedElapsed, sessionSummary, setField, setNote, setSetup, setsProgress, unfinished, watchRest, withDeload } from '../domain/session';
-import { addExercise, alternatives, canLeaveForLater, exerciseDef, leaveForLater, resumeExercise, routineChanges, skipExercise, swapInSession } from '../domain/swap';
+import { addExercise, alternatives, canLeaveForLater, doneExercises, exerciseDef, leaveForLater, resumeExercise, routineChanges, skipExercise, swapInSession } from '../domain/swap';
 import { SessionDone } from '../components/SessionDone';
 import { mainExerciseDone } from '../domain/checkin';
 import { ExerciseCard } from '../components/session/ExerciseCard';
 import { ChangeSheet } from '../components/session/ChangeSheet';
 import { KeepChange } from '../components/session/KeepChange';
+import { OwnExercises } from '../components/ownExercises';
 import { ExercisePicker } from '../components/routine/ExercisePicker';
 import { DayPicker } from '../components/session/DayPicker';
 import { LoneRecord } from '../components/session/RecordStrip';
@@ -28,6 +29,8 @@ import { useBack } from '../hooks/useBack';
 import { SessionSettings } from '../components/settings/SessionSettings';
 
 export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sessions, settings, existingSession, deload, onSave, onKeepChanges, onBack, showToast, publish, commentOf }) {
+  const free = dayIndex === FREE_DAY; // entreno libre: empieza vacío, al elegir el primer ejercicio
+  const { own } = useContext(OwnExercises);
   const [session, setSession] = useState(() =>
     existingSession ? JSON.parse(JSON.stringify(existingSession)) : buildEmptySession(day, dayIndex, !!deload)
   );
@@ -54,7 +57,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     : []), [liveEnabled, existingSession, sessions, session.date, dayIndex, day]);
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const [summaryPrompt, setSummaryPrompt] = useState(null);
-  const [changing, setChanging] = useState(null); // ejercicio que se quiere cambiar (o 'add': añadir uno)
+  const [changing, setChanging] = useState(() => (free && !existingSession && loadActiveSession()?.dayIndex !== dayIndex ? 'add' : null)); // ejercicio que se quiere cambiar (o 'add': añadir uno)
   const [always, setAlways] = useState([]); // de lo cambiado hoy, lo que se queda en la rutina
   useBack(discardPrompt || !!summaryPrompt, () => { setDiscardPrompt(false); setSummaryPrompt(null); });
   const [done, setDone] = useState(null); // entreno guardado: pantalla de "¡completado!"
@@ -285,9 +288,10 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     edit(() => next);
   };
   const canChange = started && !existingSession;
+  const canAdd = canChange || (free && !existingSession && !resumePrompt);
   // Se mira cada vez: si se corrige la serie, el récord se rehace o se va.
   const recordEx = session.exercises[justDone?.exIdx];
-  const record = recordEx && !existingSession && !session.isDeload ? setRecord({
+  const record = recordEx && !existingSession && !session.isDeload && !free ? setRecord({
     def: defOf(day.exercises, recordEx), name: recordEx.name, history: getExerciseHistory(sessions, recordEx.name), sets: recordEx.sets, si: justDone.si,
   }) : null;
   const allDone = session.exercises.every(ex => ex.skipped || ex.sets.every(isDone));
@@ -295,6 +299,10 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
   const pickedDef = (picked, i) => exerciseDef(picked, {
     days: days ?? [day], day, ...(i === undefined ? {} : { old: exDefAt(i), insteadOf: session.exercises[i].insteadOf }),
   });
+  const addPicked = (picked) => {
+    if (!started) { handleStart(); startedRef.current = true; }
+    rearrange(addExercise(session, pickedDef(picked), expandedIdx), null);
+  };
   const changeSheet = (i) => {
     const { name, insteadOf } = session.exercises[i];
     const original = (day.exercises ?? []).find(e => e.name === insteadOf && !inSession.includes(insteadOf));
@@ -433,7 +441,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
   };
   const left = summaryPrompt && !existingSession ? unfinished(session) : [];
   const leftCount = left.reduce((n, e) => n + e.total - e.done, 0);
-  const changes = summaryPrompt && !existingSession ? routineChanges(session) : [];
+  const changes = summaryPrompt && !existingSession && !free ? routineChanges(session) : [];
 
   // "Terminar" en el reloj: lo mismo que Terminar aquí, sin la confirmación
   // (ya se confirmó en el reloj). La duración, hasta que se pulsó en el reloj.
@@ -533,12 +541,15 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
         })
         .map(w => <RestWarning key={w.muscle} warning={w} />)}
 
-      {!started && !resumePrompt && (
+      {free && !session.exercises.length && !resumePrompt && (
+        <p className="free-empty">Añade el primer ejercicio y ve poniendo los demás sobre la marcha. Tu rutina no cambia.</p>
+      )}
+      {!started && !resumePrompt && !free && (
         <button className="start-session-btn" onClick={handleStart}>
           Iniciar entrenamiento
         </button>
       )}
-      {!started && !resumePrompt && !existingSession && !session.isDeload && (
+      {!started && !resumePrompt && !existingSession && !session.isDeload && !free && (
         <button className="deload-link" onClick={() => { deloadChosenRef.current = true; setDeloadMode(true); }}>
           Hacer hoy un entreno de descarga
         </button>
@@ -610,16 +621,15 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
         );
       })}
       {record && timerState.exIdx === null && <LoneRecord key={`${justDone.exIdx}-${justDone.si}`} record={record} onDone={() => setJustDone(null)} />}
-      {canChange && <button className="add-exercise-btn" onClick={() => setChanging('add')}>+ Añadir un ejercicio</button>}
+      {canAdd && <button className={free && allDone ? 'primary-btn' : 'add-exercise-btn'} onClick={() => setChanging('add')}>+ Añadir un ejercicio</button>}
       {changing === 'add' && (
-        <ExercisePicker exclude={inSession} onCancel={() => setChanging(null)}
-          onSelect={picked => rearrange(addExercise(session, pickedDef(picked), expandedIdx), null)} />
+        <ExercisePicker exclude={inSession} done={doneExercises(sessions, { exclude: inSession, own })} onCancel={() => setChanging(null)} onSelect={addPicked} />
       )}
       {Number.isInteger(changing) && session.exercises[changing] && changeSheet(changing)}
 
       {/* Antes de empezar no hay nada que guardar; en naranja, solo cuando ya no queda nada por hacer. */}
       {(started || existingSession) && (
-        <button className={allDone ? 'primary-btn' : 'secondary-btn'} onClick={handleSave} style={{ marginTop: 16 }}>Guardar sesión</button>
+        <button className={allDone && !(free && canAdd) ? 'primary-btn' : 'secondary-btn'} onClick={handleSave} style={{ marginTop: 16 }}>Guardar sesión</button>
       )}
 
       {started && (

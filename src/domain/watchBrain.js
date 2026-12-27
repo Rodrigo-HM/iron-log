@@ -11,7 +11,7 @@
 // "Contexto" de un día (dayContext): la rutina de ese día, el historial de sus
 // ejercicios y los ajustes. Son datos sueltos, para poder guardarlos en Android.
 
-import { getExerciseHistory, getNextWorkoutDayIndex } from './workouts';
+import { FREE_DAY, dayOf, getExerciseHistory, getNextWorkoutDayIndex } from './workouts';
 import { computeTarget } from './target';
 import { liveAdvice, limitRest, restExtra } from './live';
 import { pendingWarmup } from './warmup';
@@ -350,7 +350,8 @@ export function buildWatchMenu({ routine, sessions, opts, weeklyGoal, deload, ac
  */
 export function runClosed(brain, queue, base = null) {
   const at = (i) => {
-    const day = brain?.days?.[i] ?? null;
+    // El libre no está en el menú: vale lo de cualquier día menos sus ejercicios, que van con el entreno.
+    const day = (i === FREE_DAY ? brain?.days?.[0] && { ...brain.days[0], dayIndex: i, title: dayOf([], i).name, defs: [], histories: {} } : brain?.days?.[i]) ?? null;
     return day && base?.histories && base.dayIndex === i ? { ...day, histories: { ...day.histories, ...base.histories } } : day;
   };
   const { active } = importWatchActions(queue, at, base);
