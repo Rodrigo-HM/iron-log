@@ -383,7 +383,7 @@ describe('publicar un entreno', () => {
     vi.stubGlobal('scrollBy', () => {});
     start({ [USER.id]: 'Ana', u9: 'Eva' });
     club.befriend(USER.id, 'u9');
-    db.tables.sessions = [{ id: 's0', user_id: USER.id, workout_id: 0, date: lastTime.date, exercises: lastTime.exercises, duration_seconds: 3000, is_deload: false }];
+    db.tables.sessions = [7, 14, 21].map((n, i) => ({ id: `s${i}`, user_id: USER.id, workout_id: 0, date: isoDaysAgo(n), exercises: lastTime.exercises, duration_seconds: 3000, is_deload: false }));
   });
   const train = async () => {
     await go();

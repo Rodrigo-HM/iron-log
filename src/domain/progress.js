@@ -69,7 +69,7 @@ export function exercisePoints(sessions, name, { dayIndex = null, bodyWeight = 0
 
 // Un cambio de más del 25 % (y de más de 3 kg) de una sesión a la siguiente es
 // otra máquina, no progreso.
-const otherMachine = (a, b) => Math.abs(b.load - a.load) > 3 && (b.load > a.load * 1.25 || b.load < a.load * 0.8);
+export const otherMachine = (a, b) => Math.abs(b.load - a.load) > 3 && (b.load > a.load * 1.25 || b.load < a.load * 0.8);
 
 /** Solo cuenta lo de después del último cambio de máquina. */
 export function sameMachine(points) {

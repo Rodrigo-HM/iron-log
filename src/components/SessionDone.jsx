@@ -6,6 +6,7 @@ import { Icon } from './Icon';
 import { CheckInForm, diaryTitle } from './CheckInForm';
 import { DoneComment } from './SessionComment';
 import { cleanCheckin } from '../domain/checkin';
+import { fmtKg } from '../domain/target';
 import { isSessionPending, saveDiary } from '../adapters/storage';
 import { useWaiting } from '../hooks/useWaiting';
 import { funComparison, fmtTons, sessionsVolume } from '../domain/fun';
@@ -124,7 +125,7 @@ export function SessionDone({ data, sessions, onExit, publish, commentOf }) {
           {data.prs.map((pr, i) => (
             <div key={i} className="summary-pr" style={{ '--i': i }}>
               <span className="summary-pr-name">{pr.name}</span>
-              <span className="summary-pr-value">{pr.type === 'weight' ? `${pr.value} kg` : `${pr.value} reps`}</span>
+              <span className="summary-pr-value">{pr.kg ? `${fmtKg(pr.kg)} kg × ${pr.reps}` : `${pr.reps} reps`}</span>
             </div>
           ))}
         </div>

@@ -19,7 +19,7 @@ import { ExerciseTarget, GoalBox, LiveTip, WarmupBox } from './Notices';
 
 const firstLeft = (sets) => { const i = sets.findIndex(s => !isDone(s)); return i === -1 ? sets.length : i; };
 
-export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, onTimerEndAtChange, onSetDone, onSetFixed, onTimerDone, onUpdateSet, onAddSet, onRemoveSet, onChangeExercise, onResume }) {
+export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, timerRecord, onTimerEndAtChange, onSetDone, onSetFixed, onTimerDone, onUpdateSet, onAddSet, onRemoveSet, onChangeExercise, onResume }) {
   const [activeSet, setActiveSet] = useState(() => firstLeft(exercise.sets)); // la que toca
   const [fixing, setFixing] = useState(null); // la ya hecha que se está corrigiendo: { si, was }
 
@@ -138,6 +138,7 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
           seconds={timerSeconds}
           endAt={timerEndAt}
           extra={timerExtra}
+          record={timerRecord}
           next={nextSetInfo(exercise, lastSession, goalAt, timerExtra, warmups)}
           set={firstLeft(exercise.sets) + 1}
           away={!expanded}

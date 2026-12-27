@@ -134,6 +134,21 @@
   .burst i { animation: burst 1000ms 260ms cubic-bezier(0.1, 0.8, 0.3, 1); }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  /* La franja sube de detrás de la barra, salta la copa con los discos y pasa un brillo. Una vez. */
+  .record-in { animation: rise-in 420ms 160ms var(--out) backwards; }
+  .record-cup svg { animation: cup 700ms 420ms var(--out) backwards; }
+  .record .burst { transform: scale(1.4); }
+  .record .burst i { animation-delay: 520ms; }
+  .record-in::after {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0;
+    background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.75) 50%, transparent 60%) no-repeat; background-size: 250% 100%;
+    animation: shine 900ms 800ms ease-in-out;
+  }
+}
+
+@keyframes cup { 0% { opacity: 0; transform: scale(0.2) rotate(-40deg); } 45% { opacity: 1; transform: scale(1.5) rotate(14deg); } 70% { transform: scale(0.95) rotate(-8deg); } }
+@keyframes shine { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 1; background-position: -20% 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes rise-in { from { transform: translateY(100%); } }
 @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }

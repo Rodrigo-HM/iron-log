@@ -4,8 +4,10 @@
 
 import { getExerciseHistory } from './workouts';
 import { extraLabel } from './live';
+import { bestRecord } from './record';
 import { fmtKg } from './target';
 import { warmupText } from './warmup';
+import { defOf } from './watchSteps';
 import { buildEmptySession, savedSession } from './watchBrain';
 
 /** El mismo entreno: por su número si los dos lo tienen; si no, por fecha y día de la rutina. */
@@ -100,8 +102,8 @@ export const unfinished = (session) => setsProgress(session).filter(e => e.done 
 
 // ─── Al terminar ─────────────────────────────────────────────────────────
 
-/** Lo que se guarda (`filtered`: solo series hechas) y su resumen, o null si no hay ninguna. */
-export function sessionSummary(session, durationSeconds, sessions) {
+/** Lo que se guarda (`filtered`: solo series hechas) y su resumen, o null si no hay ninguna. `defs`: los ejercicios del día en la rutina. */
+export function sessionSummary(session, durationSeconds, sessions, defs) {
   const filtered = savedSession(session, durationSeconds);
   if (!filtered) return null;
 
@@ -110,19 +112,6 @@ export function sessionSummary(session, durationSeconds, sessions) {
   let totalReps = 0;
   const prs = [];
   for (const ex of filtered.exercises) {
-    const history = getExerciseHistory(sessions, ex.name);
-    let bestPrevWeight = 0;
-    let bestPrevReps = 0;
-    for (const past of history) {
-      for (const s of past.sets ?? []) {
-        const kg = parseFloat(s.kg);
-        const reps = parseInt(s.reps);
-        if (!isNaN(kg) && kg > bestPrevWeight) bestPrevWeight = kg;
-        if (!isNaN(reps) && reps > bestPrevReps) bestPrevReps = reps;
-      }
-    }
-    let bestNowWeight = 0;
-    let bestNowReps = 0;
     for (const s of ex.sets) {
       const kg = parseFloat(s.kg);
       const reps = parseInt(s.reps);
@@ -130,16 +119,10 @@ export function sessionSummary(session, durationSeconds, sessions) {
         totalVolume += kg * reps;
         totalSets += 1;
         totalReps += reps;
-        if (kg > bestNowWeight) bestNowWeight = kg;
-        if (reps > bestNowReps) bestNowReps = reps;
       }
     }
-    if (history.length > 0) {
-      if (bestNowWeight > bestPrevWeight) prs.push({ name: ex.name, type: 'weight', value: bestNowWeight });
-      else if (bestNowReps > bestPrevReps && bestNowWeight >= bestPrevWeight) {
-        prs.push({ name: ex.name, type: 'reps', value: bestNowReps });
-      }
-    }
+    const record = !session.isDeload && bestRecord({ def: defOf(defs, ex), name: ex.name, history: getExerciseHistory(sessions, ex.name), sets: ex.sets });
+    if (record) prs.push({ name: ex.name, ...record });
   }
 
   return {

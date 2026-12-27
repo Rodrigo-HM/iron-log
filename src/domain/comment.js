@@ -12,6 +12,7 @@ import { EXERCISE_LIBRARY } from './exercise-library';
 import { muscleOf, shortRest } from './recovery';
 import { computeTarget, fmtKg, snapKg, weightStep, workingSets } from './target';
 import { muscleGroups } from './week';
+import { bestRecord } from './record';
 import { getExerciseHistory } from './workouts';
 
 const NOISE = 2;        // reps de diferencia en total: menos es ruido (§2c)
@@ -171,10 +172,6 @@ function review(e, before, ck) {
   return null;
 }
 
-/** La mejor serie de hoy que nunca se había hecho: más reps a ese peso o más. */
-const record = (ss, before) => ss.filter(s => !before.some(b => b.kg >= s.kg && b.reps >= s.reps))
-  .sort((a, b) => b.kg - a.kg || b.reps - a.reps)[0];
-
 /** Lo bueno en una frase; los récords van juntos: "récords en A y B". */
 function goodLine(good) {
   const recs = good.filter(g => g.record).map(g => g.text);
@@ -263,7 +260,7 @@ export function sessionComment(session, { sessions = [], days: routineDays = [],
   // Lo bueno: récord, subida de peso que se sostiene o 2 reps más.
   let good = exs.filter(e => e.prev).flatMap(e => {
     const { w, t } = work(e.sets), { w: pw, t: pt } = work(e.prev);
-    const rec = w >= pw ? record(e.ss, e.before.flatMap(h => doneSets(h.sets))) : null;
+    const rec = bestRecord({ def: e.def, name: e.name, history: e.before, sets: e.sets });
     const n = Math.min(t.length, pt.length), diff = sum(t.slice(0, n)) - sum(pt.slice(0, n));
     if (rec) return [{ rank: 3, name: e.name, record: true, text: `${short(e.name)} (${fmtKg(rec.kg)} kg × ${rec.reps})` }];
     if (w > pw && t.every(s => s.reps >= e.reps[0])) return [{ rank: 2, name: e.name, text: `subes a ${fmtKg(w)} kg en ${short(e.name)} sin salirte del rango` }];

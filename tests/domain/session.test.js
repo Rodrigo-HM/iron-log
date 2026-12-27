@@ -72,17 +72,22 @@ describe('descanso de una serie marcada en el reloj', () => {
 
 describe('resumen al terminar', () => {
   const before = [session('2026-06-01', 0, { 'Press inclinado': same(3, 60, 9) })];
-  const sum = (list, sessions = before) => S.sessionSummary(list.reduce((s, [kg, reps], i) => done(s, i, kg, reps), fresh()), 600, sessions);
+  const sum = (list, sessions = before) => S.sessionSummary(list.reduce((s, [kg, reps], i) => done(s, i, kg, reps), fresh()), 600, sessions, DAY.exercises);
   it('nada hecho: null', () => expect(sum([])).toBeNull());
   it('series, reps y kilos', () => {
     expect(sum([['60', '8'], ['57.5', '8']])).toMatchObject({ totalSets: 2, totalReps: 16, totalVolume: 940, durationSeconds: 600, prs: [] });
   });
-  it('récord de peso', () => expect(sum([['62.5', '5']]).prs).toEqual([{ name: 'Press inclinado', type: 'weight', value: 62.5 }]));
-  it('récord de reps solo si no se ha bajado el peso', () => {
-    expect(sum([['60', '10']]).prs).toEqual([{ name: 'Press inclinado', type: 'reps', value: 10 }]);
-    expect(sum([['50', '12']]).prs).toEqual([]);
+  it('los récords, con la regla de record.js: uno por ejercicio', () => {
+    const three = ['2026-06-01', '2026-05-25', '2026-05-18'].map(d => session(d, 0, { 'Press inclinado': same(3, 60, 9) }));
+    expect(sum([['62.5', '8'], ['60', '10']], three).prs).toMatchObject([{ name: 'Press inclinado', kg: 62.5, reps: 8 }]);
+    expect(sum([['60', '9']], three).prs).toEqual([]);
+    expect(sum([['62.5', '8']]).prs).toEqual([]); // un solo entreno antes
   });
-  it('la primera vez de un ejercicio no es récord', () => expect(sum([['60', '10']], []).prs).toEqual([]));
+  it('en un entreno de descarga no hay récords', () => {
+    const three = ['2026-06-01', '2026-05-25', '2026-05-18'].map(d => session(d, 0, { 'Press inclinado': same(3, 60, 9) }));
+    const s = { ...done(fresh(), 0, '62.5', '8'), isDeload: true };
+    expect(S.sessionSummary(s, 600, three, DAY.exercises).prs).toEqual([]);
+  });
 });
 
 describe('textos', () => {
