@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { SessionView } from '../../src/views/SessionView';
 import { cancelRest } from '../../src/adapters/restTimer';
 import { isOn, setOn } from '../../src/adapters/preferences';
@@ -52,6 +52,53 @@ describe('aviso de atasco', () => {
     expect(goal(0).textContent).toContain('Hoy: 60 kg × 9 · 9 · 9');
     expect(goal(0).textContent).toContain('Llevas 4 sesiones sin pasar de 9 · 9 · 8. En definición, mantenerlo ya es buen resultado');
     expect(goal(0).textContent).not.toContain('+1 rep');
+  });
+});
+
+describe('récord al momento', () => {
+  const WEEKS = [1, 2, 3].map(n => session(isoDaysAgo(7 * n), 0, { 'Press inclinado': same(3, 60, 9, 'hard'), 'Curl polea': same(3, 20, 11, 'hard'), 'Remo con barra': same(3, 70, 9, 'hard') }));
+  const strip = () => document.querySelector('.record')?.textContent;
+
+  it('sale sobre el descanso al marcar la serie y se va con la siguiente que no lo es', () => {
+    start({ sessions: WEEKS });
+    doSet(0, 0, 60, 10);
+    expect(strip()).toBe('Récord · tu mejor con 60 kg eran 9 reps');
+    expect(document.querySelector('.rest-timer .record')).not.toBeNull();
+    doSet(0, 1, 60, 10);
+    expect(strip()).toBeUndefined();
+  });
+
+  it('al saltar el descanso se va con él', () => {
+    start({ sessions: WEEKS });
+    doSet(0, 0, 62.5, 8);
+    expect(strip()).toBe('Récord · primera vez con 62,5 kg');
+    fireEvent.click(within(rest()).getByText('Saltar'));
+    return waitFor(() => expect(strip()).toBeUndefined());
+  });
+
+  it('si se corrige la serie, se rehace', () => {
+    start({ sessions: WEEKS });
+    doSet(0, 0, 60, 10);
+    fireEvent.click(row(0, 0).querySelector('.set-row'));
+    write(0, 0, 1, 9);
+    check(0, 0);
+    expect(strip()).toBeUndefined();
+  });
+
+  it('sin descanso después (superserie) sale sola unos segundos', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    start({ sessions: WEEKS, day: SUPERSET });
+    doSet(0, 0, 60, 10);
+    expect(rest()).toBeNull();
+    expect(strip()).toMatch(/^Récord/);
+    act(() => { vi.advanceTimersByTime(6000); });
+    expect(strip()).toBeUndefined();
+  });
+
+  it('en un entreno de descarga no sale', () => {
+    start({ sessions: WEEKS, deload: { from: isoDaysAgo(0) } });
+    doSet(0, 0, 60, 10);
+    expect(strip()).toBeUndefined();
   });
 });
 
@@ -503,7 +550,7 @@ describe('terminar', () => {
   });
 
   it('confirma, guarda solo lo hecho, cuenta los récords y deja el diario pendiente', () => {
-    start();
+    start({ sessions: [1, 2, 3].map(n => ({ ...HISTORY[0], date: isoDaysAgo(7 * n) })) });
     doSet(0, 0, 62.5, 8);
     doSet(0, 1, 60, 9);
     click('Guardar sesión');
@@ -521,7 +568,7 @@ describe('terminar', () => {
     const text = document.body.textContent;
     expect(text).toContain('¡Entreno completado!');
     expect(text).toMatch(/1[.\s]?040/); // 62,5 × 8 + 60 × 9
-    expect(text).toContain('Press inclinado'); // récord de peso
+    expect(text).toContain('Press inclinado62,5 kg × 8'); // récord
   });
 
   it('descartar pide confirmación y no deja nada', () => {

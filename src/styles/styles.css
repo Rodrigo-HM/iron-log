@@ -1312,6 +1312,18 @@ button.home-card { cursor: pointer; }
 .rest-timer.over * { color: #0a0a0a; fill: #0a0a0a; }
 .rest-timer.over circle { fill: none; }
 .rest-timer.over button { visibility: hidden; }
+/* Un récord, encima: el recorte solo por abajo deja que salga de detrás de la barra y que los discos salten */
+.record { position: absolute; left: 0; right: 0; bottom: 100%; clip-path: inset(-300px -50px 0); }
+.record-in { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 8px 14px; border-radius: 20px 20px 0 0; background: var(--second); color: #0a0a0a; font-size: 14.5px; line-height: 1.3; }
+.record-in b { font-weight: 800; }
+.record-cup { position: relative; display: flex; flex: none; }
+.rest-timer .record svg { flex: none; }
+.rest-timer:has(.record) { border-radius: 0; }
+.record-alone { position: fixed; left: 0; right: 0; bottom: 0; z-index: 91; max-width: 720px; margin: 0 auto; }
+.record-alone .record { position: relative; bottom: auto; }
+.record-alone .record-in { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+body:has(.record-alone) :is(.spotify-mini, .spotify-mini-collapsed, .toast) { translate: 0 -48px; }
+body:has(.record) .session-page.training { padding-bottom: 140px; }
 @media (max-width: 350px) { .rest-timer { gap: 5px; padding-left: 8px; padding-right: 8px; } .timer-adj-btn, .timer-skip-btn { min-width: 40px; padding: 0 6px; font-size: 13px; } .rest-next b { font-size: 14px; } }
 .spotify-mini, .spotify-mini-collapsed { transition: translate 0.2s ease-out; }
 body:has(.rest-timer) :is(.spotify-mini, .spotify-mini-collapsed, .toast) { translate: 0 calc(env(safe-area-inset-bottom) - var(--rest-h)); }

@@ -5,6 +5,7 @@ import { cancelRest, ensureTimerPermissions, getRest, keepScreenOn, startWatchSe
 import { watchStatus, syncWatch, clearWatch, takeWatchActions, onWatchAction } from '../adapters/watch';
 import { getExerciseHistory } from '../domain/workouts';
 import { needsWarmup } from '../domain/warmup';
+import { setRecord } from '../domain/record';
 import { restWarnings } from '../domain/recovery';
 import { lastSetup } from '../domain/machine';
 import { defOf, nextAfterSet, supersetGroup } from '../domain/watchSteps';
@@ -18,6 +19,7 @@ import { ChangeSheet } from '../components/session/ChangeSheet';
 import { KeepChange } from '../components/session/KeepChange';
 import { ExercisePicker } from '../components/routine/ExercisePicker';
 import { DayPicker } from '../components/session/DayPicker';
+import { LoneRecord } from '../components/session/RecordStrip';
 import { SetStrip } from '../components/session/SetStrip';
 import { RestWarning } from '../components/session/Notices';
 import { fmtTime } from '../components/session/time';
@@ -33,6 +35,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
   const [elapsed, setElapsed] = useState(0);
   const [timerState, setTimerState] = useState({ seconds: null, key: 0, exIdx: null, endAt: null });
   const timerRef = useRef(null); // { seconds, exIdx, endAt } del descanso en curso, se guarda con la sesión
+  const [justDone, setJustDone] = useState(null); // la serie recién marcada, { exIdx, si }: por si es récord
   const [expandedIdx, setExpandedIdx] = useState(0);
   const [resumePrompt, setResumePrompt] = useState(null);
   const [resumed, setResumed] = useState(0); // al retomar o cambiar ejercicios, las tarjetas se montan de nuevo con lo ya hecho
@@ -276,11 +279,17 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     expandedIdxRef.current = focus;
     setExpandedIdx(focus);
     setForcedActive({});
+    setJustDone(null);
     setResumed(n => n + 1);
     setChanging(null);
     edit(() => next);
   };
   const canChange = started && !existingSession;
+  // Se mira cada vez: si se corrige la serie, el récord se rehace o se va.
+  const recordEx = session.exercises[justDone?.exIdx];
+  const record = recordEx && !existingSession && !session.isDeload ? setRecord({
+    def: defOf(day.exercises, recordEx), name: recordEx.name, history: getExerciseHistory(sessions, recordEx.name), sets: recordEx.sets, si: justDone.si,
+  }) : null;
   const allDone = session.exercises.every(ex => ex.skipped || ex.sets.every(isDone));
   const inSession = session.exercises.map(e => e.name);
   const pickedDef = (picked, i) => exerciseDef(picked, {
@@ -356,6 +365,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     const { rest, endAt, extra } = watchRest(a, applyLiveTip(a.ex, a.set));
     // Si suma segundos, el descanso nuevo llega al reloj por la ruta /ironlog/rest.
     makeSetDoneHandler(a.ex)(a.set === next.exercises[a.ex].sets.length - 1, rest, endAt, extra);
+    setJustDone({ exIdx: a.ex, si: a.set });
     setForcedActive(prev => ({ ...prev, [a.ex]: { set: a.set + 1, n: (prev[a.ex]?.n ?? 0) + 1 } }));
   };
   const applyWatchRef = useRef(applyWatchAction);
@@ -402,6 +412,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
 
   const handleTimerDone = () => {
     timerRef.current = null;
+    setJustDone(null);
     setTimerState(prev => ({ seconds: null, key: prev.key, exIdx: null, endAt: null }));
     persistNow();
   };
@@ -412,7 +423,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
   };
 
   const handleSave = () => {
-    const data = sessionSummary(session, started ? elapsed : null, sessions);
+    const data = sessionSummary(session, started ? elapsed : null, sessions, day.exercises);
     if (!data) {
       onSave(null, 'Añade al menos una serie con datos');
       return;
@@ -441,7 +452,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
     const duration = startTimeRef.current
       ? Math.max(0, Math.floor((Math.min(at, Date.now()) - startTimeRef.current) / 1000))
       : elapsedRef.current;
-    const data = sessionSummary(sessionRef.current, duration, sessions);
+    const data = sessionSummary(sessionRef.current, duration, sessions, day.exercises);
     if (!data) {
       // Nada que guardar: el reloj vuelve al menú. Si se empezó allí, se descarta;
       // si no, la sesión sigue aquí.
@@ -575,12 +586,14 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
             timerKey={timerState.exIdx === i ? timerState.key : 0}
             timerEndAt={timerState.exIdx === i ? timerState.endAt : null}
             timerExtra={timerState.exIdx === i ? timerState.extra ?? 0 : 0}
+            timerRecord={record}
             onTimerEndAtChange={handleTimerEndAtChange}
             supersetWith={supersetPartners(i)}
             forceActive={forcedActive[i]}
             onSetDone={(si, restSec) => {
               const extra = applyLiveTip(i, si);
               makeSetDoneHandler(i)(si === ex.sets.length - 1, restSec + extra, undefined, extra);
+              setJustDone({ exIdx: i, si });
             }}
             onSetFixed={count => edit(s => retip(brain, s, i, count))}
             onTimerDone={handleTimerDone}
@@ -596,6 +609,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
           />
         );
       })}
+      {record && timerState.exIdx === null && <LoneRecord key={`${justDone.exIdx}-${justDone.si}`} record={record} onDone={() => setJustDone(null)} />}
       {canChange && <button className="add-exercise-btn" onClick={() => setChanging('add')}>+ Añadir un ejercicio</button>}
       {changing === 'add' && (
         <ExercisePicker exclude={inSession} onCancel={() => setChanging(null)}

@@ -25,7 +25,9 @@ describe('comentario del entreno', () => {
   });
   it('lo bueno: récord, subida de peso dentro del rango y 2 reps más', () => {
     expect(press([[60, 9, 'good'], [60, 9, 'hard'], [60, 9, 'hard']]).title).toBe('Empuje: nada que corregir'); // 1 rep es ruido
-    expect(press([[60, 10, 'good'], [60, 9, 'good'], [60, 9, 'hard']]).title).toBe('Empuje: récord en press inclinado (60 kg × 10)');
+    const weeks = [ANTES, '2026-06-01', '2026-05-25'].map(d => session(d, 0, { [PRESS.name]: OK }));
+    expect(sessionComment(session(HOY, 0, { [PRESS.name]: [[60, 10, 'good'], [60, 9, 'good'], [60, 9, 'hard']] }), { sessions: weeks, days: [DAY] }).title)
+      .toBe('Empuje: récord en press inclinado (60 kg × 10)');
     const record = session('2026-05-01', 0, { [PRESS.name]: [[70, 12]] });
     const today = (list) => sessionComment(session(HOY, 0, { [PRESS.name]: list }), { sessions: [session(ANTES, 0, { [PRESS.name]: OK }), record], days: [DAY] });
     expect(today([[60, 10, 'good'], [60, 9, 'good'], [60, 9, 'hard']]).title).toBe('Empuje: +2 reps en press inclinado');

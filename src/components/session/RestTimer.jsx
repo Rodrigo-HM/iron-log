@@ -4,6 +4,7 @@ import { startRest, adjustRest, cancelRest, getRest, onFinish } from '../../adap
 import { extraLabel } from '../../domain/live';
 import { nextSetBody } from '../../domain/session';
 import { useExit } from '../../hooks/useExit';
+import { RecordStrip } from './RecordStrip';
 import { fmtTime } from './time';
 
 // ─── REST TIMER ───────────────────────────────────────────────────────────
@@ -13,8 +14,8 @@ import { fmtTime } from './time';
 
 // El descanso sigue aunque se cambie de pestaña o Android recargue la app: su
 // fin (endAt) se guarda con la sesión en curso y al volver se retoma.
-// `set`: número de la serie que toca; `away`: se está mirando otro ejercicio.
-export function RestTimer({ seconds, endAt, extra = 0, next, set, away, onDone, onEndAtChange }) {
+// `set`: número de la serie que toca; `away`: se está mirando otro ejercicio; `record`: si la que se acaba de hacer es récord.
+export function RestTimer({ seconds, endAt, extra = 0, next, set, away, record, onDone, onEndAtChange }) {
   const box = useRef(null);
   const over = useRef(false); // se ha acabado solo: se enciende antes de irse
   useExit(box, (ghost) => {
@@ -82,7 +83,7 @@ export function RestTimer({ seconds, endAt, extra = 0, next, set, away, onDone, 
 
   // Spotify y los avisos se ponen encima, mida lo que mida.
   useLayoutEffect(() => {
-    if (box.current?.offsetHeight) document.documentElement.style.setProperty('--rest-h', `${box.current.offsetHeight}px`);
+    if (box.current?.offsetHeight) document.documentElement.style.setProperty('--rest-h', `${box.current.offsetHeight + (box.current.querySelector('.record')?.offsetHeight ?? 0)}px`);
   });
 
   const left = Math.max(0, Math.min(1, remaining / seconds));
@@ -91,6 +92,7 @@ export function RestTimer({ seconds, endAt, extra = 0, next, set, away, onDone, 
 
   return createPortal(
     <div className="rest-timer" role="timer" aria-label="Descanso" ref={box}>
+      {record && <RecordStrip record={record} />}
       <svg width="50" height="50" viewBox="0 0 64 64" aria-hidden="true">
         <circle cx="32" cy="32" r="27" fill="none" stroke="var(--border)" strokeWidth="5" />
         <circle className="rest-ring" cx="32" cy="32" r="27" fill="none" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round" pathLength="1" strokeDasharray="1" strokeDashoffset={1 - left} />
