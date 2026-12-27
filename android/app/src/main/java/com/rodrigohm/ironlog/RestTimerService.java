@@ -642,10 +642,9 @@ public class RestTimerService extends Service {
     }
 
     /** Marca el botón si es el esfuerzo que toca en esta serie ("aim", de src/domain/effort.js). */
-    private void aim(RemoteViews v, int id, String effort, String label, JSONObject step) {
+    private static void aim(RemoteViews v, int id, String effort, String label, JSONObject step) {
         if (!SetAction.isAim(step, effort)) return;
         v.setInt(id, "setBackgroundResource", R.drawable.notif_button_aim);
-        v.setTextColor(id, accent(this));
         v.setContentDescription(id, label + ", es lo que toca");
     }
 

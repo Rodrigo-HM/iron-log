@@ -296,7 +296,7 @@ public class NextSetTest {
     /** Capturas en app/build/capturas, para verla sin móvil. */
     @Test
     public void capturas() throws Exception {
-        left(step(1, 1, "Sentadilla hack", "82.5", "10", 180), step(1, 2, "Sentadilla hack", "82.5", "9", 180));
+        left(step(1, 1, "Sentadilla hack", "82.5", "10", 180).put("aim", new JSONArray().put("good").put("hard")), step(1, 2, "Sentadilla hack", "82.5", "9", 180));
         shot("toca", false);
         shot("toca-plegada", true);
         left(step(1, 1, "Elevaciones laterales en polea", "82.5", "10", 180).put("info", "Fallaste: hoy, 1 rep menos en las que quedan"));
