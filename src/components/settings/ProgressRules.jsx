@@ -15,7 +15,7 @@ export function ProgressRules() {
       <h3>Avisos en directo</h3>
       <p>Sobre todo con 💀 o 💪, y nunca en la última serie. Con 😐 o 😤, solo si quedas muy por debajo del mínimo: baja el peso.</p>
       <p>💀 antes de la última → +30 s de descanso, y mismo peso con 1 rep menos. Baja el peso si hiciste el mínimo o menos, o si es la segunda 💀 sin llegar al tope (con un peso recién subido o un salto grande, solo si quedaste 2 o 3 por debajo).</p>
-      <p>💪 → 2 o más por encima del tope: sube un salto; en el tope: apura más; en el rango: busca 1-2 reps más.</p>
+      <p>💪 → 2 o más por encima del tope: sube un salto; en el tope: quédate ahí y apura solo en la última; en el rango: busca 1-2 reps más.</p>
       <p>Primera serie 2 reps peor que la última vez con el mismo peso → día flojo: sin buscar récord.</p>
       <p><small>Umbrales provisionales: se revisan con tus datos en febrero de 2027.</small></p>
 

@@ -70,6 +70,14 @@ describe('avisos: Regular, Justo y Fácil', () => {
     expect(after([[60, 10, 'easy']])).toMatchObject({ code: 'D5', kg: 60 });
     expect(after([[60, 9, 'easy']])).toMatchObject({ code: 'D6', kg: 60 });
   });
+  it('Fácil en el tope: hasta la última no se pasa del rango, y en la última manda el esfuerzo', () => {
+    expect(after([[60, 10, 'easy']]).text).toMatch(/quédate en 10.*En la última/);
+    expect(after([[60, 10, 'good'], [60, 10, 'easy']]).text).toMatch(/Es la última.*hasta Justo aunque pases de 10/);
+  });
+  it('Fácil a una rep del tope: pide el tope, no más', () => {
+    expect(after([[60, 9, 'easy']]).text).toBe('Te sobraba: busca 10 reps con el mismo peso.');
+    expect(after([[20, 10, 'easy']], { ex: CURL, history: [], target: null }).text).toBe('Te sobraba: busca 1-2 reps más con el mismo peso.');
+  });
   it('si bajó por un aviso y le sale Fácil, vuelve al peso de antes', () => {
     expect(after([[60, 7, 'fail'], [57.5, 10, 'easy', { live: true }]], { from: 60 })).toMatchObject({ code: 'D4-vuelve', kg: 60, reps: 8 });
   });
@@ -105,7 +113,16 @@ describe('lo que se pide en la serie siguiente', () => {
     expect(next([[60, 8, 'hard']]).reps).toBe(8);    // como mucho las mismas
     expect(next([[60, 8, 'limit']]).reps).toBe(8);   // el de antes, igual que Justo
     expect(next([[60, 7, 'good']]).reps).toBe(8);    // como mucho 1 más
-    expect(next([[60, 10, 'easy']]).reps).toBe(11);  // al menos 1 más
+    expect(next([[60, 8, 'easy']]).reps).toBe(9);    // al menos 1 más
+  });
+  it('Fácil no pide más reps que el tope del rango, tampoco en la última', () => {
+    expect(next([[60, 9, 'easy']]).reps).toBe(10);
+    expect(next([[60, 10, 'easy']]).reps).toBe(10);
+    expect(next([[60, 10, 'good'], [60, 10, 'easy']]).reps).toBe(10);
+    expect(next([[60, 12, 'easy']]).reps).toBe(10);
+  });
+  it('si el objetivo del día ya pedía más que el tope, se respeta', () => {
+    expect(liveGoal({ exDef: PRESS, base: { kg: 60, reps: 12 }, sets: sets([[60, 11, 'easy'], EMPTY]), si: 1 }).reps).toBe(12);
   });
   it('el peso del aviso manda sobre el del día', () => {
     expect(next([[60, 7, 'fail']], { at: 0, kg: 57.5, reps: 8, drop: true })).toEqual({ kg: 57.5, reps: 8 });
