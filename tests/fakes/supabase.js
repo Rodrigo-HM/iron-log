@@ -76,6 +76,9 @@ function query(name) {
   return q;
 }
 
+/** Quién había entrado en este móvil. */
+export const savedUser = () => db.user;
+
 export const supabase = {
   from: query,
   rpc: async (name, args) => {
