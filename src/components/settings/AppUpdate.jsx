@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { canSelfUpdate, checkForUpdate, installUpdate } from '../../adapters/updater';
+import { canSelfUpdate, checkForUpdate, getAppInfo, installUpdate } from '../../adapters/updater';
 import { Sheet } from '../Sheet';
 import { Row } from './fields';
 
@@ -10,11 +10,14 @@ export function AppUpdate({ showToast }) {
 
   const check = async (opts) => {
     const r = await checkForUpdate(opts);
-    setCurrent(r.current);
     setState({ latest: r.latest, available: r.available });
     return r;
   };
-  useEffect(() => { if (canSelfUpdate()) check().catch(() => {}); }, []);
+  useEffect(() => {
+    if (!canSelfUpdate()) return;
+    getAppInfo().then(setCurrent); // la que tienes la sabe el móvil: no espera a GitHub
+    check().catch(() => {});
+  }, []);
   if (!canSelfUpdate()) return null;
 
   const handleCheck = async () => {

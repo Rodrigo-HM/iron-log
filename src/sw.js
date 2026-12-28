@@ -1,7 +1,6 @@
 import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
-import { ExpirationPlugin } from 'workbox-expiration';
 
 function fireRestNotification() {
   self.registration.showNotification(self.__restTitle || 'Descanso terminado', {
@@ -102,14 +101,6 @@ registerRoute(new NavigationRoute(async ({ event }) => {
     return new Response('Offline', { status: 503 });
   }
 }));
-
-registerRoute(
-  /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
-  new CacheFirst({
-    cacheName: 'google-fonts-cache',
-    plugins: [new ExpirationPlugin({ maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 })],
-  })
-);
 
 // Dibujos de las fichas: no se bajan todos al instalar, solo los que se abren.
 registerRoute(/\/exercises\/.+\.webp$/, new CacheFirst({ cacheName: 'exercise-drawings' }));

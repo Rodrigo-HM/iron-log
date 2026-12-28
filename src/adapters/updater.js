@@ -2,18 +2,19 @@
 //
 // GitHub Actions compila cada cambio y lo publica como versión ("apk-N") en
 // el repo. Su número de compilación (versionCode) es 100 + N. La app mira la
-// lista de versiones publicadas, y si hay una más nueva que la instalada la
+// última publicada desde master, y si es más nueva que la instalada la
 // ofrece; al pulsar "Actualizar" el plugin nativo la descarga, comprueba la
 // firma y abre el instalador de Android.
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { withTimeout } from './storage';
 
 const AppUpdater = registerPlugin('AppUpdater');
-// GitHub no devuelve las versiones por orden de fecha: se leen todas.
-const RELEASES_URL = 'https://api.github.com/repos/Rodrigo-HM/iron-log/releases?per_page=100&page=';
+// La última que no es de prueba (las compiladas desde otra rama se publican como «prerelease»).
+const LATEST_URL = 'https://api.github.com/repos/Rodrigo-HM/iron-log/releases/latest';
 const CACHE_KEY = 'iron_log_update_check';
 const DISMISS_KEY = 'iron_log_update_dismissed';
-const MAX_PAGES = 10;
+const MAX_WAIT_MS = 10 * 1000;
 // Aunque ya se sepa que hay una nueva: puede haber salido otra después.
 const CHECK_EVERY_MS = 10 * 60 * 1000;
 
@@ -54,6 +55,12 @@ function parseRelease(r) {
   };
 }
 
+async function askLatest() {
+  const res = await fetch(LATEST_URL, { headers: { Accept: 'application/vnd.github+json' } });
+  if (!res.ok) throw new Error(`GitHub respondió ${res.status}`);
+  return parseRelease(await res.json());
+}
+
 /**
  * Busca una versión más nueva. Devuelve { current, latest, available }.
  * Con force = false reutiliza la última consulta si es reciente.
@@ -69,16 +76,9 @@ export async function checkForUpdate({ force = false } = {}) {
   } catch {}
 
   if (!latest || force) {
-    const all = [];
-    for (let page = 1; page <= MAX_PAGES; page++) {
-      const res = await fetch(RELEASES_URL + page, { headers: { Accept: 'application/vnd.github+json' } });
-      if (!res.ok) throw new Error(`GitHub respondió ${res.status}`);
-      const batch = await res.json();
-      all.push(...batch);
-      if (batch.length < 100) break;
-    }
-    const list = all.map(parseRelease).filter(Boolean);
-    latest = list.sort((a, b) => b.versionCode - a.versionCode)[0] ?? null;
+    latest = await withTimeout(askLatest(), MAX_WAIT_MS).catch(err => {
+      throw err.message === 'timeout' ? new Error('GitHub tarda en contestar. Prueba en un rato.') : err;
+    });
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), latest })); } catch {}
   }
 

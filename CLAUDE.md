@@ -61,7 +61,7 @@ src/
     machine.js · workouts.js · exercise-library.js · exercise-guide.js · fun.js · jefit-import.js
     themes.js        colores de la app (fondo, apoyo y acento de cada uno): el único sitio donde se definen
   adapters/    lo de fuera, un archivo por cada cosa
-    supabase.js (cliente) · auth.js (cuenta) · storage.js (entrenos, rutinas, ajustes, diario, mensajes)
+    supabase.js (cliente) · auth.js (cuenta; al abrir entra quien ya había entrado, sin esperar a la red) · storage.js (entrenos, rutinas, ajustes, diario, mensajes)
     account.js (de quién es lo guardado en este móvil: al cambiar de cuenta se borran las copias y lo que falte por subir espera a su dueño)
     links.js (enlaces que se mandan y se abren) · invites.js (invitaciones) · share.js (rutinas por enlace) · club.js (perfil, amigos y publicaciones del Club)
     voice.js (dictar con el reconocimiento de voz del móvil, VoicePlugin.java) ·

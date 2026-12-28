@@ -1,19 +1,25 @@
 // La cuenta: quién ha entrado, entrar y salir. La interfaz no habla con Supabase.
 
 import { closeAccount, forgetAccount, openAccount } from './account';
-import { supabase } from './supabase';
+import { savedUser, supabase } from './supabase';
 
 export { onLoginError, signInWithGoogle } from './nativeAuth';
 
-/** Avisa con el usuario (o null) al empezar y cada vez que cambie. Devuelve cómo dejar de escuchar. */
+/**
+ * Avisa con el usuario (o null) al empezar y cada vez que cambie. Devuelve cómo dejar de escuchar.
+ * El permiso caduca a la hora y renovarlo pide red: si tarda o no hay, sigue dentro quien
+ * ya había entrado, con lo guardado en el móvil.
+ */
 export function onUser(fn) {
   let resolved = false;
-  const tell = (user) => {
+  const tell = (fresh) => {
+    const user = fresh ?? savedUser();
     resolved = true;
     if (user) openAccount(user.id);
-    fn(user ?? null);
+    fn(user);
   };
-  supabase.auth.getSession().then(({ data: { session } }) => tell(session?.user)).catch(() => tell(null));
+  if (savedUser()) tell();
+  supabase.auth.getSession().then(({ data: { session } }) => tell(session?.user)).catch(() => tell());
   const timeout = setTimeout(() => { if (!resolved) fn(null); }, 5000);
   const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => tell(session?.user));
   return () => { subscription.unsubscribe(); clearTimeout(timeout); };

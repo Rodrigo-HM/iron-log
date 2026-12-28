@@ -28,7 +28,7 @@ export function PrivacyPage({ onBack }) {
         <h2>Dónde está</h2>
         <ul>
           <li>En Supabase, el servicio que guarda las cuentas y los datos, y una copia en tu móvil. La web está en Vercel.</li>
-          <li>La letra se descarga de Google y las versiones nuevas para Android, de GitHub: ven desde qué conexión se piden, no tus entrenos.</li>
+          <li>Las versiones nuevas para Android se descargan de GitHub: ve desde qué conexión se piden, no tus entrenos.</li>
           <li>Si activas el aviso de fin de descanso en la web, pasa por el servicio de avisos de tu navegador (Apple, Google, Mozilla o Microsoft).</li>
           <li>Si conectas Spotify, la conexión se guarda solo en tu móvil.</li>
           <li>El comentario de cada entreno y el informe del lunes los calcula la app en tu móvil: no se mandan a ningún sitio.</li>
