@@ -2662,5 +2662,5 @@ button.month-day { font: inherit; line-height: inherit; cursor: pointer; }
   .tab-disc:hover .disc { transform: scale(1.04); }
 }
 
-/* Informe del lunes sin entrenador */
+/* Informe semanal sin entrenador */
 .monday-report { padding: 0; border: 0; background: none; }

@@ -39,7 +39,7 @@ beforeEach(() => {
 describe('informe del lunes sin entrenador', () => {
   it('sale en Inicio en lugar del último entreno, se lee entero y el atrás del móvil lo cierra', async () => {
     await open();
-    expect(card().textContent).toMatch(/^Informe del lunes.*1 de 3 entrenos.*Más o menos como la última vez.*1 propuesta espera tu respuesta/);
+    expect(card().textContent).toMatch(/^Informe semanal.*1 de 3 entrenos.*Más o menos como la última vez.*1 propuesta espera tu respuesta/);
     expect(document.body.textContent).not.toMatch(/Tu último entreno/);
     read();
     expect(document.querySelector('.full').textContent).toMatch(/Cómo fue.*En qué fijarte.*de 8-10 a 6-8 reps/);
@@ -105,8 +105,18 @@ describe('informe del lunes sin entrenador', () => {
     const today = isoDaysAgo(0);
     db.tables.sessions = store([...stuck, session(today, 0, { 'Press inclinado': [[60, 9, 'hard'], [60, 8, 'hard'], [60, 8, 'hard']] })]);
     await open();
-    expect([...document.querySelectorAll('.coach-card')].map(c => c.textContent.slice(0, 9))).toEqual(['Tu último', 'Informe d']);
+    expect([...document.querySelectorAll('.coach-card')].map(c => c.textContent.slice(0, 9))).toEqual(['Tu último', 'Informe s']);
     expect(card().querySelector('.coach-card-text')).toBeNull();
+  });
+
+  it('al acabar los entrenos de la semana sale su informe, entero, con el último entreno encima', async () => {
+    db.tables.settings[0].weekly_goal = 1;
+    db.tables.sessions = store([...stuck, session(isoDaysAgo(0), 0, { 'Press inclinado': [[60, 9, 'hard'], [60, 8, 'hard'], [60, 8, 'hard']] })]);
+    await open();
+    expect([...document.querySelectorAll('.coach-card')].map(c => c.textContent.slice(0, 9))).toEqual(['Tu último', 'Informe s']);
+    const [, m, d] = mondayOf(isoDaysAgo(0)).split('-').map(Number);
+    expect(card().textContent).toContain(`Semana del ${d}/${m}: 1 de 1 entreno`);
+    expect(card().querySelector('.coach-card-text')).not.toBeNull();
   });
 
   it('con entrenador, el informe es el suyo', async () => {

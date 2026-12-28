@@ -139,10 +139,10 @@ describe('después de subir de peso', () => {
     const h = [past('2026-06-08', [[62.5, 6], [62.5, 6], [62.5, 5]], { checkin: { sueno: 'mal' } }), past('2026-06-01', same(3, 60, 10))];
     expect(target(h).text).toMatch(/^Hoy: 62,5/);
   });
-  it('si ya volvió dos veces de ese peso, se decide en el informe del lunes; con el rango nuevo (`fresh`), vuelve a subir', () => {
+  it('si ya volvió dos veces de ese peso, se decide en el informe semanal; con el rango nuevo (`fresh`), vuelve a subir', () => {
     const ok = (d) => past(d, same(3, 60, 10)), fail = (d) => past(d, same(3, 62.5, 6));
     const h = [ok('2026-06-08'), fail('2026-06-01'), ok('2026-05-25'), fail('2026-05-18'), ok('2026-05-11')];
-    expect(target(h).reason).toMatch(/en el informe del lunes/);
+    expect(target(h).reason).toMatch(/en el informe semanal/);
     expect(target(h).blocked).toBe(62.5);
     expect(target(h, { ...PRESS, fresh: '2026-06-08' }).sets[0].kg).toBe(62.5);
   });

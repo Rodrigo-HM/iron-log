@@ -115,6 +115,11 @@ describe('mensajes', () => {
     expect(document.body.textContent).toContain('vas bien');
   });
 
+  it('el informe que sale antes del lunes lleva el día en que se escribió, no el lunes que cierra la semana', async () => {
+    await open(msg({ kind: 'weekly', ref_date: '2026-01-12', created_at: '2026-01-09T19:00:00Z', body: '**Resumen.** has entrenado.' }));
+    expect(document.querySelector('.coach-msg-meta').textContent).toMatch(/9 ene/);
+  });
+
   it('sin red salen los últimos guardados', async () => {
     const v = await open(msg({ title: 'Guardado' }));
     v.unmount();

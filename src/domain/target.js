@@ -20,12 +20,12 @@
 //   ninguna vez con ese peso. No cuentan las
 //   sesiones con sueño "mal" o energía "baja", ni la primera tras 14 días o más
 //   sin el ejercicio. Si ya se volvió atrás dos veces desde un peso, no se
-//   vuelve a proponer: se decide en el informe del lunes.
+//   vuelve a proponer: se decide en el informe semanal.
 //
 // - Parado: 4 sesiones con el mismo peso sin superar su mejor total de reps. Se
 //   dice en lugar del motivo, con la causa si se ve; el objetivo no cambia.
 //
-// No decide descargas ni cambia la rutina: eso se valora en el informe del lunes.
+// No decide descargas ni cambia la rutina: eso se valora en el informe semanal.
 
 import { DEFAULT_INCREMENT } from './workouts';
 import { EFFORT_RANK, failOkOnLast, fellShort, targetRpe } from './effort';
@@ -304,7 +304,7 @@ function stall(streak, n) {
   return flat >= STALL ? { n: flat, best: best.work.slice(0, n).map(s => s.repsN) } : null;
 }
 
-/** Qué hacer si está parado: la causa que se vea en las 3 últimas o, si no hay ninguna clara, esperar al lunes. */
+/** Qué hacer si está parado: la causa que se vea en las 3 últimas o, si no hay ninguna clara, esperar al informe semanal. */
 function stallAdvice(exDef, streak, n, phase) {
   const last = streak.slice(0, 3);
   if (last.filter(x => badDay(x.h)).length >= 2) return 'En 2 de las 3 últimas dormiste mal o ibas sin energía: es eso, no cambies nada.';
@@ -312,7 +312,7 @@ function stallAdvice(exDef, streak, n, phase) {
   if (last.slice(0, 2).every(spare)) return 'Las 2 últimas veces acabaste con reps de sobra: apura la última serie.';
   const early = last.filter(x => x.work.slice(0, n - 1).some(s => s.effort === 'fail')).length;
   if (early >= 2) return `En ${early} de las 3 últimas fallaste antes de la última: para una rep antes.`;
-  return phase === 'cut' ? 'En definición, mantenerlo ya es buen resultado: sigue igual y lo vemos el lunes.' : 'Sigue igual y lo vemos en el informe del lunes.';
+  return phase === 'cut' ? 'En definición, mantenerlo ya es buen resultado: sigue igual y lo vemos en el informe semanal.' : 'Sigue igual y lo vemos en el informe semanal.';
 }
 
 function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round } = {}) {
@@ -383,7 +383,7 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round 
         stale: false,
         sets: same(lastReps, W),
         text: `Hoy: ${fmtKg(W)} kg × ${lastReps.join(' · ')}`,
-        reason: `ya volviste dos veces de ${fmtKg(next)} kg: el siguiente paso, en el informe del lunes`,
+        reason: `ya volviste dos veces de ${fmtKg(next)} kg: el siguiente paso, en el informe semanal`,
         blocked: next,
       };
     }

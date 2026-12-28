@@ -219,7 +219,7 @@ export function CoachView({ messages, setMessages, refresh, chat: { chat, ask, r
       </div>
       <div className="chat-thread" ref={thread}>
         {empty && (
-          <div className="coach-empty">Aún no hay mensajes. El entrenador escribe cada noche de lunes a viernes, después de tu entreno, y los lunes deja el informe de la semana.</div>
+          <div className="coach-empty">Aún no hay mensajes. El entrenador escribe cada noche de lunes a viernes, después de tu entreno, y al acabar la semana deja su informe.</div>
         )}
         {timeline(messages, chat ?? []).map(({ day, msg, row, proposal }) => {
           if (day) return <div key={day} className="chat-day">{dayName(day)}</div>;

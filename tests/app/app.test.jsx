@@ -504,7 +504,7 @@ describe('comentario del último entreno', () => {
   const coach = () => { db.tables.coach_messages = [{ id: 1, user_id: 'u1', kind: 'info', title: 'Hola', body: 'Texto.', created_at: '2026-01-05T08:00:00Z', read_at: 'x' }]; };
 
   it('sin entrenador sale en Inicio y se lee entero en un panel; el atrás del móvil lo cierra', async () => {
-    db.tables.sessions.push({ user_id: 'u1', date: TODAY, workout_id: 0, exercises: HISTORY[0].exercises }); // si no hay ninguno esta semana, el informe del lunes
+    db.tables.sessions.push({ user_id: 'u1', date: TODAY, workout_id: 0, exercises: HISTORY[0].exercises }); // si no hay ninguno esta semana, el informe semanal
     await open();
     await waitFor(() => expect(card()?.textContent).toMatch(/^Tu último entreno.*Empuje: /), soon);
     fireEvent.click(screen.getAllByRole('button', { name: /Leer entero/ })[0]);

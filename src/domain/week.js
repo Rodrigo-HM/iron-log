@@ -1,6 +1,6 @@
 // ─── DATOS DEL INFORME SEMANAL ──────────────────────────────────────────────
 //
-// Los gráficos del informe del lunes salen de los entrenos guardados en la app;
+// Los gráficos del informe semanal salen de los entrenos guardados en la app;
 // el entrenador solo escribe el texto. Los músculos, igual que en el repo
 // entrenador (scripts/config.json, "musculos"): cada serie cuenta para uno
 // (en un ejercicio propio, para cada uno de sus principales).
@@ -111,6 +111,16 @@ export function monthCalendar(sessions, routine, { month, goal, today, bodyWeigh
     weeks.push({ days, done: counts ? days.reduce((n, d) => n + d.sessions.length, 0) : null });
   }
   return { weeks, goal, trainings: (sessions ?? []).filter(s => s.date.startsWith(month)).length };
+}
+
+/**
+ * El lunes que cierra la semana del informe: el que viene, en cuanto están hechos los
+ * `goal` entrenos de esta; si no, el de esta semana, que cierra la pasada.
+ */
+export function reportMonday(sessions, { goal, today }) {
+  const monday = mondayOf(today), next = addDays(monday, 7);
+  const done = (sessions ?? []).filter(s => s.date >= monday && s.date < next && doneSets(s).length).length;
+  return done >= goal ? next : monday;
 }
 
 /**

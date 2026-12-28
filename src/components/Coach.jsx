@@ -12,9 +12,11 @@ import { WeekCharts, WeekDays, DeloadLight } from './WeekReport';
 
 // ─── MENSAJES DEL ENTRENADOR ────────────────────────────────────────────────
 // El entrenador (tareas programadas) deja aquí el comentario de cada entreno,
-// el informe del lunes y sus propuestas. Las propuestas se aceptan o rechazan
+// el informe semanal y sus propuestas. Las propuestas se aceptan o rechazan
 // desde la app; la siguiente tarea del entrenador aplica las aceptadas.
 
+// El informe semanal lleva la fecha del lunes que cierra la semana, que puede no haber llegado.
+const msgDate = (m) => fmtDate(m.kind === 'weekly' ? m.created_at : m.ref_date ?? m.created_at);
 const KIND_LABEL = { session: 'Comentario', weekly: 'Informe semanal', proposal: 'Propuesta', info: 'Aviso' };
 const STATUS_LABEL = {
   pending: 'Pendiente de tu respuesta',
@@ -95,7 +97,7 @@ export function Body({ text }) {
   return <div className="coach-body">{blocks.map(render)}</div>;
 }
 
-// Informe del lunes: cada apartado del entrenador en su tarjeta y los gráficos
+// Informe semanal: cada apartado del entrenador en su tarjeta y los gráficos
 // de la semana (src/domain/week.js) después del primero.
 function WeeklyBody({ msg, data }) {
   const week = useMemo(() => {
@@ -169,7 +171,7 @@ export function Message({ msg, onRespond, data, collapsible, latest, startOpen =
     <>
       <div className="coach-msg-meta">
         <span className="coach-kind">{KIND_LABEL[msg.kind] ?? msg.kind}</span>
-        <span>{fmtDate(msg.ref_date ?? msg.created_at)}</span>
+        <span>{msgDate(msg)}</span>
         {unread && <span className="coach-dot" />}
         {collapsible && <span className="coach-chevron"><Icon name="open" size={16} /></span>}
       </div>
@@ -220,7 +222,7 @@ export function CoachCard({ messages, chat, onOpen }) {
     <div className="home-card coach-card">
       <button className="coach-card-open" onClick={() => onOpen('read')}>
         <span className="coach-card-head">
-          <span>Tu entrenador · {fmtDate(latest.ref_date ?? latest.created_at)}</span>
+          <span>Tu entrenador · {msgDate(latest)}</span>
           {unread > 0 && <span className="coach-badge">{unread} nuevo{unread > 1 ? 's' : ''}</span>}
         </span>
         <span className="coach-msg-title">{latest.title}</span>

@@ -2,7 +2,7 @@
 //
 // ¿Rinde menos en muchos ejercicios a la vez? Es el semáforo del entrenador (repo
 // entrenador: scripts/descarga.py y conocimiento/reglas-entrenador.md §5). Si cambia
-// uno, cambia el otro. Lo usa el informe del lunes de quien no tiene entrenador.
+// uno, cambia el otro. Lo usa el informe semanal de quien no tiene entrenador.
 // Todo mira solo hacia atrás. Los umbrales son criterio propio.
 
 import { mainExerciseName } from './checkin';
@@ -122,7 +122,7 @@ export function routineSince(sessions, routine) {
 export const trackKey = (routine, name, dayIndex) => (
   (routine?.days ?? []).filter(d => d.exercises.some(e => e.name === name)).length > 1 ? `${name}|${dayIndex}` : name);
 
-/** El semáforo de la última semana completa antes de `today`, o null si no hay entrenos. */
+/** El semáforo de la última semana acabada antes del lunes de `today`, o null si no hay entrenos. */
 export function fatigue(sessions, routine, { today, goal, bodyWeight = 0 }) {
   const until = mondayOf(today);
   const past = (sessions ?? []).filter(s => s.date < until);

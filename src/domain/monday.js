@@ -1,10 +1,11 @@
-// ─── INFORME DEL LUNES, SIN ENTRENADOR ──────────────────────────────────────
+// ─── INFORME SEMANAL, SIN ENTRENADOR ────────────────────────────────────────
 //
-// Para las cuentas que no tienen entrenador: cómo fue la semana pasada, en qué
-// fijarse y como mucho dos cambios de la rutina, que solo se hacen al aceptarlos.
+// Para las cuentas que no tienen entrenador: cómo fue la semana, en qué fijarse y
+// como mucho dos cambios de la rutina, que solo se hacen al aceptarlos. Sale al hacer
+// el último entreno que se buscaba o, si la semana se queda corta, el lunes.
 // Reglas: repo entrenador, conocimiento/reglas-entrenador.md §1, §2, §2b, §4 y §5.
-// No se guarda: sale siempre de los entrenos hasta el domingo. Solo se guardan las
-// respuestas a las propuestas (Ajustes, profile.answers). Los gráficos, en week.js.
+// No se guarda: sale siempre de los entrenos. Solo se guardan las respuestas a las
+// propuestas (Ajustes, profile.answers). Los gráficos, en week.js.
 
 import { mainExerciseName } from './checkin';
 import { pains } from './comment';
@@ -14,7 +15,7 @@ import { fatigue, trackKey } from './fatigue';
 import { exercisePoints, exerciseTrend, verdict } from './progress';
 import { swapExercise, withExercises } from './routine';
 import { computeTarget, fmtKg, workingSets } from './target';
-import { addDays, mondayOf, weekReport } from './week';
+import { addDays, reportMonday, weekReport } from './week';
 import { getExerciseHistory } from './workouts';
 
 const MAX_PROPOSALS = 2;
@@ -68,9 +69,9 @@ function liveDrops(history) {
 function look(ex, dayIndex, ctx) {
   const { past, routine, light, phase, answers, today, bodyWeight } = ctx;
   const history = getExerciseHistory(past, ex.name).filter(h => h.workoutId === dayIndex);
-  // Tras un cambio aceptado se le juzga solo con lo de después.
+  // Tras un cambio aceptado se le juzga solo con lo de después (se suele aceptar nada más entrenar).
   const changed = answers.filter(a => a.status === 'applied' && a.name === ex.name && a.day === dayIndex).map(a => a.at).sort().pop() ?? '';
-  const trend = exerciseTrend(exercisePoints(past, ex.name, { dayIndex, bodyWeight }).filter(p => p.date >= changed), today);
+  const trend = exerciseTrend(exercisePoints(past, ex.name, { dayIndex, bodyWeight }).filter(p => p.date > changed), today);
   const last = history.slice(0, 3);
   const [now, before] = trend.points.slice(-2).reverse();
   const recovering = !!before && now.score > before.score;
@@ -153,7 +154,7 @@ const deloadProposal = (light, today) => ({
   ref: `descarga-${today}`, kind: 'deload', name: null, weight: 9, title: 'Una semana de descarga', change: { deload: true },
   body: [
     light.compared ? `Rinden menos ${light.down.length} de ${light.compared} ejercicios, y no es cosa de un día.` : 'Varios ejercicios llevan 3 sesiones por debajo.',
-    '**Si aceptas:** durante 7 días tus entrenos salen con la mitad de series y el 90 % del peso. Después vuelves a tus pesos de antes.',
+    '**Si aceptas:** 7 días con la mitad de series y el 90 % del peso, desde el lunes (o desde hoy, si la semana ya ha empezado). Después vuelves a tus pesos de antes.',
     'Base: aflojar una semana cuando el rendimiento cae, práctica habitual de entrenadores. Cuándo hacerlo, criterio de la app.',
   ].join('\n\n'),
 });
@@ -181,7 +182,7 @@ function propose(looks, ctx) {
 
 function howItWent(week, { phase, goal, first }) {
   const cut = phase === 'cut';
-  if (week.days.every(d => !d.names.length || d.deload)) return 'Semana de descarga hecha. Esta vuelves a tus pesos de antes.';
+  if (week.days.every(d => !d.names.length || d.deload)) return 'Semana de descarga hecha. Ahora vuelves a tus pesos de antes.';
   const missed = goal - week.trainings;
   const missing = missed > 0 && !first ? ` ${missed === 1 ? 'Faltó 1 entreno' : `Faltaron ${missed} entrenos`}: sigue por donde ibas, no hace falta juntarlos.` : '';
   const v = verdict([...week.up, ...week.same, ...week.down].map(r => r.status));
@@ -202,7 +203,7 @@ function watchFor(looks, week, inWeek, { phase, routine, past, today, light }) {
   if (mains.length >= 2 && light?.color !== 'rojo') out.push(`${list(mains.map(x => x.ex.name))} llevan varias sesiones igual. Con varios ejercicios grandes parados a la vez, lo primero es dormir y comer bien, no cambiar la rutina.`);
   const diaries = inWeek.map(s => s.checkin).filter(Boolean);
   const slept = diaries.filter(c => c.sueno === 'mal').length, low = diaries.filter(c => c.energia === 'baja').length;
-  if (slept >= 2) out.push(`Dormiste mal en ${slept} de ${inWeek.length} entrenos. Es lo que más te puede ayudar esta semana.`);
+  if (slept >= 2) out.push(`Dormiste mal en ${slept} de ${inWeek.length} entrenos. Es lo que más te puede ayudar ahora.`);
   else if (low >= 2) out.push(`Fuiste con poca energía en ${low} de ${inWeek.length} entrenos. Mira cómo duermes y qué comes antes de entrenar.`);
   const early = inWeek.flatMap(s => s.exercises).flatMap(e => e.sets.slice(0, -1));
   const failed = early.filter(s => s.effort === 'fail').length;
@@ -224,13 +225,13 @@ function watchFor(looks, week, inWeek, { phase, routine, past, today, light }) {
 }
 
 /**
- * El informe de la semana pasada: { date, week, title, body, proposals }, o null si
- * no entrenó. `answers`: las respuestas guardadas; las de este informe salen en su
+ * El informe de la última semana acabada: { date, week, title, body, proposals }, o null
+ * si no entrenó. `date`: el lunes que la cierra, aunque salga antes. `answers`: las respuestas guardadas; las de este informe salen en su
  * sitio, con su `status`.
  */
 export function mondayReport({ sessions, routine, today, goal, phase, answers = [], bodyWeight = 0 }) {
   if (!routine?.days?.length) return null;
-  const date = mondayOf(today);
+  const date = reportMonday(sessions, { goal, today });
   const past = (sessions ?? []).filter(s => s.date < date && s.date >= addDays(date, -LOOK_BACK));
   const week = weekReport(past, routine, date, { bodyWeight });
   if (!week) return null;
@@ -253,7 +254,7 @@ export function mondayReport({ sessions, routine, today, goal, phase, answers = 
       lightText(light),
       ...(pain.length ? [`### Ojo\nApuntaste ${list([...new Set(pain.map(p => `«${p.text}»`))])}. Mientras lo notes, no subas peso ahí. Si el dolor es fuerte, va a más o vuelve cada vez, deja ese ejercicio y que te vea un médico o fisioterapeuta.`] : []),
       `### En qué fijarte\n${watchFor(looks, week, inWeek, ctx)}`,
-      ...(proposals.length ? [] : ['### Propuestas\nNinguna: esta semana, la misma rutina.']),
+      ...(proposals.length ? [] : ['### Propuestas\nNinguna: sigue con la misma rutina.']),
     ].join('\n\n'),
     proposals,
   };
