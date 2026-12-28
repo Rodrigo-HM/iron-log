@@ -189,11 +189,14 @@ describe('saltos de peso', () => {
     expect(t.needsStep).toBe(true);
     expect(t.sets[0]).toEqual({ kg: null, reps: 8 });
   });
-  it('pila en libras: el peso propuesto existe en la máquina', () => {
+  it('pila en libras: propone siempre kilos enteros', () => {
     expect(weightStep(CURL, []).stepLb).toBe(5);
-    expect(snapKg(CURL, [], 11.1)).toBe(11.3);              // 25 lb
-    const enteros = [past('2026-06-08', [[59, 10], [66, 10], [73, 10]])];
-    expect(snapKg(CURL, enteros, 79.4)).toBe(79);           // los apunta sin decimales
+    expect(snapKg(CURL, [], 11.34)).toBe(11);
+    expect(snapKg(CURL, [past('2026-06-08', same(3, 83.6, 10))], 83.7)).toBe(84); // aunque antes lo apuntara con decimales
+    expect(target([past('2026-06-08', same(3, 89, 12))], CURL).text).toBe('Sube a 91 kg × 10-12');
+  });
+  it('pila en libras: si toca repetir, el peso es el que apuntó', () => {
+    expect(target([past('2026-06-08', same(3, 11.3, 10))], CURL).sets[0].kg).toBe(11.3);
   });
   it('escribe los kilos con coma y sin ceros de más', () => {
     expect([62.5, 60, 0, null].map(fmtKg)).toEqual(['62,5', '60', '0', '']);

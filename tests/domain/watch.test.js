@@ -77,6 +77,15 @@ describe('entreno hecho en el reloj', () => {
   });
 });
 
+describe('mover el peso en el reloj', () => {
+  it('va como el dedo en el móvil: en las pilas, de 1 en 1', () => {
+    const c = dayContext({ day: ROUTINE.days[0], dayIndex: 0, sessions: [], opts });
+    const { steps } = snapshotOf(c, buildEmptySession(ROUTINE.days[0], 0), { sid: 'x', startIdx: 0, ack: 0 });
+    expect(steps.find(s => s.name === 'Curl polea').kgStep).toBe(1);
+    expect(steps.find(s => s.name === 'Press inclinado').kgStep).toBe(2.5);
+  });
+});
+
 describe('ejercicio cambiado en el móvil', () => {
   const swapped = () => {
     const s = buildEmptySession(ROUTINE.days[0], 0);
