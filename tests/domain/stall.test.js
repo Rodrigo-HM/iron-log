@@ -54,9 +54,9 @@ describe('aviso de atasco: cuándo sale', () => {
 describe('aviso de atasco: qué dice', () => {
   const says = (list, opts) => target(list, opts).reason.replace(HEAD, '');
   const bad = { checkin: { sueno: 'mal' } };
-  it('sin causa clara: en definición, mantener vale; y se mira el lunes', () => {
-    expect(says(flat(4))).toBe('En definición, mantenerlo ya es buen resultado: sigue igual y lo vemos el lunes.');
-    expect(says(flat(4), { phase: 'bulk' })).toBe('Sigue igual y lo vemos en el informe del lunes.');
+  it('sin causa clara: en definición, mantener vale; y se mira en el informe semanal', () => {
+    expect(says(flat(4))).toBe('En definición, mantenerlo ya es buen resultado: sigue igual y lo vemos en el informe semanal.');
+    expect(says(flat(4), { phase: 'bulk' })).toBe('Sigue igual y lo vemos en el informe semanal.');
   });
   it('mal sueño o poca energía en 2 de las 3 últimas: es eso', () => {
     const tired = 'En 2 de las 3 últimas dormiste mal o ibas sin energía: es eso, no cambies nada.';
@@ -82,7 +82,7 @@ describe('aviso de atasco: qué dice', () => {
   });
 });
 
-describe('el informe del lunes sin entrenador lo recoge', () => {
+describe('el informe semanal sin entrenador lo recoge', () => {
   const sessions = weeks(flat(4)).map(h => session(h.date, 0, { [PRESS.name]: h.sets.map(s => [s.kg, s.reps]) }));
   const body = (phase, list = sessions) => mondayReport({ sessions: list, routine: ROUTINE, today: TODAY, goal: 3, phase, answers: [] }).body;
   it('en definición: lo nombra y dice que mantener vale', () => {

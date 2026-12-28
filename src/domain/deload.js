@@ -1,6 +1,6 @@
 // ─── SEMANA DE DESCARGA ─────────────────────────────────────────────────────
 //
-// La propone el entrenador (semáforo de los lunes) con una propuesta de ref
+// La propone el entrenador (semáforo de cada semana) con una propuesta de ref
 // `descarga-AAAA-MM-DD`. Al aceptarla, los entrenos de los 7 días siguientes
 // salen en modo descarga: mitad de series, 90 % del peso y todo Fácil. Se
 // guardan con `isDeload`, así que no cuentan para el objetivo ni el progreso.

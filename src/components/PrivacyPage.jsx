@@ -10,7 +10,7 @@ export function PrivacyPage({ onBack }) {
         <h2>Qué se guarda</h2>
         <ul>
           <li>Tu correo, para entrar. Si entras con Google, también el nombre y la foto que manda Google.</li>
-          <li>Tus rutinas, los ejercicios que crees, tus entrenos, tus ajustes y lo que respondas a las propuestas del informe del lunes.</li>
+          <li>Tus rutinas, los ejercicios que crees, tus entrenos, tus ajustes y lo que respondas a las propuestas del informe semanal.</li>
           <li>Solo si los apuntas: tu peso, tu altura, tus notas y el diario (sueño, energía, molestias…). Son datos de salud: puedes usar la app sin ponerlos.</li>
           <li>Si enciendes el Club: tu nombre, tus amigos y lo que publiques.</li>
         </ul>
@@ -31,7 +31,7 @@ export function PrivacyPage({ onBack }) {
           <li>Las versiones nuevas para Android se descargan de GitHub: ve desde qué conexión se piden, no tus entrenos.</li>
           <li>Si activas el aviso de fin de descanso en la web, pasa por el servicio de avisos de tu navegador (Apple, Google, Mozilla o Microsoft).</li>
           <li>Si conectas Spotify, la conexión se guarda solo en tu móvil.</li>
-          <li>El comentario de cada entreno y el informe del lunes los calcula la app en tu móvil: no se mandan a ningún sitio.</li>
+          <li>El comentario de cada entreno y el informe semanal los calcula la app en tu móvil: no se mandan a ningún sitio.</li>
           <li>El entrenador con inteligencia artificial viene apagado. En una cuenta que lo tenga, sus entrenos, su diario y su chat pasan por Claude, de Anthropic.</li>
         </ul>
 

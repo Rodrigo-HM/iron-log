@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { digest } from '../domain/coach';
 import { useBack } from '../hooks/useBack';
-import { Body, fmtDate, WeekBody } from './Coach';
+import { Body, WeekBody } from './Coach';
 import { FullPage } from './FullPage';
 import { Icon } from './Icon';
 
-// ─── INFORME DEL LUNES SIN ENTRENADOR (domain/monday.js) ────────────────────
+// ─── INFORME SEMANAL SIN ENTRENADOR (domain/monday.js) ────────────────────
 
 /**
- * En Inicio toda la semana. `short`: ya hay un entreno de esta semana, que va antes.
+ * En Inicio hasta el informe siguiente. `short`: ya hay un entreno de después, que va antes.
  * `onAnswer(propuesta, 'applied' | 'rejected')` hace el cambio y guarda la respuesta.
  */
 export function MondayCard({ report, short, onAnswer }) {
@@ -19,7 +19,7 @@ export function MondayCard({ report, short, onAnswer }) {
     <>
       <div className="home-card coach-card monday-card">
         <button className="coach-card-open" onClick={() => setOpen(true)}>
-          <span className="coach-card-head">Informe del lunes · {fmtDate(report.date)}</span>
+          <span className="coach-card-head">Informe semanal</span>
           <span className="coach-msg-title">{report.title}</span>
           {!short && point && <span className="coach-card-text">{point.text}</span>}
           {pending > 0 && <span className="coach-card-pending">{pending === 1 ? '1 propuesta espera tu respuesta' : `${pending} propuestas esperan tu respuesta`}</span>}
@@ -34,7 +34,7 @@ export function MondayCard({ report, short, onAnswer }) {
 function MondayPage({ report, onAnswer, onBack }) {
   useBack(true, onBack);
   return (
-    <FullPage title="Informe del lunes" onBack={onBack}>
+    <FullPage title="Informe semanal" onBack={onBack}>
       <div className="coach-msg monday-report">
         <div className="coach-msg-title">{report.title}</div>
         <WeekBody week={report.week} text={report.body} />

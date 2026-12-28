@@ -65,6 +65,44 @@ describe('informe del lunes', () => {
   });
 });
 
+describe('sale al acabar la semana, sin esperar al lunes', () => {
+  // La semana del 15, con su rutina de 3 días; la del 8 ya tiene su informe.
+  const THIS = [['2026-06-15', 0, PRESS], ['2026-06-17', 1, SQUAT], ['2026-06-19', 2, ROW]]
+    .map(([date, d, ex]) => session(date, d, { [ex.name]: same(3, 60, 8, 'hard') }));
+  const NEXT = '2026-06-22';
+
+  it('con el último entreno que buscaba, el de esta semana; antes, el de la pasada', () => {
+    expect(report([...flat, ...THIS.slice(0, 2)], { today: '2026-06-19' })).toMatchObject({ date: MONDAY, title: 'Semana del 8/6: 1 de 3 entrenos' });
+    const r = report([...flat, ...THIS], { today: '2026-06-19' });
+    expect(r).toMatchObject({ date: NEXT, title: 'Semana del 15/6: 3 de 3 entrenos' });
+    expect(r.week.trainings).toBe(3);
+  });
+  it('cuentan los días que quiere entrenar cada uno', () => {
+    expect(report([...flat, ...THIS.slice(0, 2)], { today: '2026-06-17', goal: 2 }).date).toBe(NEXT);
+    expect(report([...flat, ...THIS], { today: '2026-06-19', goal: 4 }).date).toBe(MONDAY);
+  });
+  it('uno abierto y guardado sin series no cuenta', () => {
+    expect(report([...flat, ...THIS.slice(0, 2), session('2026-06-19', 2, {})], { today: '2026-06-19' }).date).toBe(MONDAY);
+  });
+  it('el lunes sigue siendo el mismo, con lo que ya contestó, y dura hasta acabar la siguiente', () => {
+    const sessions = [...flat, ...THIS], early = report(sessions, { today: '2026-06-19' });
+    expect(report(sessions, { today: NEXT })).toEqual(early);
+    expect(report(sessions, { today: '2026-06-25' })).toEqual(early);
+    const [p] = early.proposals;
+    const answers = answered([], p, 'rejected', '2026-06-19', early.date);
+    expect(report(sessions, { today: NEXT, answers }).proposals).toMatchObject([{ ref: p.ref, status: 'rejected' }]);
+  });
+  it('si entrena un día más, también entra: puede ser uno de su rutina', () => {
+    const r = report([...flat, ...THIS, session('2026-06-20', 0, { [PRESS.name]: same(3, 60, 8, 'hard') })], { today: '2026-06-20' });
+    expect(r).toMatchObject({ date: NEXT, title: 'Semana del 15/6: 4 entrenos' });
+  });
+  it('un cambio aceptado nada más entrenar se juzga desde la vez siguiente', () => {
+    const accepted = { ref: `sets-0-${PRESS.name}`, kind: 'sets', name: PRESS.name, day: 0, status: 'applied', at: '2026-05-11', week: '2026-05-11' };
+    // Ese mismo 11 de mayo ya había hecho press; después, 4 veces igual: solo 3 sin mejorar.
+    expect(report(flat.slice(1), { answers: [accepted] }).proposals).toEqual([]);
+  });
+});
+
 describe('propuestas', () => {
   const only = (sessions, opts) => { const r = report(sessions, opts); expect(r.proposals).toHaveLength(1); return r.proposals[0]; };
   const after = (p, date = MONDAY) => applyProposal(ROUTINE, p, date).days[0].exercises.find(e => e.name === (p.change.to?.name ?? PRESS.name));

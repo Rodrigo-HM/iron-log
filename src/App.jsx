@@ -27,6 +27,7 @@ import { CoachCard, useCoachMessages } from './components/Coach';
 import { CoachView, useCoachChat } from './components/CoachChat';
 import { deloadWeek } from './domain/deload';
 import { answered, applyProposal, asMessages, mondayReport } from './domain/monday';
+import { mondayOf } from './domain/week';
 import { PendingUpload } from './components/home/PendingUpload';
 import { DiaryTodoCard } from './components/DiaryTodo';
 import { handleAuthCallback, isLoggedIn as spotifyLogged } from './adapters/spotify';
@@ -131,7 +132,7 @@ function Main({ user, links, onLinkClosed }) {
   const [side, setSide] = useState('log'); // siempre se abre en entrenar
   const [clubTab, setClubTab] = useState('feed');
   const [coachStart, setCoachStart] = useState('read');
-  // Sin entrenador, el informe del lunes sale de los entrenos (domain/monday.js), y las descargas, de sus respuestas.
+  // Sin entrenador, el informe semanal sale de los entrenos (domain/monday.js), y las descargas, de sus respuestas.
   const answers = settings.profile?.answers;
   const today = new Date().toISOString().split('T')[0];
   const monday = useMemo(() => (coach.none ? mondayReport({
@@ -487,7 +488,7 @@ function Main({ user, links, onLinkClosed }) {
     }
   };
 
-  // Informe del lunes sin entrenador: aceptar hace el cambio en el momento. Como arriba, sobre la rutina de la nube.
+  // Informe semanal sin entrenador: aceptar hace el cambio en el momento. Como arriba, sobre la rutina de la nube.
   const handleAnswerProposal = async (proposal, status) => {
     try {
       if (status === 'applied' && proposal.kind !== 'deload') {
@@ -507,7 +508,7 @@ function Main({ user, links, onLinkClosed }) {
     }
     const { profile } = settingsRef.current;
     const saved = await handleSettingsChange({ ...settingsRef.current, profile: { ...profile, answers: answered(profile?.answers, proposal, status, today, monday.date) } });
-    if (saved) showToast(status === 'rejected' ? 'Rechazada: todo sigue igual' : proposal.kind === 'deload' ? 'Semana de descarga en marcha ✓' : 'Rutina cambiada ✓');
+    if (saved) showToast(status === 'rejected' ? 'Rechazada: todo sigue igual' : proposal.kind === 'deload' ? 'Semana de descarga aceptada ✓' : 'Rutina cambiada ✓');
   };
 
   const handleBackFromSession = () => {
@@ -526,7 +527,8 @@ function Main({ user, links, onLinkClosed }) {
   const commentOf = coach.none
     ? s => sessionComment(ownSessions([s], settings.profile?.exercises)[0], { sessions, days: activeRoutine?.days, phase: settings.phase })
     : null;
-  const trainedThisWeek = !!monday && sessions.some(s => s.date >= monday.date);
+  // El último entreno y el informe: arriba, lo más nuevo. El informe, entero hasta que hay un entreno después.
+  const trainedThisWeek = sessions.some(s => s.date >= mondayOf(today));
   useLayoutEffect(() => { paintSide(inClub); return () => paintSide(false); }, [inClub, theme]);
   const handleOpenCoach = (start) => { setCoachStart(start); setTab('coach'); rememberScreen('coach'); };
   const showRoutines = () => { onLinkClosed('rutina'); handleTabChange('routines'); };
@@ -588,7 +590,7 @@ function Main({ user, links, onLinkClosed }) {
         <PendingUpload sessions={sessions} />
         <DiaryTodoCard sessions={sessions} showToast={showToast} onSaved={() => refreshSessions().catch(() => {})} coach={!commentOf} />
         {commentOf && (!monday || trainedThisWeek) && <LastComment sessions={sessions} commentOf={commentOf} />}
-        {monday && <MondayCard report={monday} short={trainedThisWeek} onAnswer={handleAnswerProposal} />}
+        {monday && <MondayCard report={monday} short={sessions.some(s => s.date >= monday.date)} onAnswer={handleAnswerProposal} />}
         <CoachCard messages={coach.messages} chat={coachChat.chat} onOpen={handleOpenCoach} />
       </HomeView>
     );
