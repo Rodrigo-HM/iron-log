@@ -23,8 +23,9 @@
 //   última vez (mismo día de la rutina, <14 días) con esfuerzo igual o mayor →
 //   "hoy rindes menos". Solo aviso: no cambia las reglas de progresión.
 // - D4-D6: "Fácil" → subir un salto (2+ reps por encima del tope y salto ≤10 %,
-//   no en lastrados), apurar más con el mismo peso (en el tope), buscar 1-2 reps
-//   más (dentro del rango) o llegar al mínimo (por debajo).
+//   no en lastrados), quedarse en el tope y apurar solo en la última (en el tope),
+//   buscar 1-2 reps más sin pasar del tope (dentro del rango) o llegar al mínimo (por
+//   debajo). Hasta la última mandan las reps; en la última, el esfuerzo (28/12/2026).
 // Prioridad: bajar (D2/D3/D9) > mantener (D2/D3, con la nota de D8 si toca) > D8 > D4-D6.
 // Umbrales provisionales hasta mediados de febrero de 2027.
 
@@ -245,9 +246,11 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
     if (r >= hi) {
       return {
         code: 'D5', at, drop: false, kg: w,
-        text: `Mismo peso. En la siguiente apura hasta Regular o Justo aunque pases de ${hi}. La próxima vez sube.`,
-        short: 'Mismo peso · apura más',
-        why: 'Pasar del tope no estropea nada: el músculo depende del esfuerzo, no de quedarse en el rango [EVIDENCIA]. La subida llega la próxima sesión por la doble progresión.',
+        text: si + 1 >= n - 1
+          ? `Mismo peso. Es la última: si llegas a ${hi} y te sobran, sigue hasta Justo aunque pases de ${hi}.`
+          : `Mismo peso: quédate en ${hi}. En la última, si te sobran, sigue hasta Justo.`,
+        short: si + 1 >= n - 1 ? 'Mismo peso · última hasta Justo' : `Mismo peso · quédate en ${hi}`,
+        why: `Primero, el tope en todas: con eso sube el peso la próxima vez. Pasar del tope solo tiene sentido en la última, donde ya no quita reps a las siguientes [CONSENSO]; no estropea nada: el músculo depende del esfuerzo, no de quedarse en el rango [EVIDENCIA].`,
       };
     }
     if (r < lo) {
@@ -260,8 +263,8 @@ export function liveAdvice({ exDef, sets, si, target, history = [], dayIndex = n
     }
     return {
       code: 'D6', at, drop: false, kg: w,
-      text: 'Te sobraba: busca 1-2 reps más con el mismo peso.',
-      short: 'Busca 1-2 reps más',
+      text: `Te sobraba: busca ${r + 1 === hi ? `${hi} reps` : '1-2 reps más'} con el mismo peso.`,
+      short: r + 1 === hi ? `Busca ${hi} reps` : 'Busca 1-2 reps más',
       why: 'Fácil = 3 o más en reserva. Más cerca del fallo, algo más de músculo [EVIDENCIA moderada].',
     };
   }
@@ -294,7 +297,7 @@ export function failRest({ exDef, sets, si }) {
  *   base: el del día (target.sets[si]); prevReps: las de la última vez, si no hay objetivo;
  *   tip: aviso vigente (exercise.liveTip); sets: las de hoy.
  * Última serie hecha con ese peso: Fallo → como mucho 1 menos; Justo → como mucho
- * las mismas; Regular → como mucho 1 más; Fácil → al menos 1 más.
+ * las mismas; Regular → como mucho 1 más; Fácil → al menos 1 más, sin pasar del tope.
  */
 export function liveGoal({ exDef, base, prevReps = '', tip, sets, si, live = true }) {
   if (!live || exDef?.scheme === 'topback') return base ?? undefined;
@@ -312,12 +315,12 @@ export function liveGoal({ exDef, base, prevReps = '', tip, sets, si, live = tru
   if (on && tip.reps != null) reps = !base || reps === null || num(base.kg) !== num(kg) ? tip.reps : Math.min(reps, tip.reps);
   if (reps === null) return { kg, reps: '' };
   if (r !== null && w !== null && num(kg) === w) {
-    const [lo] = exDef?.reps ?? [8, 10];
+    const [lo, hi] = exDef?.reps ?? [8, 10];
     const e = effortOf(sets[k]);
     if (e === 'fail') reps = Math.min(reps, Math.max(1, r - 1));
     else if (e === 'hard') reps = Math.min(reps, r);
     else if (e === 'good') reps = Math.min(reps, r + 1);
-    else if (e === 'easy') reps = Math.max(reps, r + 1, lo);
+    else if (e === 'easy') reps = Math.max(reps, Math.min(r + 1, hi), lo);
   }
   return { kg, reps };
 }
