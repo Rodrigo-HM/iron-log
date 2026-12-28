@@ -42,3 +42,8 @@ describe('arquitectura', () => {
     expect(missing).toEqual([]);
   });
 });
+
+it('para arrancar no hace falta nada de fuera: con la red colgada, una letra o un estilo de otra web dejan la pantalla en blanco', () => {
+  const html = readFileSync('index.html', 'utf8');
+  expect([...html.matchAll(/<(?:link|script)[^>]*https?:[^>]*>/g)].map(m => m[0])).toEqual([]);
+});

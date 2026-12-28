@@ -58,6 +58,7 @@ import {
   addDiaryTodo
 } from './adapters/storage';
 import { dayOf, getNextWorkoutDayIndex } from './domain/workouts';
+import './styles/fonts.css';
 import './styles/styles.css';
 import './styles/motion.css';
 import { refreshPushSubscription } from './adapters/webPush';
