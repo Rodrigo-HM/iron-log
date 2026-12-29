@@ -10,7 +10,7 @@ import { snapKg, weightStep, workingSets } from './target';
 import { muscleOf } from './recovery';
 
 const LB = 0.45359237;
-const HEAVY = 100;
+export const HEAVY = 100;
 const num = (v) => {
   const n = parseFloat(String(v ?? '').replace(',', '.'));
   return Number.isFinite(n) ? n : null;

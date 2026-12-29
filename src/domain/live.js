@@ -33,7 +33,7 @@ import { EFFORT_RANK, targetRpe } from './effort';
 import { workingSets, weightStep, snapKg, fmtKg } from './target';
 
 const GAP_DAYS = 14;
-const FAIL_REST = 30; // segundos de más tras una serie al fallo
+export const FAIL_REST = 30; // segundos de más tras una serie al fallo
 
 // «Al límite» (lo de antes y el reloj sin actualizar) es un Justo; ver effort.js.
 const effortOf = (s) => (s?.effort === 'limit' ? 'hard' : s?.effort);

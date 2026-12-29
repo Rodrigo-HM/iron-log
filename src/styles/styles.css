@@ -2420,9 +2420,77 @@ button.line:disabled { opacity: 0.55; }
 .goal-now { margin: 0 0 18px; text-align: center; font-size: 15px; color: #c4c4c4; }
 .goal-now b { color: var(--text); }
 .goal-label { margin: 0 0 4px; text-align: center; font-size: 15px; font-weight: 700; }
-.rules h3 { margin: 18px 0 6px; font-size: 15px; font-weight: 800; }
-.rules h3:first-child { margin-top: 0; }
-.rules p { margin: 0 0 8px; font-size: 14px; line-height: 1.55; color: #c4c4c4; }
+.rules .seg { grid-template-columns: repeat(3, 1fr); }
+.sheet .rules .seg { background: var(--surface); }
+.rules .seg button { padding: 0 2px; font-size: 14px; }
+.rules h3 { margin: 20px 2px 10px; font-size: 14px; font-weight: 800; color: var(--second); }
+.rules p { margin: 8px 0 0; font-size: 13px; line-height: 1.4; font-weight: 600; text-align: center; color: var(--text-dim); }
+.rules small { font-size: 13px; line-height: 1.35; font-weight: 600; color: var(--text-dim); }
+.rules .tone-old { --c: color-mix(in srgb, var(--surface), #fff 26%); --ink: var(--text); }
+.rules .tone-keep { --c: var(--second); --ink: #0a0a0a; }
+.rules .tone-up { --c: var(--green); --ink: #0a0a0a; }
+.rules .tone-less { --c: var(--yellow); --ink: #0a0a0a; }
+.rules .tone-late { --c: #fb923c; --ink: #0a0a0a; }
+.rules .tone-info { --c: var(--blue); --ink: #0a0a0a; }
+.rules :is(.tone-easy, .tone-good, .tone-hard, .tone-fail) { --ink: #0a0a0a; }
+.rule-key { display: flex; align-items: center; gap: 8px; margin: -4px 2px 10px !important; text-align: left !important; }
+.rule-key i { width: 34px; height: 14px; border: dashed rgba(var(--second-rgb), 0.55); border-width: 1px 0; background: rgba(var(--second-rgb), 0.13); }
+.rule-card, .rule-set { margin-bottom: 10px; padding: 12px 14px; border-radius: 18px; background: var(--surface); }
+.rule-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 15px; }
+.rule-card b, .rule-set b { font-weight: 800; }
+.rule-pill { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 12px; font-size: 13px; font-weight: 800; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+.rule-pill svg, .rule-set .does svg { stroke-width: 3; }
+.rule-pair { display: flex; align-items: center; justify-content: space-around; color: var(--text-faint); }
+.rule-pair > div { display: grid; justify-items: center; }
+.rules .rule-kg.up { color: var(--green); }
+.rules .rule-kg.less { color: var(--yellow); }
+.rules .rule-kg.info { color: var(--blue); }
+.rule-bars .band { fill: rgba(var(--second-rgb), 0.13); }
+.rule-bars .band-edge { stroke: rgba(var(--second-rgb), 0.55); stroke-dasharray: 3 4; }
+.rule-bars g rect, .rule-line circle { fill: var(--c); }
+.rule-bars .tone-none rect { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-dasharray: 3 3; }
+.rule-bars text, .rule-line text { font: 800 14px 'Manrope', sans-serif; fill: var(--ink); }
+.rule-bars .skull { font-size: 16px; }
+.rule-line { display: block; width: 100%; }
+.rule-line polyline { fill: none; stroke: var(--blue); stroke-width: 3; }
+.rule-line .under { font-size: 12px; fill: var(--text-dim); }
+.rule-gap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+.rule-gap div { display: grid; border-top: 10px solid var(--c); border-radius: 5px; padding-top: 6px; }
+.rule-gap b { font-size: 14px; color: var(--c); }
+.rule-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rule-two .rule-card { display: grid; justify-items: center; align-content: start; gap: 4px; margin: 0; text-align: center; font-size: 14px; }
+.rule-two svg { color: var(--second); }
+.rule-two .yes { background: color-mix(in srgb, var(--green) 14%, var(--surface)); }
+.rule-two .yes :is(svg, b) { color: var(--green); }
+.rule-stack { display: grid; gap: 2px; align-content: center; height: 40px; }
+.rule-stack i { width: 44px; height: 6px; border-radius: 2px; background: var(--border); }
+.rule-stack i:nth-child(-n+3) { background: var(--green); }
+.rule-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: end; text-align: center; }
+.rule-steps b { display: block; padding-top: 5px; border-radius: 7px; font-size: 15px; line-height: 1.3; background: rgba(255, 255, 255, 0.26); }
+.rule-steps .today b { background: var(--green); color: #0a0a0a; }
+.rule-efforts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.rule-efforts > div { display: grid; justify-items: center; padding: 8px 0 10px; border-radius: 14px; background: var(--surface); font-size: 24px; line-height: 1.25; color: var(--c); }
+.rule-efforts b { font-size: 13px; font-weight: 800; }
+.rule-efforts .left { display: flex; align-items: center; gap: 4px; height: 16px; margin-top: 4px; }
+.rule-efforts .left i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.rule-efforts .left svg { stroke-width: 4; }
+.rule-set { display: grid; grid-template-columns: 72px 104px 1fr; align-items: center; gap: 4px; }
+.rule-set .face { display: grid; justify-items: center; font-size: 28px; line-height: 1.15; text-align: center; }
+.rule-set .face b { margin-top: 4px; font-size: 13px; color: var(--c); }
+.rule-set .does { display: grid; justify-items: end; text-align: right; color: var(--c); font-size: 15px; }
+.rule-aims { width: 100%; border-collapse: collapse; text-align: center; font-size: 22px; }
+.rule-aims th { font-size: 13px; font-weight: 700; color: var(--text-dim); }
+.rule-aims tbody th { width: 34%; text-align: left; color: var(--text); }
+.rule-aims td { padding: 5px 0; white-space: nowrap; }
+.rule-week { display: flex; align-items: center; justify-content: space-between; color: var(--text-faint); }
+.rule-week > div { display: grid; justify-items: center; gap: 4px; }
+.rule-week i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--green); color: #0a0a0a; }
+.rule-week i svg { stroke-width: 3.5; }
+.rule-week .report i { width: 38px; height: 38px; border-radius: 9px; background: var(--second); }
+.rule-facts { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 10px; text-align: center; }
+.rule-facts div { display: grid; }
+.rule-facts b { font-size: 16px; color: var(--blue); }
+.rules .rule-foot { margin: 16px 4px 0; font-weight: 500; }
 
 /* ── Invitaciones ───────────────────────────────────────────────────── */
 .login-note { margin: 16px 0 0; font-size: 14px; line-height: 1.5; text-align: center; color: var(--text-dim); }

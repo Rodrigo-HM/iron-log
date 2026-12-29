@@ -10,8 +10,8 @@ import { fmtKg, snapKg, weightStep, workingSets } from './target';
 import { usesBodyweight } from './warmup';
 
 const LB = 0.45359237;
-const PCT = 0.9;
-const DAYS = 7;
+export const PCT = 0.9;
+export const DAYS = 7;
 const pad = (n) => String(n).padStart(2, '0');
 const isoLocal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const addDays = (iso, n) => {
