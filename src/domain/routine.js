@@ -108,10 +108,12 @@ export const setsText = (ex) => (ex.scheme === 'topback'
 /** Quién dice qué músculos trabaja: la lista de la app o, si es propio, él mismo. */
 const musclesOf = (ex) => LIBRARY[ex.name] ?? ex;
 
-/** "Pecho · Tríceps": primero los músculos principales de los ejercicios y luego los demás. */
+/** "Pecho · Tríceps": primero los músculos principales, del que más series lleva al que menos, y luego los que solo ayudan. */
 export function inferFocus(exercises) {
-  const defs = exercises.map(musclesOf);
-  return [...new Set([...defs.flatMap(mainMuscles), ...defs.flatMap(d => d.muscles ?? [])])].join(' · ');
+  const direct = new Map();
+  for (const ex of exercises) for (const m of mainMuscles(musclesOf(ex))) direct.set(m, (direct.get(m) ?? 0) + totalSets(ex));
+  const main = [...direct].sort((a, b) => b[1] - a[1]).map(([m]) => m);
+  return [...new Set([...main, ...exercises.flatMap(ex => musclesOf(ex).muscles ?? [])])].join(' · ');
 }
 
 export const withExercises = (day, exercises) => ({ ...day, exercises, focus: inferFocus(exercises) });
