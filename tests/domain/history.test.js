@@ -114,6 +114,53 @@ describe('cómo fue un entreno', () => {
     expect(changes.map(c => [c.name, c.status])).toEqual([['A', 'up'], ['B', 'same'], ['C', 'down'], ['D', null], ['E', null]]); // D es otra máquina; E, nuevo
     expect(changes[0]).toMatchObject({ before: { kg: 60 }, now: { kg: 62.5 } });
   });
+  describe('con cuántas reps o kilos cambia de color', () => {
+    // De `a` a `b`, cada una { kg, reps de cada serie }
+    const change = (a, b) => {
+      const one = (date, [kg, ...reps]) => session(date, 0, { Press: reps.map(r => same(1, kg, r)[0]) });
+      const today = one('2026-06-08', b);
+      return sessionChanges(today, [today, one('2026-06-01', a)])[0].status;
+    };
+    it.each([
+      ['1 rep más en total', [30, 10, 9, 8], [30, 10, 10, 8], 'up'],
+      ['1 rep más repartida: una sube 2 y otra baja 1', [30, 10, 9, 8], [30, 9, 9, 10], 'up'],
+      ['las mismas reps', [30, 10, 9, 8], [30, 10, 9, 8], 'same'],
+      ['1 rep menos', [30, 10, 9, 8], [30, 10, 9, 7], 'same'],
+      ['2 reps menos', [30, 10, 9, 8], [30, 10, 8, 7], 'down'],
+      ['una serie menos, y las otras igual', [30, 10, 9, 8], [30, 10, 9], 'same'],
+      ['más kilos y del tope al mínimo, como lo pide la app', [60, 12, 12, 12], [62.5, 8, 8, 8], 'up'],
+      ['más kilos, pero sin llegar ni de lejos', [60, 12, 12, 12], [62.5, 5, 5, 4], 'down'],
+      ['menos kilos y pocas reps más', [73, 10, 10, 8], [70, 12, 10, 10], 'same'],
+      ['menos kilos y las mismas reps', [60, 10, 10, 10], [55, 10, 10, 10], 'down'],
+    ])('%s', (_, a, b, status) => expect(change(a, b)).toBe(status));
+  });
+  describe('frente a las 3 últimas veces: recuperar lo perdido no es subir', () => {
+    // Cada semana, las reps de 3 series con 60 kg; o [kg, ...reps]
+    const last = (...weeks) => {
+      const list = weeks.map((w, i) => {
+        const [kg, ...reps] = w.length === 3 ? [60, ...w] : w;
+        return session(`2026-0${1 + Math.floor(i / 4)}-${String(1 + 7 * (i % 4)).padStart(2, '0')}`, 0, { Press: reps.map(r => same(1, kg, r)[0]) });
+      });
+      return sessionChanges(list.at(-1), list)[0];
+    };
+    const N = [9, 9, 8], BAD = [7, 6, 6], BEST = [10, 10, 10], PLUS = [10, 9, 8];
+    it.each([
+      ['mala semana', [N, N, BAD], 'down'],
+      ['mala y vuelve a lo de antes', [N, BAD, N], 'same'],
+      ['mala, y luego 1 rep más que antes de caer', [N, BAD, PLUS], 'up'],
+      ['mala y se queda a medias', [N, N, BAD, [8, 8, 7]], 'down'],
+      ['un día muy bueno y vuelve a lo normal', [N, N, BEST, N], 'same'],
+      ['tres semanas abajo y vuelve: ya es subir', [N, BAD, BAD, BAD, N], 'up'],
+      ['sube de peso, no llega y vuelve al de antes', [[60, 10, 10, 10], [62.5, 6, 6, 5], [60, 10, 10, 10]], 'same'],
+      ['con el peso nuevo, 1 rep más', [[60, 10, 10, 10], [62.5, 8, 8, 8], [62.5, 9, 8, 8]], 'up'],
+    ])('%s', (_, weeks, status) => expect(last(...weeks).status).toBe(status));
+    it('la diferencia que se cuenta es con la mejor de las tres', () => {
+      expect(last(N, BAD, PLUS).before.each).toEqual(N);
+    });
+    it('no mira más atrás de un cambio de máquina', () => {
+      expect(last([100, 9, 9, 8], [60, 9, 9, 8], [60, 10, 9, 8]).status).toBe('up');
+    });
+  });
   it('en descarga no se compara', () => {
     expect(sessionChanges({ ...now, isDeload: true }, list).every(c => c.status === null)).toBe(true);
   });

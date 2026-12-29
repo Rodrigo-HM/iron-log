@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { justDeleted, onLoginError, signIn, signInWithGoogle } from '../adapters/auth';
 import { acceptInvite, inviteInLink } from '../adapters/invites';
-import { BrandDisc } from '../components/WorkoutDisc';
+import { BrandDisc } from '../components/Plate';
 import { PrivacyPage } from '../components/PrivacyPage';
 import { isIos, isStandalone } from '../adapters/webPush';
 

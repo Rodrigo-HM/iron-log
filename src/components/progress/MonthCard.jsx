@@ -9,7 +9,7 @@ import { TREND } from '../Trends';
 import { dayDate, MONTHS } from './dates';
 
 const LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const MARKS = { up: 'Mejor que la última vez', same: 'Parecido', down: 'Peor' };
+const MARKS = { up: 'Mejor que las últimas', same: 'Parecido', down: 'Peor' };
 
 const SWIPE_PX = 50;
 

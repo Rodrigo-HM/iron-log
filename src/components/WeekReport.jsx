@@ -41,7 +41,7 @@ function Versus({ week }) {
   const max = Math.max(8, ...[...up, ...down].map(r => Math.abs(r.pct)));
   return (
     <div className="wk-block">
-      <div className="wk-title">Frente a la última vez</div>
+      <div className="wk-title">Frente a las 3 últimas veces</div>
       <div className="wk-counts">
         <div className="wk-count up"><strong><i>↗</i>{up.length}</strong><span>Suben</span></div>
         <div className="wk-count same"><strong><i>→</i>{same.length}</strong><span>Igual</span></div>

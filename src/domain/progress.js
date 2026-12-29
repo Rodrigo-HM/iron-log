@@ -51,7 +51,7 @@ export function sessionPoint(h, bodyWeight = 0) {
   if (!(reps > 0)) return null;
   const load = w + (usesBodyweight(h.name) ? bodyWeight : 0);
   // Sin lastre ni peso corporal apuntado solo se pueden comparar las reps.
-  return { date: h.date, workoutId: h.workoutId, kg: w, load, reps, sets: work.length, score: (load || 1) * (1 + reps / 30) };
+  return { date: h.date, workoutId: h.workoutId, kg: w, load, reps, sets: work.length, each: work.map(s => s.repsN), score: (load || 1) * (1 + reps / 30) };
 }
 
 /** Sesiones de un ejercicio, de la más antigua a la más reciente. */
@@ -136,20 +136,50 @@ export function routineTrends(sessions, routine, { bodyWeight = 0, today } = {})
 export const trendsBy = (rows, status) => rows.filter(r => r.status === status)
   .sort((a, b) => (status === 'same' ? b.streak - a.streak : Math.abs(b.pct) - Math.abs(a.pct)));
 
+// Subir de peso y pasar del tope de reps al mínimo, que es lo que pide la app, baja
+// la nota hasta un 6 %. Más que eso, el peso se le ha quedado grande.
+const HEAVIER_PCT = -8;
+
 /**
- * Cada ejercicio de un entreno frente a la última vez que se hizo ese día de la
- * rutina. `status`: 'up' | 'same' | 'down', o null si no se puede comparar (la
- * primera vez, otra máquina o una descarga).
+ * Una sesión frente a la anterior. Con el mismo peso cuentan las reps en total de las
+ * series que hizo las dos veces: 1 más ya es mejor (es lo que pide la app cada día) y
+ * 1 menos no es peor (Rodrigo, 29/12/2026; antes hacía falta casi 1 más por serie).
+ */
+function stepStatus(before, now) {
+  const pct = (now.score / before.score - 1) * 100;
+  if (now.kg > before.kg) return pct > HEAVIER_PCT ? 'up' : 'down';
+  if (now.kg < before.kg) return pct >= UP_PCT ? 'up' : pct <= DOWN_PCT ? 'down' : 'same';
+  const n = Math.min(before.each.length, now.each.length);
+  const total = (p) => p.each.slice(0, n).reduce((a, r) => a + r, 0);
+  const reps = total(now) - total(before);
+  return reps >= 1 ? 'up' : reps <= -2 ? 'down' : 'same';
+}
+
+/**
+ * Una sesión frente a las de antes (hasta 3): mejor solo si supera a todas, para que
+ * recuperar lo perdido no cuente como subir; peor si queda por debajo de la mayoría,
+ * para que volver a lo normal tras un día muy bueno no cuente como bajar.
+ */
+function sessionStatus(points, now) {
+  const steps = points.map(p => stepStatus(p, now));
+  if (steps.every(s => s === 'up')) return 'up';
+  return steps.filter(s => s === 'down').length > steps.length / 2 ? 'down' : 'same';
+}
+
+/**
+ * Cada ejercicio de un entreno frente a las 3 últimas veces que se hizo ese día de la
+ * rutina, con la misma máquina. `before`: la mejor de ellas. `status`: 'up' | 'same' |
+ * 'down', o null si no se puede comparar (la primera vez, otra máquina o una descarga).
  */
 export function sessionChanges(session, sessions, { bodyWeight = 0 } = {}) {
   return (session.exercises ?? []).map(({ name, sets }) => {
     const { date, workoutId } = session;
     const now = sessionPoint({ name, date, workoutId, sets }, bodyWeight);
     const points = session.isDeload ? [] : exercisePoints(sessions, name, { dayIndex: workoutId, bodyWeight });
-    const before = points[points.findIndex(p => p.date === date) - 1];
-    if (!now || !before || otherMachine(before, now)) return { name, status: null, now };
-    const pct = (now.score / before.score - 1) * 100;
-    return { name, status: pct >= UP_PCT ? 'up' : pct <= DOWN_PCT ? 'down' : 'same', pct, before, now };
+    const past = now ? sameMachine([...points.slice(0, Math.max(0, points.findIndex(p => p.date === date))), now]).slice(0, -1).slice(-WINDOW) : [];
+    if (!past.length) return { name, status: null, now };
+    const before = past.reduce((best, p) => (p.score >= best.score ? p : best));
+    return { name, status: sessionStatus(past, now), pct: (now.score / before.score - 1) * 100, before, now };
   });
 }
 

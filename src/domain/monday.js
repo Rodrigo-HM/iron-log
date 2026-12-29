@@ -188,7 +188,7 @@ function howItWent(week, { phase, goal, first }) {
   const v = verdict([...week.up, ...week.same, ...week.down].map(r => r.status));
   const text = {
     up: `Suben más ejercicios de los que bajan. ${cut ? 'En definición, eso es más que mantener.' : 'Vas por buen camino.'}`,
-    same: cut ? 'Te mantienes, y en definición eso ya es un buen resultado.' : 'Más o menos como la última vez. Es normal: no todas las semanas se sube.',
+    same: cut ? 'Te mantienes, y en definición eso ya es un buen resultado.' : 'Más o menos como las últimas veces. Es normal: no todas las semanas se sube.',
     down: 'Bajan más ejercicios de los que suben. Una semana suelta no cambia nada.',
   }[v] ?? 'Aún no hay con qué comparar: cuando repitas estos entrenos verás qué sube y qué baja.'.replace('Aún', first ? 'Primera semana apuntada: aún' : 'Aún');
   return text + missing;

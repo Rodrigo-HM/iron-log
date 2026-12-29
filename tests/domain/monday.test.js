@@ -30,7 +30,7 @@ describe('informe del lunes', () => {
   });
   it('lee la semana según la fase: en definición, mantener es bueno', () => {
     expect(report(flat, { phase: 'cut' }).body).toMatch(/en definición eso ya es un buen resultado/);
-    expect(report(flat).body).toMatch(/Más o menos como la última vez/);
+    expect(report(flat).body).toMatch(/Más o menos como las últimas veces/);
     const up = pressWeeks([[[60, 8], [60, 8], [60, 8]], [[60, 10], [60, 10], [60, 10]]]);
     expect(report(up).body).toMatch(/Suben más ejercicios de los que bajan/);
   });

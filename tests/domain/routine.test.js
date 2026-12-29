@@ -47,6 +47,11 @@ describe('rutina', () => {
     expect(inferFocus([{ name: 'Press inclinado mancuernas' }, { name: 'Curl barra' }, { name: 'No existe' }])).toBe('Pecho · Bíceps · Hombro · Tríceps');
   });
 
+  it('foco: primero el músculo con más series, aunque su ejercicio no abra el día', () => {
+    const leg = [{ name: 'Femoral tumbado', sets: 3 }, { name: 'Hack squat', sets: 4 }, { name: 'Extensión cuádriceps', sets: 3 }, { name: 'Gemelo de pie', sets: 3 }];
+    expect(inferFocus(leg)).toMatch(/^Cuádriceps · Femoral · Gemelo/); // si empatan, en el orden del día
+  });
+
   it('dice qué falta para guardar', () => {
     const r = { name: 'A', days: [{ name: 'Lunes', exercises: [PRESS, { name: ' ' }] }] };
     expect(routineProblem(r)).toBeNull();
