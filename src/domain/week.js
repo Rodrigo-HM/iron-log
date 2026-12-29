@@ -142,7 +142,7 @@ export function weekReport(sessions, routine, refDate, { bodyWeight = 0 } = {}) 
     return { date, names: done.map(dayName), deload: done.length > 0 && done.every(s => s.isDeload) };
   });
 
-  // Cada ejercicio frente a la última vez en ese mismo día de la rutina.
+  // Cada ejercicio frente a las 3 últimas veces en ese mismo día de la rutina.
   const rows = [];
   for (const s of inWeek) {
     const work = (x, name) => workingSets(x?.exercises.find(e => e.name === name)?.sets).work;

@@ -334,6 +334,9 @@ describe('mantener pulsado el disco', () => {
     await hold();
     expect(title()).toBeNull(); // soltar no abre el que toca
     expect(days().map(d => d.textContent)).toEqual([expect.stringMatching(/Empuje/), expect.stringMatching(/Pierna.*Te toca/), expect.stringMatching(/Tirón/), expect.stringMatching(/Entreno libre/)]);
+    expect(screen.getByText('¿Qué entrenas hoy?')).toBeTruthy();
+    expect(days().map(d => d.classList.contains('next'))).toEqual([false, true, false, false]); // en naranja, solo el que toca
+    expect(days().map(d => d.querySelectorAll('.disc-plate').length)).toEqual([1, 1, 1, 0]); // un disco por día; el libre, un +
     fireEvent.click(days()[2]);
     expect(title()).toBe('Tirón');
     expect(days()).toHaveLength(0);

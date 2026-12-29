@@ -128,7 +128,7 @@ describe('calendario', () => {
   beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-08T12:00:00') }); return () => vi.useRealTimers(); });
   const LIST = [
     session('2026-06-30', 0, { Remo: same(3, 50, 8), Curl: same(3, 20, 10) }),
-    session('2026-07-07', 0, { Remo: same(3, 55, 8), Curl: [[20, 10], [20, 9], [20, 9]] }, {}),
+    session('2026-07-07', 0, { Remo: same(3, 55, 8), Curl: [[20, 10], [20, 10], [20, 9]] }, {}),
     session('2026-07-02', 1, { 'Hack squat': same(3, 80, 8) }, { isDeload: true }),
   ];
   LIST[1].exercises[0].note = 'Agarre ancho';
@@ -137,7 +137,7 @@ describe('calendario', () => {
   it('cada día dice qué se entrenó y cómo fue, y cada semana, cuántos', () => {
     view();
     expect(document.querySelector('.month').textContent).toMatch(/Julio.*2 entrenos/);
-    button('mar, 7 jul: Tirón, mejor que la última vez');
+    button('mar, 7 jul: Tirón, mejor que las últimas');
     button('jue, 2 jul: Pierna, descarga');
     expect([...document.querySelectorAll('.month-week')].map(w => w.textContent)).toEqual(['2/2', '1/2', '', '', '']);
   });
@@ -159,7 +159,7 @@ describe('calendario', () => {
     const text = document.querySelector('.month-session').textContent;
     expect(text).toMatch(/Tirón/);
     expect(text).toMatch(/↗.*Remo.*55 kg × 8, 8, 8/);
-    expect(text).toMatch(/Curl.*20 kg × 10, 9, 9/);
+    expect(text).toMatch(/Curl.*20 kg × 10, 10, 9/);
     expect(text).toMatch(/Agarre ancho/);
     fireEvent.click(day);
     expect(document.querySelector('.month-session')).toBeNull();

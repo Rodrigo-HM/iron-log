@@ -39,7 +39,7 @@ beforeEach(() => {
 describe('informe del lunes sin entrenador', () => {
   it('sale en Inicio en lugar del último entreno, se lee entero y el atrás del móvil lo cierra', async () => {
     await open();
-    expect(card().textContent).toMatch(/^Informe semanal.*1 de 3 entrenos.*Más o menos como la última vez.*1 propuesta espera tu respuesta/);
+    expect(card().textContent).toMatch(/^Informe semanal.*1 de 3 entrenos.*Más o menos como las últimas veces.*1 propuesta espera tu respuesta/);
     expect(document.body.textContent).not.toMatch(/Tu último entreno/);
     read();
     expect(document.querySelector('.full').textContent).toMatch(/Cómo fue.*En qué fijarte.*de 8-10 a 6-8 reps/);

@@ -322,7 +322,17 @@ button { font-family: inherit; }
 .day-list .line + .line { border-top-color: rgba(255, 255, 255, 0.09); }
 .day-list .line[aria-checked='true'] { background: color-mix(in srgb, var(--second) 14%, transparent); }
 .day-list small { color: var(--text-dim); }
-.day-next { margin-left: 8px; font-style: normal; font-size: 13px; font-weight: 700; color: var(--second); }
+.day-list h2 { margin: 0; padding: 16px 16px 8px; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 30px; line-height: 1; letter-spacing: 0.02em; text-align: left; color: var(--text); }
+.day-list b { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 25px; line-height: 1; letter-spacing: 0.03em; }
+.day-list .next { --next: var(--accent); background: color-mix(in srgb, var(--next) 16%, transparent); }
+.day-list .next b { color: var(--next); }
+.day-disc { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; color: var(--text-dim); --disc: #4a4a4a; }
+.next .day-disc { --disc: var(--next); }
+.day-disc.free { box-sizing: border-box; border: 2px dashed #5a5a5a; }
+.day-disc text { text-anchor: middle; font-family: 'Bebas Neue', sans-serif-condensed, 'Avenir Next Condensed', 'Arial Narrow', sans-serif; letter-spacing: 0.02em; text-transform: uppercase; fill: var(--text); }
+.day-disc .low { letter-spacing: 0.13em; }
+.next .day-disc text { fill: #0a0a0a; }
+.day-next { margin-left: 8px; padding: 3px 8px; border-radius: 9px; background: var(--next); color: #0a0a0a; font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: 0.02em; vertical-align: 3px; }
 .day-date { font-size: 13px; color: var(--text-dim); white-space: nowrap; }
 .day-on { display: flex; width: 22px; color: var(--second); }
 
