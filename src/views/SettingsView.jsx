@@ -101,7 +101,7 @@ export function SettingsView({ sessions, routines, settings, activeRoutine, them
       )}
       {open === 'privacy' && <PrivacyPage onBack={close} />}
       {open === 'delete' && <DeleteAccount onBack={close} showToast={showToast} />}
-      {open === 'rules' && <Sheet title="Cómo decide la app los pesos" done="Cerrar" onClose={close}><ProgressRules /></Sheet>}
+      {open === 'rules' && <Sheet title="Cómo decide la app los pesos" done="Cerrar" onClose={close}><ProgressRules phase={settings.phase} days={settings.weeklyGoal || 4} /></Sheet>}
     </div>
   );
 }

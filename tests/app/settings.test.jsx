@@ -90,7 +90,7 @@ describe('durante el entreno', () => {
   it('las reglas de los pesos se pueden leer', async () => {
     await open();
     fireEvent.click(row_('Cómo decide la app los pesos'));
-    expect(sheet().getByText('Qué peso toca hoy')).toBeTruthy();
+    expect(sheet().getByText('Todas al tope')).toBeTruthy();
   });
   it('ya no hay botón para probar los pitidos', async () => {
     await open();

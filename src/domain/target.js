@@ -32,6 +32,8 @@ import { EFFORT_RANK, failOkOnLast, fellShort, targetRpe } from './effort';
 
 export const STALE_DAYS = 28;
 export const GAP_DAYS = 14;
+/** Sesiones sin llegar al mínimo tras subir para volver al peso anterior. */
+export const backLimit = (phase) => (phase === 'cut' ? 4 : 3);
 export const STALL = 4; // sesiones sin mejorar con el mismo peso para avisar
 
 const num = (v) => {
@@ -389,7 +391,7 @@ function straightTarget(exDef, hist, step, { phase, pauseDays = 0, snap = round 
 
   // 2. Después de una subida: ¿volver al peso anterior?
   if (P !== null) {
-    const limit = phase === 'cut' ? 4 : 3;
+    const limit = backLimit(phase);
     const jumpSession = streak[streak.length - 1];
     const firstFell = streak.length === 1 && counts.includes(jumpSession)
       && (jumpSession.work[0]?.repsN ?? lo) <= lo - 2;
