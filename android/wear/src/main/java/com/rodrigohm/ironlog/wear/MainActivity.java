@@ -813,10 +813,14 @@ public class MainActivity extends Activity implements Store.Listener {
 
     private void changeKg(JSONObject step, int sign) {
         double kgStep = step.optDouble("kgStep", 2.5);
-        double cur = parse(kg);
-        double next = Math.max(0, Math.round((cur + sign * kgStep) * 100) / 100.0);
-        kg = fmtNum(next);
+        kg = fmtNum(moveKg(parse(kg), sign, kgStep));
         render();
+    }
+
+    /** De 1 en 1 cae en kilos enteros (de 81,3 a 82 o a 81), como kgMover en el móvil. */
+    static double moveKg(double cur, int sign, double step) {
+        double from = step != 1 ? cur : sign > 0 ? Math.floor(cur) : Math.ceil(cur);
+        return Math.max(0, Math.round((from + sign * step) * 100) / 100.0);
     }
 
     private void changeReps(int sign) {

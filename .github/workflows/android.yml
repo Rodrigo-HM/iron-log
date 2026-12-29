@@ -36,6 +36,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle # sin bajarlo todo cada vez: Maven Central corta por exceso de descargas (28/12/2026)
 
       # `npm run build` pasa antes las pruebas (prebuild): si una falla, no hay versión.
       - name: Web

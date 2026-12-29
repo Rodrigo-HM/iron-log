@@ -87,7 +87,7 @@ export function weightStep(exDef, history) {
 // Las placas van de 5 en 5 lb y la máquina muestra los kg al lado (2,3 · 4,5 ·
 // 6,8 · 9 · 11,3…), a veces redondeados (59, 66, 73…). El salto sale de los
 // saltos de su historial pasados a libras (múltiplos de 5 lb); si no se ve
-// ninguno dos veces, el menor visto; sin ninguno, 5 lb. El peso propuesto se ajusta a la pila (ver snapKg).
+// ninguno dos veces, el menor visto; sin ninguno, 5 lb. El peso propuesto va en kilos enteros (ver snapKg).
 const LB = 0.45359237;
 function lbStep(history) {
   const ws = (history ?? []).slice(0, 40)
@@ -111,24 +111,13 @@ function lbStep(history) {
 }
 
 /**
- * Peso real más cercano a `kg` en ese ejercicio. En pilas en libras: el múltiplo
- * de 5 lb más cercano y, si ya ha apuntado un peso a menos de 0,7 kg de ese, el
- * suyo (como lo lee él en la máquina); si no, con un decimal (o entero si casi
- * todo lo que apunta en esa máquina es entero).
+ * `kg` como se propone en ese ejercicio. En pilas en libras, en kilos enteros: cada
+ * máquina enseña unos decimales, algunas llevan discos pequeños, y él redondea al
+ * apuntar (Rodrigo, 28/12/2026; antes caía en múltiplos de 5 lb: 81,6 · 83,9…).
  */
 export function snapKg(exDef, history, kg) {
   if (kg == null) return null;
-  if (exDef?.stack !== 'lb') return round(kg);
-  const counts = new Map();
-  for (const h of (history ?? []).slice(0, 60)) for (const x of doneSets(h.sets)) counts.set(x.kgN, (counts.get(x.kgN) ?? 0) + 1);
-  // Primero a la pila (múltiplo de 5 lb); luego, el peso como lo apunta él si está a menos de 0,7 kg.
-  const exact = Math.round(kg / LB / 5) * 5 * LB;
-  const near = [...counts.entries()].filter(([k]) => Math.abs(k - exact) <= 0.7).sort((a, b) => b[1] - a[1] || Math.abs(a[0] - exact) - Math.abs(b[0] - exact));
-  if (near.length) return near[0][0];
-  // Si apunta la pila redondeada a kilos enteros (73, 79, 86…), igual.
-  const ks = [...counts.keys()];
-  const enteros = ks.length >= 2 && ks.filter(k => Number.isInteger(k)).length / ks.length >= 0.8;
-  return enteros ? Math.round(exact) : Math.round(exact * 10) / 10;
+  return exDef?.stack === 'lb' ? Math.round(kg) : round(kg);
 }
 
 const kgLabel = (kg) => (kg != null ? `${fmtKg(kg)} kg` : 'siguiente peso');

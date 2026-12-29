@@ -2,8 +2,8 @@
 // Sin nada de Android ni del navegador: también se ejecuta con la app cerrada
 // (watchBrain.js → WatchBrain.java).
 
-import { DEFAULT_INCREMENT } from './workouts';
-import { weightStep, fmtKg } from './target';
+import { moveStep } from './machine';
+import { fmtKg } from './target';
 import { liveGoal } from './live';
 import { warmupText } from './warmup';
 
@@ -128,9 +128,6 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
     else if (goal) info = goal.kg != null ? `Objetivo: ${fmtKg(goal.kg)} kg × ${goal.reps}` : `Objetivo: sube peso × ${goal.reps}`;
     else if (prev && str(prev.kg) !== '' && str(prev.reps) !== '') info = `Última vez: ${str(prev.kg).replace('.', ',')} kg × ${prev.reps}`;
 
-    let kgStep = null;
-    try { kgStep = weightStep(def, history)?.step ?? null; } catch {}
-    if (!kgStep) kgStep = def.loadType === 'machine' ? 1 : (DEFAULT_INCREMENT[def.loadType] ?? 2.5);
 
     // Antes de la primera serie: el reloj enseña esto y, al tocar Hecha, la serie.
     const warm = ex.sets.some(isDone) ? [] : warmupAt?.(cur) ?? [];
@@ -150,7 +147,7 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
       setText: `Serie ${si + 1} de ${ex.sets.length}`,
       kg: str(kg),
       reps: str(reps),
-      kgStep,
+      kgStep: moveStep(def, history),
       effort: !set.isBackOff,
       ...(set.isBackOff || !aimAt ? {} : { aim: aimAt(cur, si) }),
       rest: rest ? restAfter(def, ex, set) : 0,

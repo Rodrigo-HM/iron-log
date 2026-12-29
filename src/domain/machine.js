@@ -2,30 +2,32 @@
 // Sirve para cualquier gimnasio: los saltos salen de la rutina o del historial
 // de cada persona, y los ajustes fijos los escribe ella.
 
-import { snapKg, weightStep } from './target';
+import { weightStep } from './target';
 
-const LB = 0.45359237;
 const round = (x) => Math.round(x * 100) / 100;
 
 /**
+ * Lo que cambia el peso al moverlo a mano, en el móvil y en el reloj: el salto de la
+ * rutina; en las pilas en libras, de 1 en 1 (Rodrigo, 28/12/2026); si no, el que usa
+ * en esa máquina, o 1 si no se sabe.
+ */
+export function moveStep(exDef, history) {
+  if (exDef?.stack === 'lb' && !(Number(exDef.increment) > 0)) return 1;
+  try { return weightStep(exDef, history).step || 1; } catch { return 1; }
+}
+
+/**
  * Cómo se mueve el peso al deslizar el dedo: (base, n) => peso `n` saltos más
- * arriba (o más abajo). Con el salto de la máquina si se sabe (puesto en la
- * rutina o visto en su historial); si no, de 1 en 1. Siempre desde el peso que
- * hay, como el reloj: así vale aunque la máquina no empiece en un múltiplo.
+ * arriba (o más abajo), desde el que hay. De 1 en 1 cae en kilos enteros: de 81,3
+ * a 82 o a 81. En el reloj hace lo mismo `moveKg` (MainActivity.java).
  */
 export function kgMover(exDef, history) {
-  let s = {};
-  try { s = weightStep(exDef, history); } catch {}
-  if (exDef?.stack === 'lb') {
-    const stepLb = s.stepLb || 5;
-    return (base, n) => {
-      if (!n) return base;
-      const lb = Math.round(base / LB / 5) * 5 + n * stepLb;
-      return lb <= 0 ? 0 : snapKg(exDef, history, lb * LB);
-    };
-  }
-  const step = s.step || 1;
-  return (base, n) => Math.max(0, round(base + n * step));
+  const step = moveStep(exDef, history);
+  return (base, n) => {
+    if (!n) return base;
+    const from = step !== 1 ? base : n > 0 ? Math.floor(base) : Math.ceil(base);
+    return Math.max(0, round(from + n * step));
+  };
 }
 
 /** Ajustes fijos del ejercicio (asiento, agarre…): los últimos que guardó, en cualquier día. */

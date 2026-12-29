@@ -107,7 +107,7 @@ export function ExerciseSheet({ ex, onChange, onRemove, onClose }) {
               <OptionalNumberField label="Salto de peso (kg)" value={ex.increment} placeholder={INCREMENTS[ex.loadType]} onChange={v => option('increment', v)} />
             </label>
             {ex.loadType === 'machine' && (
-              <SwitchRow label="Pila en libras" hint="De 5 en 5 lb: solo pesos que existen en la máquina" on={ex.stack === 'lb'} onClick={() => option('stack', ex.stack !== 'lb' && 'lb')} />
+              <SwitchRow label="Pila en libras" hint="El peso va en kilos enteros y se mueve de 1 en 1" on={ex.stack === 'lb'} onClick={() => option('stack', ex.stack !== 'lb' && 'lb')} />
             )}
           </>
         )}

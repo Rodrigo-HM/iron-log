@@ -17,10 +17,20 @@ buildscript {
 
 apply from: "variables.gradle"
 
+// Copia oficial de Maven Central en Google: Maven Central corta a GitHub por exceso
+// de descargas con las piezas grandes de las pruebas (28/12/2026).
+ext.centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
 allprojects {
     repositories {
         google()
+        maven { url = centralMirror }
         mavenCentral()
+    }
+    // Robolectric baja por su cuenta el Android de las pruebas.
+    tasks.withType(Test).configureEach {
+        systemProperty 'robolectric.dependency.repo.id', 'google-central'
+        systemProperty 'robolectric.dependency.repo.url', centralMirror
     }
 }
 

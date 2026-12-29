@@ -124,9 +124,17 @@ describe('máquina de cada ejercicio', () => {
     const move = kgMover(PRESS, []);
     expect([move(60, 1), move(60, -2), move(2.5, -3)]).toEqual([62.5, 55, 0]);
   });
-  it('en pilas en libras cae en pesos que existen', () => {
-    const move = kgMover(CURL, []);
-    expect([move(9, 0), move(9, 1), move(9, 2)]).toEqual([9, 11.3, 13.6]);
+  it('en pilas en libras va de 1 en 1, en kilos enteros', () => {
+    const move = kgMover(CURL, [past('2026-06-08', same(3, 86, 12)), past('2026-06-01', same(3, 79, 12))]);
+    expect([move(81, 0), move(81, 1), move(81, -2), move(1, -3)]).toEqual([81, 82, 79, 0]);
+    expect([move(81.3, 0), move(81.3, 1), move(81.3, -1), move(81.3, 2)]).toEqual([81.3, 82, 81, 83]);
+  });
+  it('el salto puesto en la rutina manda, también en una pila', () => {
+    expect(kgMover({ ...CURL, increment: 2.5 }, [])(40, 1)).toBe(42.5);
+  });
+  it('en máquinas de discos sigue el salto que ha usado', () => {
+    const h = [80, 75, 70].map((kg, i) => past(`2026-06-${20 - i * 7}`, same(3, kg, 12)));
+    expect(kgMover({ ...CURL, stack: undefined }, h)(75, 1)).toBe(80);
   });
   it('los ajustes son los últimos que guardó, en cualquier día', () => {
     const s = (date, setup) => ({ date, exercises: [{ name: 'Press', setup }] });
