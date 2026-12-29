@@ -1,86 +1,77 @@
 # Iron Log
 
-App PWA para registrar entrenos de gimnasio con progresión inteligente. Construida con React + Vite, persistencia en IndexedDB, instalable como app nativa en Android.
+App para registrar entrenamientos de fuerza en la web, en Android y en el reloj, con un entrenador de IA que analiza los datos y propone cambios.
 
-## Características
+Es un proyecto personal en uso diario. Las cuentas nuevas necesitan invitación.
 
-- **5 entrenos en secuencia** (Push, Pull, Piernas, Hombro/Brazos, Máquinas) — no atados a días concretos.
-- **Sugerencias automáticas de progresión** según RPE, reps completadas y fase (volumen/definición).
-- **Persistencia robusta** en IndexedDB (no se pierden los datos al limpiar caché).
-- **Importación de Jefit** desde el CSV de backup nativo.
-- **Exportación a Claude** con un botón que copia al portapapeles un resumen estructurado de las últimas sesiones.
-- **Funciona offline** una vez instalada.
+## Qué hace
 
-## Setup local
+- **Entreno:** propone el peso y las repeticiones de cada serie según lo que hiciste y lo que te costó, avisa en directo tras cada serie y controla el descanso.
+- **Rutinas:** catálogo con recomendación según un cuestionario, editor propio y rutinas que se comparten por enlace.
+- **Progreso:** tendencia de cada ejercicio, series por músculo, récords, 1RM estimado e informe semanal.
+- **Sin conexión:** el entreno se guarda en el móvil y se sube solo cuando vuelve la red.
+- **Reloj (Wear OS):** permite seguir el entreno desde la muñeca, también con la app cerrada.
+- **Importación:** historial de JEFIT desde su CSV, y copias de seguridad que se exportan y se importan.
+
+## El entrenador de IA
+
+Lo previsible lo resuelven reglas con pruebas; la IA se reserva para lo que necesita criterio.
+
+| Parte | Cómo funciona |
+| --- | --- |
+| Objetivo del día, avisos y comentario del entreno | Reglas en `src/domain`, sin IA |
+| Informe semanal y chat | Claude, lanzado desde GitHub Actions y Supabase |
+| Decisiones importantes | Subagentes con funciones separadas |
+
+Los subagentes investigan la evidencia, buscan casos similares, analizan el historial, critican la propuesta y vigilan los estudios nuevos. **Ningún cambio se aplica sin que el usuario lo acepte en la app.**
+
+El entrenador vive en un repositorio privado, porque guarda datos personales de entrenamiento. Parte del plugin open source claude-gym-coach (MIT). Sin él, la app genera su propio comentario y su propio informe con reglas.
+
+## Arquitectura
+
+Hexagonal y sencilla: las reglas van en el centro y no saben nada de fuera.
+
+```
+src/
+  domain/       reglas puras: sin React, red ni navegador
+  adapters/     lo de fuera: Supabase, Android, reloj, Spotify, almacenamiento
+  hooks/        gestos y comportamiento de pantalla
+  components/   piezas de interfaz
+  views/        pantallas
+android/        app del móvil (app), del reloj (wear) y código común (shared)
+supabase/       tablas, permisos y funciones SQL
+tests/          domain, adapters, app y fakes
+```
+
+`tests/arquitectura.test.js` comprueba que las capas se respetan.
+
+## Stack
+
+- **Frontend:** React y Vite, como PWA
+- **Datos y cuentas:** Supabase (PostgreSQL y autenticación), con seguridad por filas: cada usuario solo ve lo suyo
+- **Android:** Capacitor, con código nativo en Java para el descanso y el reloj
+- **Pruebas:** Vitest en la web y pruebas unitarias en Android
+- **Despliegue:** Vercel para la web y GitHub Actions para el APK
+
+Si falla una prueba, no se publica ni la web ni el APK.
+
+## Desarrollo
 
 ```bash
-# Instalar dependencias
 npm install
-
-# Lanzar en modo desarrollo
-npm run dev
-
-# Build de producción
-npm run build
-
-# Previsualizar build
-npm run preview
+npm run dev          # http://localhost:5173
+npm test             # pruebas de la web
+npm run build        # pasa las pruebas y genera la versión de producción
 ```
 
-El servidor de desarrollo se levanta en `http://localhost:5173`. Si lo ejecutas en una red local, también podrás acceder desde el móvil con la IP del PC (Vite muestra ambas URLs al arrancar).
-
-## Estructura, reglas y pruebas
-
-Está todo en [CLAUDE.md](CLAUDE.md): las reglas de los pesos van en `src/domain/`, lo de fuera (Supabase, Android, Spotify) en `src/adapters/` y las pruebas en `tests/`.
+Pruebas de Android:
 
 ```bash
-npm test
+cd android && ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest
 ```
+
+Las normas del proyecto están en [CLAUDE.md](CLAUDE.md). Se desarrolla con Claude Code y con las pruebas por delante (TDD).
 
 ## Créditos
 
-Los dibujos de las fichas (`public/exercises/`) que empiezan por `own-` son propios (`scripts/dibujos-propios.mjs`); los demás son de RepDB: [Exercise data by RepDB (repdb.co)](https://repdb.co), con su [licencia gratuita](https://github.com/sergei-argutin/exercise-dataset/blob/main/LICENSE-DATA.md): se pueden usar dentro de la app, no redistribuir como base de datos ni usar con IA generativa. Los textos son propios.
-
-## Despliegue en Vercel
-
-1. Crea cuenta en https://vercel.com (gratis).
-2. Sube este proyecto a un repo de GitHub.
-3. En Vercel: "New Project" → conecta tu repo → deploy.
-4. Vercel detecta Vite automáticamente, no hace falta configurar nada.
-
-Alternativa sin Git: desde la CLI de Vercel
-```bash
-npm install -g vercel
-vercel
-```
-
-## Instalación como app en Android
-
-1. Abre la URL de tu deploy en Chrome Android.
-2. Menú (3 puntos) → "Instalar app" o "Añadir a pantalla de inicio".
-3. Tendrás un icono en tu pantalla. Se abre en pantalla completa, sin barra del navegador.
-
-## Importar histórico de Jefit
-
-1. En Jefit: Settings → Backup/Restore → Backup → Email me the backup.
-2. Recibes un CSV en tu correo.
-3. En Iron Log: tab **Más → Importar histórico Jefit (CSV)** → seleccionas el archivo.
-
-La app:
-- Convierte automáticamente libras a kg.
-- Traduce los nombres de ejercicios al español.
-- Detecta el tipo de entreno (1-5) según los ejercicios presentes.
-- Marca el primer set de los básicos como `top set`.
-
-## Workflow con Claude
-
-1. Terminas un entreno y lo registras en Iron Log.
-2. Vas a **Más → Copiar resumen para Claude**.
-3. Abres Claude (web o app), pegas el resumen.
-4. Claude tiene contexto completo (últimas 3 sesiones + progresión de los 4 básicos) para sugerirte ajustes, responder dudas técnicas, o evaluar si toca cambiar algo del programa.
-
-## Notas técnicas
-
-- IndexedDB en Chrome Android tiene límite teórico altísimo (% del disco), en la práctica nunca llegarás.
-- Los datos NO se sincronizan entre dispositivos. Si quieres pasar datos del móvil al ordenador (o viceversa), usa **Más → Exportar todos los datos (JSON)** y luego **Importar datos (JSON)** en el otro dispositivo.
-- Si limpias datos de navegación específicamente para esta web, perderás los datos. Por eso es recomendable exportar JSON periódicamente como backup.
+Los dibujos de las fichas (`public/exercises/`) que empiezan por `own-` son propios (`scripts/dibujos-propios.mjs`). Los demás son de RepDB: Exercise data by RepDB (repdb.co), con su licencia gratuita: se pueden usar dentro de la app, no redistribuir como base de datos ni usar con IA generativa. Los textos son propios.
