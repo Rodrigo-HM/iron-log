@@ -30,9 +30,9 @@
 import { DEFAULT_INCREMENT } from './workouts';
 import { EFFORT_RANK, failOkOnLast, fellShort, targetRpe } from './effort';
 
-const STALE_DAYS = 28;
-const GAP_DAYS = 14;
-const STALL = 4; // sesiones sin mejorar con el mismo peso para avisar
+export const STALE_DAYS = 28;
+export const GAP_DAYS = 14;
+export const STALL = 4; // sesiones sin mejorar con el mismo peso para avisar
 
 const num = (v) => {
   if (v === '' || v === null || v === undefined) return null;

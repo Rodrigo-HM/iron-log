@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react';
 import { isOn, setOn } from '../../adapters/preferences';
 import { isLoggedIn, logout } from '../../adapters/spotify';
-import { testRestSound } from '../../adapters/restTimer';
 import { openWatchMusicAccess, watchMusicAllowed } from '../../adapters/watch';
 import { Row, SwitchRow } from './fields';
 
@@ -63,14 +62,4 @@ export function WatchMusic() {
         ? (music.playing ? `Suena ahora: ${music.playing}` : 'Desliza a la izquierda en el reloj para pasar canción')
         : 'Android pide «Acceso a notificaciones»; solo se usa para saber qué suena. Si no te deja: Ajustes → Aplicaciones → Iron Log → ⋮ → Permitir ajustes restringidos'} />
   );
-}
-
-export function TestSound({ showToast }) {
-  const play = async () => {
-    const { ok, muted } = await testRestSound();
-    if (muted) showToast('El volumen multimedia está a 0: súbelo para oír los pitidos');
-    else if (!ok) showToast('No se ha podido reproducir el sonido');
-    else showToast('Deberías oír 3 pitidos');
-  };
-  return <Row plain label="Probar los pitidos" onClick={play} />;
 }

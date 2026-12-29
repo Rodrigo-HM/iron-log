@@ -15,7 +15,7 @@ import { DeleteAccount } from '../components/settings/DeleteAccount';
 import { DataSettings } from '../components/settings/DataSettings';
 import { ProgressRules } from '../components/settings/ProgressRules';
 import { RestPush } from '../components/settings/RestPush';
-import { SpotifyLogout, SpotifySwitch, TestSound, useSpotifySettings, WatchMusic, WorkoutSwitches } from '../components/settings/workout';
+import { SpotifyLogout, SpotifySwitch, useSpotifySettings, WatchMusic, WorkoutSwitches } from '../components/settings/workout';
 import { Choices, Group, Row, SwitchRow } from '../components/settings/fields';
 
 const PHASES = [
@@ -57,7 +57,6 @@ export function SettingsView({ sessions, routines, settings, activeRoutine, them
 
       <Group title="En el entreno">
         <WorkoutSwitches />
-        <TestSound showToast={showToast} />
         <Row label="Cómo decide la app los pesos" onClick={() => setOpen('rules')} />
       </Group>
 

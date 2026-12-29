@@ -2420,9 +2420,10 @@ button.line:disabled { opacity: 0.55; }
 .goal-now { margin: 0 0 18px; text-align: center; font-size: 15px; color: #c4c4c4; }
 .goal-now b { color: var(--text); }
 .goal-label { margin: 0 0 4px; text-align: center; font-size: 15px; font-weight: 700; }
-.rules h3 { margin: 18px 0 6px; font-size: 15px; font-weight: 800; }
+.rules h3 { margin: 26px 0 8px; font-size: 18px; font-weight: 800; color: var(--second); }
 .rules h3:first-child { margin-top: 0; }
-.rules p { margin: 0 0 8px; font-size: 14px; line-height: 1.55; color: #c4c4c4; }
+.rules p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; color: #c4c4c4; }
+.rules b { display: block; color: var(--text); }
 
 /* ── Invitaciones ───────────────────────────────────────────────────── */
 .login-note { margin: 16px 0 0; font-size: 14px; line-height: 1.5; text-align: center; color: var(--text-dim); }

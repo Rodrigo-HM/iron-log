@@ -654,7 +654,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
         </div>
       )}
 
-      {showSettings && <SessionSettings onChange={readSettings} onClose={() => setShowSettings(false)} showToast={showToast} />}
+      {showSettings && <SessionSettings onChange={readSettings} onClose={() => setShowSettings(false)} />}
 
       {summaryPrompt && (
         <div className="deload-modal-overlay" onClick={() => setSummaryPrompt(null)}>
