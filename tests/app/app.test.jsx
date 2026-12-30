@@ -557,6 +557,11 @@ describe('el atrás del móvil', () => {
   const where = () => document.querySelector('.tab-bar .active')?.textContent;
   const heading = (name) => screen.queryByRole('heading', { name });
 
+  it('de izquierda a derecha: Inicio, Rutinas, el disco, Progreso y Perfil', async () => {
+    await open();
+    expect([...document.querySelectorAll('.tab-bar button')].map(b => (b.classList.contains('tab-disc') ? 'disco' : b.textContent)))
+      .toEqual(['Inicio', 'Rutinas', 'disco', 'Progreso', 'Perfil']);
+  });
   it('desde Progreso, Rutinas y Perfil lleva a Inicio', async () => {
     await open();
     for (const name of ['Progreso', 'Rutinas', 'Perfil']) {
