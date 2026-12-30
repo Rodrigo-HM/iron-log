@@ -76,6 +76,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private String kg = "";
     private String reps = "";
     private boolean askingEffort = false;
+    private long setAt = -1000; // cuándo se apuntó la última serie
     private boolean editing = false;
     private int editField = 0; // 0 = kg, 1 = reps
     private boolean exitMenu = false;    // menú de salir
@@ -742,6 +743,26 @@ public class MainActivity extends Activity implements Store.Listener {
         column.setTranslationX(0);
     }
 
+    // Esfuerzos: clave, nombre, reps que quedan y el color que llevan en el móvil.
+    private static final String[][] EFFORTS = {
+        { "easy", "Fácil", "+3", "#4ADE80" },
+        { "good", "Regular", "2", "#60A5FA" },
+        { "hard", "Justo", "1 o 0", "#FBBF24" },
+        { "fail", "Fallo", "no salió", "#EF4444" },
+    };
+    private static final int ON_EFFORT = 0xFF0A0A0A;
+
+    /** El esfuerzo que sale puesto en esa serie (src/domain/effort.js), o null: descarga o móvil sin actualizar. */
+    private static String[] picked(JSONObject step) {
+        for (String[] e : EFFORTS) if (e[0].equals(step.optString("pick"))) return e;
+        return null;
+    }
+
+    private static String effortText(String[] e) { return e[1] + " · " + e[2]; }
+
+    /** Un segundo toque sin querer tras apuntar la serie: el botón de la pantalla nueva cae en el mismo sitio. */
+    private boolean doubleTap() { return android.os.SystemClock.uptimeMillis() - setAt < 600; }
+
     private void renderSet(JSONObject step) {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         column.setPadding(dp(30), dp(10), dp(30), dp(8));
@@ -762,21 +783,38 @@ public class MainActivity extends Activity implements Store.Listener {
         big.setOnClickListener(v -> { editing = true; editField = 0; render(); });
         column.addView(big);
         String info = step.optString("info");
-        TextView hint = text(info.isEmpty() ? "toca para cambiar" : info, 10, dim(), false);
-        hint.setOnClickListener(v -> { editing = true; editField = 0; render(); });
-        column.addView(hint);
-        space(8);
+        String[] pick = picked(step);
+        // Con el esfuerzo debajo, el objetivo no se repite si es lo que ya sale en grande.
+        if (pick == null || !(info.isEmpty() || info.equals("Objetivo: " + shown))) {
+            TextView hint = text(info.isEmpty() ? "toca para cambiar" : info, 10, dim(), false);
+            hint.setOnClickListener(v -> { editing = true; editField = 0; render(); });
+            column.addView(hint);
+        }
+        if (pick != null) {
+            int color = Color.parseColor(pick[3]);
+            TextView effort = button(effortText(pick) + "  ▾", art != null && art.has() ? card() : (color & 0xFFFFFF) | 0x33000000, color, 32);
+            effort.setOnClickListener(v -> { askingEffort = true; render(); });
+            LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+            effort.setPadding(dp(14), 0, dp(14), 0);
+            ep.gravity = Gravity.CENTER_HORIZONTAL;
+            ep.topMargin = dp(2);
+            column.addView(effort, ep);
+        }
+        space(pick == null ? 8 : 7);
 
         boolean ready = !kg.isEmpty() && !reps.isEmpty();
         TextView done = button(ready ? "✓  Hecha" : "Pon peso y reps", ready ? accent() : card(), ready ? store.onAccent() : dim(), 48);
         done.setOnClickListener(v -> {
+            if (doubleTap()) return;
             if (kg.isEmpty() || reps.isEmpty()) {
                 editing = true;
                 render();
                 return;
             }
             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
-            if (step.optBoolean("effort", false)) {
+            if (pick != null) {
+                finishSet(step, pick[0]);
+            } else if (step.optBoolean("effort", false)) {
                 askingEffort = true;
                 render();
             } else {
@@ -864,14 +902,8 @@ public class MainActivity extends Activity implements Store.Listener {
     private void renderEffort(JSONObject step) {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         column.setPadding(dp(18), dp(10), dp(18), dp(6));
-        String[][] levels = {
-            { "easy", "Fácil", "#2E7D32" },
-            { "good", "Regular", "#8A7800" },
-            { "hard", "Justo", "#E65100" },
-            { "fail", "Fallo", "#B71C1C" },
-        };
         List<String> aim = new ArrayList<>();
-        for (String[] l : levels) if (SetAction.isAim(step, l[0])) aim.add(l[1]);
+        for (String[] l : EFFORTS) if (SetAction.isAim(step, l[0])) aim.add(l[1]);
         heading(text("¿Cómo ha ido?", 14, TEXT, true),
             text(aim.isEmpty() ? fmtKg(kg) + " kg × " + reps : "Toca " + String.join(" o ", aim), 11, dim(), false));
         space(6);
@@ -879,8 +911,12 @@ public class MainActivity extends Activity implements Store.Listener {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             for (int c = 0; c < 2; c++) {
-                String[] l = levels[r * 2 + c];
-                TextView b = button(l[1], Color.parseColor(l[2]), TEXT, 46);
+                String[] l = EFFORTS[r * 2 + c];
+                android.text.SpannableString s = new android.text.SpannableString(l[1] + "\n" + l[2]);
+                s.setSpan(new android.text.style.RelativeSizeSpan(0.8f), l[1].length(), s.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                TextView b = button("", Color.parseColor(l[3]), ON_EFFORT, 46);
+                b.setText(s);
+                b.setLineSpacing(0, 0.92f);
                 if (aim.contains(l[1])) ((GradientDrawable) b.getBackground()).setStroke(dp(2), TEXT);
                 b.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(13));
                 b.setOnClickListener(v -> {
@@ -906,6 +942,7 @@ public class MainActivity extends Activity implements Store.Listener {
         askingEffort = false;
         editing = false;
         stepKey = null;
+        setAt = android.os.SystemClock.uptimeMillis();
         store.completeSet(step, kg, reps, effort);
         // Store avisa y se vuelve a pintar (descanso o siguiente serie).
     }
@@ -962,6 +999,16 @@ public class MainActivity extends Activity implements Store.Listener {
             l.setPadding(dp(20), 0, dp(20), 0);
             column.addView(l);
         }
+        // El esfuerzo de la serie que viene, si es la que se anuncia (no una copia de antes).
+        JSONObject next = store.steps().isEmpty() ? null : store.steps().get(0);
+        String[] pick = next == null || !set.endsWith(next.optString("setText")) ? null : picked(next);
+        if (pick != null && !set.isEmpty()) {
+            android.text.SpannableString s = new android.text.SpannableString("Toca " + effortText(pick));
+            s.setSpan(new android.text.style.ForegroundColorSpan(Color.parseColor(pick[3])), 5, s.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            TextView e = text("", 11, TEXT, true);
+            e.setText(s);
+            column.addView(e);
+        }
         if (!warm.isEmpty()) {
             TextView w = text(warm, 10, GREEN, true);
             w.setMaxLines(2);
@@ -969,10 +1016,10 @@ public class MainActivity extends Activity implements Store.Listener {
             column.addView(w);
         }
         space(6);
-        TextView skip = button("Saltar", accent(), store.onAccent(), 38);
+        TextView skip = button("Saltar", accent(), store.onAccent(), 36);
         skip.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(13));
-        skip.setOnClickListener(v -> store.restAction("skip"));
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(100), dp(38));
+        skip.setOnClickListener(v -> { if (!doubleTap()) store.restAction("skip"); });
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(100), dp(36));
         sp.gravity = Gravity.CENTER_HORIZONTAL;
         column.addView(skip, sp);
     }

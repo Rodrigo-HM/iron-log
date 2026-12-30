@@ -145,6 +145,34 @@ describe('ajustes en directo', () => {
   });
 });
 
+describe('el esfuerzo puesto en cada serie', () => {
+  // Curl polea: máquina, 3 series: en la primera valen Regular o Justo; en las demás, Justo.
+  const day = { name: 'X', exercises: [{ name: 'Curl polea', type: 'iso', loadType: 'machine', increment: 2, sets: 3, reps: [10, 12] }] };
+  const steps = (past, over = {}, extra = {}) => {
+    const c = dayContext({ day, dayIndex: 0, sessions: past, opts: { ...opts, ...extra } });
+    return snapshotOf(c, { ...buildEmptySession(day, 0), ...over }, { sid: 'x', startIdx: 0, ack: 0 }).steps;
+  };
+  const curl = (days, d, ...list) => session(isoDaysAgo(days), d, { 'Curl polea': list });
+  it('repite: como salió; pide más: Justo', () => {
+    expect(steps([curl(7, 0, [20, 12, 'good'], [20, 11, 'hard'], [20, 11, 'hard'])]).map(s => s.pick)).toEqual(['good', 'hard', 'hard']);
+    expect(steps([curl(7, 0, [20, 12, 'hard'], [20, 11, 'hard'], [20, 11, 'hard'])])[0]).toMatchObject({ reps: '12', pick: 'hard' });
+    expect(steps([curl(7, 0, [20, 11, 'good'], [20, 11, 'hard'], [20, 11, 'hard'])])[0]).toMatchObject({ reps: '12', pick: 'hard' });
+  });
+  it('se mira la última vez de ese día de la rutina, como el objetivo', () => {
+    const other = curl(2, 3, [30, 12, 'hard'], [30, 12, 'hard'], [30, 11, 'hard']);
+    expect(steps([other, curl(7, 0, [20, 12, 'good'], [20, 11, 'hard'], [20, 11, 'hard'])])[0]).toMatchObject({ kg: '20', pick: 'good' });
+  });
+  it('sin saber el salto de la máquina, «sube peso» también es pedir más', () => {
+    const noStep = { ...day, exercises: [{ ...day.exercises[0], increment: undefined }] };
+    const c = dayContext({ day: noStep, dayIndex: 0, sessions: [curl(7, 0, [20, 12, 'good'], [20, 12, 'good'], [20, 12, 'hard'])], opts });
+    expect(snapshotOf(c, buildEmptySession(noStep, 0), { sid: 'x', startIdx: 0, ack: 0 }).steps[0]).toMatchObject({ info: 'Objetivo: sube peso × 10', pick: 'hard' });
+  });
+  it('la primera vez, Regular; en descarga, ninguno', () => {
+    expect(steps([]).map(s => s.pick)).toEqual(['good', 'hard', 'hard']);
+    expect(steps([], { isDeload: true })[0].pick).toBeUndefined();
+  });
+});
+
 describe('orden de las series', () => {
   const ex = (...list) => ({ type: 'compound', sets: sets(list) });
   it('normal: la siguiente serie con descanso; en la última, el siguiente ejercicio', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimEffort, EFFORT_LEVELS, effortLabel, failOkOnLast, fellShort, targetRpe } from '../../src/domain/effort';
+import { aimEffort, EFFORT_LEVELS, effortLabel, failOkOnLast, fellShort, pickEffort, targetRpe } from '../../src/domain/effort';
 
 const aims = (targetRpe, n, extra = {}) => Array.from({ length: n }, (_, si) => aimEffort({ targetRpe, ...extra }, si, n).join('-')).join(' · ');
 
@@ -43,5 +43,25 @@ describe('qué esfuerzo toca en cada serie', () => {
   it('quedarse corto en la última: con más reserva de la que toca', () => {
     expect(['easy', 'good', 'hard', 'limit', 'fail', null].map(e => fellShort({ targetRpe: [8, 9] }, e))).toEqual([true, true, false, false, false, false]);
     expect(['easy', 'good', 'hard'].map(e => fellShort({ targetRpe: [8] }, e))).toEqual([true, false, false]);
+  });
+});
+
+describe('cuál sale puesto en el reloj', () => {
+  const both = ['good', 'hard'], set = (kg, reps, effort) => ({ kg: String(kg), reps: String(reps), effort });
+  it('si solo toca uno, ese; en descarga, ninguno', () => {
+    expect(pickEffort(['hard'], set(60, 8), set(60, 8, 'easy'))).toBe('hard');
+    expect(pickEffort(['good'], set(65, 8), set(60, 8, 'hard'))).toBe('good');
+    expect(pickEffort(null, set(60, 8), set(60, 8, 'hard'))).toBeNull();
+  });
+  it('si pide más que la última vez, el más duro', () => {
+    expect(pickEffort(both, set(60, 9), set(60, 8, 'good'))).toBe('hard');
+    expect(pickEffort(both, set('62,5', 8), set(60, 12, 'good'))).toBe('hard'); // más peso, aunque sean menos reps
+  });
+  it('si no, como salió la última vez', () => {
+    expect(['easy', 'good', 'hard', 'limit', 'fail'].map(e => pickEffort(both, set(60, 9), set(60, 9, e)))).toEqual(['good', 'good', 'hard', 'hard', 'hard']);
+    expect(pickEffort(both, set(60, 8), set(60, 9, 'hard'))).toBe('hard');
+  });
+  it('sin nada apuntado de antes, el más suave', () => {
+    for (const prev of [undefined, set('', '', null), set(60, 9, null)]) expect(pickEffort(both, set(60, 9), prev)).toBe('good');
   });
 });
