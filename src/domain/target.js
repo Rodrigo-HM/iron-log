@@ -146,7 +146,7 @@ export function workingSets(sets) {
 const badDay = (h) => h?.checkin?.sueno === 'mal' || h?.checkin?.energia === 'baja';
 
 // Historial del mismo día de la rutina si lo hay; si no, todo el del ejercicio.
-function sameDay(history, dayIndex) {
+export function sameDay(history, dayIndex) {
   const all = (history ?? []).filter(h => doneSets(h.sets).length > 0);
   if (dayIndex === undefined || dayIndex === null) return all;
   const mine = all.filter(h => h.workoutId === dayIndex);

@@ -12,8 +12,8 @@
 // ejercicios y los ajustes. Son datos sueltos, para poder guardarlos en Android.
 
 import { FREE_DAY, dayOf, getExerciseHistory, getNextWorkoutDayIndex } from './workouts';
-import { computeTarget } from './target';
-import { aimEffort } from './effort';
+import { computeTarget, sameDay } from './target';
+import { aimEffort, pickEffort } from './effort';
 import { failRest, liveAdvice, restExtra } from './live';
 import { pendingWarmup } from './warmup';
 import { deloadSetCount, deloadTarget } from './deload';
@@ -113,6 +113,7 @@ export function snapshotOf(ctx, session, { sid, startIdx, ack }) {
   const warmupAt = warmup && !session.isDeload
     ? (i) => pendingWarmup(session.exercises.map((e, k) => ({ ...e, main: defFor(ctx, session, k).main })), i, defFor(ctx, session, i), historyFor(ctx, session, i), targetFor(ctx, session, i))
     : null;
+  const aimAt = (i, si) => aimEffort(defFor(ctx, session, i), si, session.exercises[i].sets.length);
   return buildWatchSnapshot({
     sid,
     title: ctx.title,
@@ -122,7 +123,8 @@ export function snapshotOf(ctx, session, { sid, startIdx, ack }) {
     targetAt: (i) => targetFor(ctx, session, i),
     tipAt,
     failRestAt,
-    aimAt: session.isDeload ? null : (i, si) => aimEffort(defFor(ctx, session, i), si, session.exercises[i].sets.length),
+    aimAt: session.isDeload ? null : aimAt,
+    pickAt: (i, si, now) => pickEffort(aimAt(i, si), now, sameDay(historyFor(ctx, session, i), ctx.dayIndex)[0]?.sets[si]),
     warmupAt,
     startIdx,
     ack,

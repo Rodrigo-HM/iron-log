@@ -29,7 +29,7 @@ public class ScreensTest {
 
     private static JSONObject snapshot() throws Exception {
         JSONArray steps = new JSONArray()
-            .put(step(0, 0, "Press banca plano con barra", "TOP", "Serie 1 de 3", "100", "8", 2.5, true, 240, "Objetivo: 100 kg × 8").put("aim", new JSONArray().put("good").put("hard")))
+            .put(step(0, 0, "Press banca plano con barra", "TOP", "Serie 1 de 3", "100", "8", 2.5, true, 240, "Objetivo: 100 kg × 8").put("aim", new JSONArray().put("good").put("hard")).put("pick", "hard"))
             .put(step(0, 1, "Press banca plano con barra", "B1", "Serie 2 de 3", "90", "9", 2.5, false, 180, "Objetivo: 90 kg × 9"))
             .put(step(1, 0, "Elevaciones laterales en polea", "1", "Serie 1 de 3", "7.5", "15", 1, false, 90, "Última vez: 7,5 kg × 14"));
         return new JSONObject().put("v", 1).put("sid", "0-2026-12-16").put("title", "Torso A").put("ack", 0)
@@ -90,13 +90,12 @@ public class ScreensTest {
         findByText(c.get().getWindow().getDecorView(), "+").performClick();
         findByText(c.get().getWindow().getDecorView(), "OK").performClick();
         shot(c, "2c-cambiado");
-        // "Hecha" en un básico → pregunta el esfuerzo.
-        View done = findByText(c.get().getWindow().getDecorView(), "✓  Hecha");
-        done.performClick();
+        // El esfuerzo que toca se ve antes de la serie; tocándolo se cambia.
+        findByText(c.get().getWindow().getDecorView(), "Justo · 1 o 0  ▾").performClick();
         if (findByText(c.get().getWindow().getDecorView(), "Toca Regular o Justo") == null) throw new AssertionError("no dice qué esfuerzo toca");
         shot(c, "3-esfuerzo");
 
-        View hard = findByText(c.get().getWindow().getDecorView(), "Justo");
+        View hard = findByText(c.get().getWindow().getDecorView(), "Justo\n1 o 0");
         hard.performClick();
         ShadowLooper.idleMainLooper();
         shot(c, "4-descanso");
@@ -161,6 +160,90 @@ public class ScreensTest {
         store.onSnapshot(null);
     }
 
+    private static JSONObject pickStep(int set, String name, String kg, String reps, String pick, String info, String... aim) throws Exception {
+        JSONArray a = new JSONArray();
+        for (String x : aim) a.put(x);
+        return step(0, set, name, String.valueOf(set + 1), "Serie " + (set + 1) + " de 4", kg, reps, 2.5, true, 150, info).put("aim", a).put("pick", pick);
+    }
+
+    /** El esfuerzo que toca, antes de la serie: «Hecha» lo guarda y pasa al descanso (Rodrigo, 30/12/2026). */
+    @Test
+    public void effortBeforeSet() throws Exception { prefix = ""; effortFirst(); }
+
+    @Test
+    @Config(sdk = 34, qualifiers = "w192dp-h192dp-round-watch-xhdpi")
+    public void effortBeforeSetSmall() throws Exception {
+        prefix = "p-";
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f);
+        effortFirst();
+    }
+
+    private void effortFirst() throws Exception {
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        Store store = Store.get(c.get());
+        store.onSnapshot(null);
+        View root = c.get().getWindow().getDecorView();
+        JSONObject[] st = {
+            pickStep(0, "Press con barra", "60", "10", "good", "Objetivo: 60 kg × 10", "good", "hard"),
+            pickStep(1, "Press con barra", "60", "9", "hard", "Objetivo: 60 kg × 9", "good", "hard"),
+            pickStep(2, "Extensión por encima de la cabeza", "57.5", "9", "hard", "Fallo: 1 rep menos", "hard"),
+        };
+        store.onSnapshot(new JSONObject().put("v", 1).put("sid", "pick").put("title", "X").put("ack", 0)
+            .put("done", 0).put("total", 12).put("steps", new JSONArray().put(st[0]).put(st[1]).put(st[2])));
+        shot(c, "12a-regular");
+        check(findByText(root, "Objetivo: 60 kg × 10") == null, "repite el peso que ya sale en grande");
+        findByText(root, "✓  Hecha").performClick();
+        ShadowLooper.idleMainLooper();
+        check(findByText(root, "¿Cómo ha ido?") == null && store.rest() != null, "Hecha no pasa al descanso");
+        check("good".equals(lastEffort(store)), "no guarda el esfuerzo puesto");
+        check(findByText(root, "Toca Justo · 1 o 0") != null, "en el descanso no sale el esfuerzo de la siguiente");
+        shot(c, "12b-descanso");
+        // Un segundo toque sin querer no se salta el descanso.
+        findByText(root, "Saltar").performClick();
+        check(store.rest() != null, "un doble toque se salta el descanso");
+        ShadowLooper.idleMainLooper(700, java.util.concurrent.TimeUnit.MILLISECONDS);
+        findByText(root, "Saltar").performClick();
+        ShadowLooper.idleMainLooper();
+        // No salió así: tocándolo se elige otro, y se guarda con ese.
+        findByText(root, "Justo · 1 o 0  ▾").performClick();
+        shot(c, "12c-cambiar");
+        check(findByText(root, "Fácil\n+3") != null && findByText(root, "Regular\n2") != null, "faltan las reps que quedan");
+        findByText(root, "Fallo\nno salió").performClick();
+        ShadowLooper.idleMainLooper();
+        check("fail".equals(lastEffort(store)) && store.rest() != null, "no guarda el elegido");
+        shot(c, "12d-descanso-largo");
+        store.restAction("skip");
+        ShadowLooper.idleMainLooper();
+        check(findByText(root, "Fallo: 1 rep menos") != null, "se pierde el aviso");
+        shot(c, "12e-aviso-largo");
+        store.onSnapshot(null);
+    }
+
+    private static String lastEffort(Store store) throws Exception {
+        java.lang.reflect.Field f = Store.class.getDeclaredField("pending");
+        f.setAccessible(true);
+        JSONArray a = (JSONArray) f.get(store);
+        for (int i = a.length() - 1; i >= 0; i--) if ("set".equals(a.optJSONObject(i).optString("type"))) return a.optJSONObject(i).optString("effort");
+        return "";
+    }
+
+    /** Descarga o móvil sin actualizar: no hay esfuerzo puesto y se pregunta después, como siempre. */
+    @Test
+    public void asksAfterWithoutPick() throws Exception {
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        Store store = Store.get(c.get());
+        store.onSnapshot(null);
+        View root = c.get().getWindow().getDecorView();
+        JSONObject one = step(0, 0, "Press con barra", "1", "Serie 1 de 2", "60", "9", 2.5, true, 150, "Objetivo: 60 kg × 9");
+        store.onSnapshot(new JSONObject().put("v", 1).put("sid", "old").put("title", "X").put("ack", 0)
+            .put("done", 0).put("total", 2).put("steps", new JSONArray().put(one)));
+        ShadowLooper.idleMainLooper();
+        check(findByText(root, "Objetivo: 60 kg × 9") != null, "sin esfuerzo, el objetivo sigue saliendo");
+        findByText(root, "✓  Hecha").performClick();
+        check(findByText(root, "¿Cómo ha ido?") != null, "no pregunta el esfuerzo");
+        store.onSnapshot(null);
+    }
+
     /** Aproximación: sale antes de la serie 1, se marca con un toque y no vuelve. */
     @Test
     public void warmup() throws Exception {
@@ -169,7 +252,7 @@ public class ScreensTest {
         Store store = Store.get(c.get());
         store.onSnapshot(null);
         JSONObject first = step(1, 0, "Hack squat", "1", "Serie 1 de 4", "100", "10", 5, true, 180, "Objetivo: 100 kg × 10")
-            .put("warmupText", "Aproxima: 40×5 · 55×4 · 75×3")
+            .put("warmupText", "Aproxima: 40×5 · 55×4 · 75×3").put("pick", "good")
             .put("warmup", new JSONArray()
                 .put(new JSONObject().put("kg", "40 kg").put("reps", "5"))
                 .put(new JSONObject().put("kg", "55 kg").put("reps", "4"))
@@ -557,7 +640,7 @@ public class ScreensTest {
         done.getLocationInWindow(at);
         float bx = at[0] + done.getWidth() * 0.7f, by = at[1] + done.getHeight() / 2f;
         swipe(a, bx, by, bx - w * 0.5f, by);
-        check(findByText(root, "¿Cómo ha ido?") == null, "deslizar sobre Hecha la ha pulsado");
+        check(store.rest() == null, "deslizar sobre Hecha la ha pulsado");
         shot(c, "8a-pasando");
         // El móvil repite la de antes: no vuelve la carátula vieja.
         Music.set(song("Canción uno", "Artista uno"), cover(false));
@@ -585,9 +668,7 @@ public class ScreensTest {
         touch(a, android.view.MotionEvent.ACTION_DOWN, bx, by);
         touch(a, android.view.MotionEvent.ACTION_UP, bx, by);
         ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS);
-        check(findByText(root, "¿Cómo ha ido?") != null, "tocar Hecha no funciona");
-        shot(c, "8d-musica-esfuerzo");
-        findByText(root, "Justo").performClick();
+        check(store.rest() != null, "tocar Hecha no funciona");
         ShadowLooper.idleMainLooper();
         shot(c, "8e-musica-descanso");
         swipe(a, w * 0.8f, w * 0.75f, w * 0.2f, w * 0.75f);

@@ -48,5 +48,22 @@ export function aimEffort(exDef, si, n) {
   return first ? ['good', 'hard'] : ['hard'];
 }
 
+const toNum = (v) => parseFloat(String(v ?? '').replace(',', '.'));
+
+/**
+ * De los que tocan (`aims`), el que sale puesto en el reloj: «Hecha» lo guarda. Si la
+ * serie pide más peso o más reps que la última vez (`prev`), el más duro; si no, como
+ * salió entonces; sin nada apuntado, el más suave (Rodrigo, 30/12/2026: en 23 series
+ * suyas acertó 19). Solo decide lo que se enseña, nunca el objetivo. null en descarga.
+ */
+export function pickEffort(aims, { kg, reps }, prev) {
+  if (!aims?.length) return null;
+  const soft = aims[0], hard = aims.at(-1);
+  const [k, r, pk, pr] = [kg, reps, prev?.kg, prev?.reps].map(toNum);
+  if (Number.isNaN(pk) || Number.isNaN(pr)) return soft;
+  if (k > pk || (k === pk && r > pr)) return hard;
+  return EFFORT_RANK[prev.effort] >= EFFORT_RANK[hard] ? hard : soft;
+}
+
 /** Si acabó la última con más reserva de la que toca. */
 export const fellShort = (exDef, effort) => !!EFFORT_RANK[effort] && EFFORT_RANK[effort] < EFFORT_RANK[aimEffort(exDef, 0, 1)[0]];

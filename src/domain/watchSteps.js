@@ -68,9 +68,10 @@ const prevReps = (history, si) => str(history?.[0]?.sets?.[si]?.reps);
  *   targetAt(i): objetivo del programa o null; startIdx: ejercicio actual;
  *   warmupAt(i): series de aproximación que faltan antes del ejercicio ([] si no toca);
  *   failRestAt(i, si): descanso extra si la serie acaba en Fallo (live.js) o null.
- *   aimAt(i, si): el esfuerzo que toca (effort.js), o null en descarga.
+ *   aimAt(i, si): el esfuerzo que toca (effort.js), o null en descarga;
+ *   pickAt(i, si, { kg, reps }): de esos, el que sale puesto.
  */
-export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, targetAt, tipAt, failRestAt, aimAt, warmupAt, startIdx, ack }) {
+export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, targetAt, tipAt, failRestAt, aimAt, pickAt, warmupAt, startIdx, ack }) {
   const sim = exercises.map(ex => ({ ...ex, sets: ex.sets.map(s => ({ ...s })) }));
   let done = 0, total = 0;
   for (const ex of exercises) for (const s of ex.sets) { total++; if (isDone(s)) done++; }
@@ -149,7 +150,11 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
       reps: str(reps),
       kgStep: moveStep(def, history),
       effort: !set.isBackOff,
-      ...(set.isBackOff || !aimAt ? {} : { aim: aimAt(cur, si) }),
+      ...(set.isBackOff || !aimAt ? {} : {
+        aim: aimAt(cur, si),
+        // «Sube peso» sin saber el salto: enseña el de antes, pero pide más.
+        pick: pickAt(cur, si, { kg: goal && goal.kg == null ? Infinity : kg, reps }),
+      }),
       rest: rest ? restAfter(def, ex, set) : 0,
       ...(plus ? { failRest: plus } : {}),
       ...(warm.length ? {

@@ -175,6 +175,8 @@ Apuntar es un toque (Rodrigo, 27/12/2026): marcar el esfuerzo da por buenos el p
 
 En los botones va marcado con «Toca» el esfuerzo que se busca en esa serie (`aimEffort`, `domain/effort.js`), no el de la última vez.
 
+En el reloj el esfuerzo se ve **antes** de la serie (Rodrigo, 30/12/2026): sale uno puesto con las reps que quedan («Justo · 1 o 0»), «Hecha» lo guarda y pasa al descanso, y tocándolo se elige otro. Si valen dos, `pickEffort` pone el más duro cuando se pide más que la última vez de ese día y, si no, el que salió entonces. En descarga o con el móvil sin actualizar no hay `pick` y se pregunta después. Tras apuntar, otro toque antes de 0,6 s no se salta el descanso.
+
 Los back offs se calculan automáticamente como % de reducción del top set según esfuerzo.
 
 ## Biblioteca y fichas de ejercicios
