@@ -191,6 +191,17 @@ describe('apuntar series', () => {
     expect(ok(0, 0).disabled).toBe(false);
   });
 
+  it('primer día: hecha la primera, las demás salen con peso y reps, y el descanso también', () => {
+    start({ sessions: [] });
+    doSet(0, 0, 60, 11, 'Fácil');
+    expect([shown(0, 1), shown(0, 2)]).toEqual([['60', '10'], ['60', '10']]);
+    expect(document.body.textContent).toContain('60 kg × 10');
+  });
+  it('sin número que proponer sale una raya, y el recuadro no encoge', () => {
+    setOn('targets', false);
+    start({ sessions: [session(isoDaysAgo(7), 0, { 'Press inclinado': [[60, '', null], [60, 9, 'hard']] })] });
+    expect(shown(0, 0)).toEqual(['60', '—']);
+  });
   it('las back off no piden esfuerzo: con ✓ basta', () => {
     const TOP = { name: 'Press banca', type: 'basic', scheme: 'topback', loadType: 'bar', topReps: [4, 6], backReps: [6, 8], backSets: 2 };
     start({ day: { name: 'Empuje', exercises: [TOP] }, sessions: [session(isoDaysAgo(7), 0, { 'Press banca': [[100, 5, 'hard'], [85, 7], [85, 7]] })] });

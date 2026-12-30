@@ -130,6 +130,26 @@ describe('lo que se pide en la serie siguiente', () => {
   it('bajada sin saber el salto: el peso lo pone él', () => {
     expect(next([[60, 6, 'fail']], { at: 0, kg: null, reps: 8, drop: true })).toMatchObject({ kg: null, down: true });
   });
+  describe('la primera vez con un ejercicio, sin objetivo del día', () => {
+    const first = (done, tip = null, over = {}) => liveGoal({ exDef: PRESS, tip, sets: sets([...done, EMPTY]), si: done.length, ...over });
+    it('mismo peso y las reps según salió la anterior, sin pasar del tope', () => {
+      expect(first([[60, 9, 'hard']])).toEqual({ kg: 60, reps: 9 });
+      expect(first([[60, 9, 'easy']])).toEqual({ kg: 60, reps: 10 });
+      expect(first([[60, 9, 'fail']])).toEqual({ kg: 60, reps: 8 });
+      expect(first([[60, 12, 'hard']])).toEqual({ kg: 60, reps: 10 });
+    });
+    it('un aviso que solo dice el peso también lleva reps', () => {
+      const done = [[60, 11, 'easy']];
+      const tip = liveAdvice({ exDef: PRESS, sets: sets([...done, EMPTY, EMPTY]), si: 0 });
+      expect(tip.text).toContain('quédate en 10');
+      expect(first(done, tip)).toEqual({ kg: 60, reps: 10 });
+      expect(first([[60, 12, 'easy']], { at: 0, kg: 62.5 })).toEqual({ kg: 62.5, reps: 8 }); // más peso: desde el mínimo
+    });
+    it('antes de la primera serie, o si hay una vez anterior que enseñar, nada nuevo', () => {
+      expect(first([])).toBeUndefined();
+      expect(first([[60, 9, 'hard']], null, { prevReps: '8' })).toBeUndefined();
+    });
+  });
   it('con los avisos apagados, lo del día sin tocar', () => {
     expect(liveGoal({ exDef: PRESS, base: { kg: 60, reps: 9 }, sets: sets([[60, 5, 'fail'], EMPTY]), si: 1, live: false })).toEqual({ kg: 60, reps: 9 });
   });
