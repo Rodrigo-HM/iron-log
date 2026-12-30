@@ -298,24 +298,28 @@ export function failRest({ exDef, sets, si }) {
  *   tip: aviso vigente (exercise.liveTip); sets: las de hoy.
  * Última serie hecha con ese peso: Fallo → como mucho 1 menos; Justo → como mucho
  * las mismas; Regular → como mucho 1 más; Fácil → al menos 1 más, sin pasar del tope.
+ * La primera vez con un ejercicio no hay `base` ni `prevReps`: se parte de la última
+ * serie de hoy (Rodrigo, 30/12/2026: salían los kilos y las reps en blanco).
  */
 export function liveGoal({ exDef, base, prevReps = '', tip, sets, si, live = true }) {
   if (!live || exDef?.scheme === 'topback') return base ?? undefined;
   const on = !!tip && si > tip.at;
-  if (!base && !(on && (tip.kg != null || tip.reps != null))) return undefined;
+  const [lo, hi] = exDef?.reps ?? [8, 10];
   // Bajada sin saber el salto de la máquina: peso en blanco, lo pone él.
-  if (on && tip.drop && tip.kg == null) return { kg: null, reps: tip.reps ?? num(base?.reps ?? prevReps) ?? '', down: true };
+  if (on && tip.drop && tip.kg == null) return { kg: null, reps: tip.reps ?? num(base?.reps ?? prevReps) ?? lo, down: true };
   let k = si - 1;
   while (k >= 0 && (num(sets?.[k]?.kg) === null || num(sets?.[k]?.reps) === null)) k--;
   const w = k >= 0 ? num(sets[k].kg) : null;
   const r = k >= 0 ? num(sets[k].reps) : null;
+  const first = !base && num(prevReps) === null && r !== null;
+  if (!base && !first && !(on && (tip.kg != null || tip.reps != null))) return undefined;
   const kg = (on ? tip.kg : null) ?? (base ? base.kg : w);
   let reps = num(base?.reps ?? prevReps);
   // Mismo peso que el objetivo: nunca más de lo que pedía. Con otro peso, las del aviso.
   if (on && tip.reps != null) reps = !base || reps === null || num(base.kg) !== num(kg) ? tip.reps : Math.min(reps, tip.reps);
+  if (reps === null && first) reps = num(kg) === w ? Math.min(r, hi) : lo;
   if (reps === null) return { kg, reps: '' };
   if (r !== null && w !== null && num(kg) === w) {
-    const [lo, hi] = exDef?.reps ?? [8, 10];
     const e = effortOf(sets[k]);
     if (e === 'fail') reps = Math.min(reps, Math.max(1, r - 1));
     else if (e === 'hard') reps = Math.min(reps, r);

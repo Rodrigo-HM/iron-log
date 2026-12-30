@@ -35,7 +35,7 @@ function TapInput({ value, fallback, onChange, step, move, min, inputMode, edita
   });
 
   const hasValue = value !== '';
-  const displayText = hasValue ? value : (fallback ?? '—');
+  const displayText = hasValue ? value : (fallback || '—'); // vacío, el recuadro encogería
   const filled = hasValue;
   const isPlaceholder = !hasValue;
 
@@ -56,7 +56,7 @@ function TapInput({ value, fallback, onChange, step, move, min, inputMode, edita
         className={`set-input ${filled ? 'filled' : ''} ${lit ? 'lit' : ''}`}
         inputMode={inputMode}
         value={value}
-        placeholder={fallback ?? '—'}
+        placeholder={fallback || '—'}
         autoFocus
         onChange={e => onChange(e.target.value)}
         onBlur={closeKeyboard}
