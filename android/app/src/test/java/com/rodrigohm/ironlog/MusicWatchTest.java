@@ -78,4 +78,86 @@ public class MusicWatchTest {
         MusicWatch.check(c);
         assertNull(running());
     }
+
+    // ─── Entrenos enteros sin canción en el reloj (Rodrigo, 31/12/2026) ───
+
+    private final Context c = RuntimeEnvironment.getApplication();
+
+    private MediaController app(String title, int state) {
+        MediaController mc = new MediaSession(c, "t" + title).getController();
+        org.robolectric.shadows.ShadowMediaController sh = org.robolectric.shadow.api.Shadow.extract(mc);
+        sh.setPlaybackState(new PlaybackState.Builder().setState(state, 0, 1).build());
+        if (title != null) sh.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title).build());
+        ((org.robolectric.shadows.ShadowMediaSessionManager) org.robolectric.shadow.api.Shadow.extract(c.getSystemService(MediaSessionManager.class))).addController(mc);
+        return mc;
+    }
+
+    private void entreno() {
+        Settings.Secure.putString(c.getContentResolver(), "enabled_notification_listeners", c.getPackageName() + "/com.rodrigohm.ironlog.MusicListenerService");
+        WearBridgePlugin.setSessionOn(c, true);
+        assertNotNull(running());
+    }
+
+    @org.junit.After
+    public void acaba() {
+        WearBridgePlugin.setSessionOn(c, false);
+        running();
+    }
+
+    /** Otra app dice que suena, pero sin canción: no tapa a la que sí la tiene. */
+    @Test
+    public void otraAppSinCancionNoTapaLaMusica() {
+        app(null, PlaybackState.STATE_BUFFERING);
+        app("Uno", PlaybackState.STATE_PLAYING);
+        entreno();
+        assertTrue(sent(), sent().startsWith("Uno"));
+        assertEquals("Uno", MusicWatch.playing(c));
+    }
+
+    /** Se quita del reloj y el entreno sigue: se vuelve a mandar, aunque sea la misma canción. */
+    @Test
+    public void siSeBorraDelRelojSeVuelveAMandar() {
+        app("Uno", PlaybackState.STATE_PLAYING);
+        entreno();
+        long before = MusicWatch.sends;
+        // La app limpia al abrirse y sigue el entreno, antes de que le toque el turno a la música.
+        WearBridgePlugin.endSession(c);
+        WearBridgePlugin.setSessionOn(c, true);
+        assertNotNull(running());
+        assertEquals(before + 1, MusicWatch.sends);
+    }
+
+    /** Si el envío falla, se repite en la siguiente serie. */
+    @Test
+    public void siFallaElEnvioSeRepite() {
+        app("Uno", PlaybackState.STATE_PLAYING);
+        entreno();
+        long before = MusicWatch.sends;
+        running().failed(sent());
+        MusicWatch.check(c);
+        assertNotNull(running());
+        assertEquals(before + 1, MusicWatch.sends);
+    }
+
+    /** La carátula llega como enlace: primero va el título y después, con la imagen. */
+    @Test
+    public void caratulaPorEnlace() throws Exception {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(400, 400, android.graphics.Bitmap.Config.ARGB_8888);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+        android.net.Uri uri = android.net.Uri.parse("content://musica/caratula");
+        ((org.robolectric.shadows.ShadowContentResolver) org.robolectric.shadow.api.Shadow.extract(c.getContentResolver())).registerInputStream(uri, new java.io.ByteArrayInputStream(png.toByteArray()));
+
+        MediaController mc = app("Uno", PlaybackState.STATE_PLAYING);
+        ((org.robolectric.shadows.ShadowMediaController) org.robolectric.shadow.api.Shadow.extract(mc)).setMetadata(new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, "Uno").putString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, uri.toString()).build());
+        long before = MusicWatch.sends;
+        entreno();
+        String sinImagen = sent();
+        java.util.concurrent.ExecutorService io = ReflectionHelpers.getStaticField(MusicWatch.class, "io");
+        io.submit(() -> {}).get();
+        assertNotNull(running());
+        assertEquals(before + 2, MusicWatch.sends);
+        assertNotEquals(sinImagen, sent());
+    }
 }

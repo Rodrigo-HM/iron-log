@@ -42,6 +42,7 @@ final class MusicWatch {
     private static final int ART_PX = 300;
     private static final long SETTLE_MS = 120; // el título y la carátula llegan por separado
 
+    static long sends = 0; // canciones mandadas (pruebas)
     private static MusicWatch instance; // null = no se está mirando
 
     private final Context ctx;
@@ -49,6 +50,7 @@ final class MusicWatch {
     private final MediaSessionManager sessions;
     private MediaController current;
     private String lastSent = null; // lo que tiene el reloj ("" = nada)
+    private boolean again = false;  // el último envío falló o se ha borrado: se repite aunque no cambie
 
     private MusicWatch(Context ctx) {
         this.ctx = ctx;
@@ -95,6 +97,8 @@ final class MusicWatch {
             } else if (!want && instance != null) {
                 instance.stop();
                 instance = null;
+            } else if (want) {
+                instance.pick(); // en cada serie se vuelve a mirar, por si se perdió algo
             }
         });
     }
@@ -121,9 +125,7 @@ final class MusicWatch {
         if (!allowed(context)) return null;
         try {
             for (MediaController c : context.getSystemService(MediaSessionManager.class).getActiveSessions(me(context))) {
-                if (!sounding(c)) continue;
-                MediaMetadata m = c.getMetadata();
-                return m != null ? title(m) : "";
+                if (hasSong(c)) return title(c.getMetadata());
             }
         } catch (Exception ignored) {}
         return "";
@@ -175,6 +177,12 @@ final class MusicWatch {
         }
     }
 
+    /** Suena y dice qué canción es. Un vídeo a medio cargar en otra app dice que suena, pero sin título. */
+    private static boolean hasSong(MediaController c) {
+        MediaMetadata m = sounding(c) ? c.getMetadata() : null;
+        return m != null && !title(m).isEmpty();
+    }
+
     /** Se queda con la app que suena; si no suena ninguna, con la que había (en pausa). */
     private void pick() {
         List<MediaController> all;
@@ -183,9 +191,9 @@ final class MusicWatch {
         } catch (Exception e) {
             return;
         }
-        if (!sounding(current)) {
+        if (!hasSong(current)) {
             MediaController found = null;
-            for (MediaController c : all) if (sounding(c)) { found = c; break; }
+            for (MediaController c : all) if (hasSong(c)) { found = c; break; }
             if (found != null) {
                 follow(found);
             } else if (current != null) {
@@ -213,19 +221,21 @@ final class MusicWatch {
     // ─── Al reloj ───────────────────────────────────────────────────────
 
     private void publishNow() {
-        if (!WearBridgePlugin.sessionOn(ctx)) return; // sin entreno no se manda nada
-        MediaMetadata m = sounding(current) ? current.getMetadata() : null;
+        if (instance != this || !WearBridgePlugin.sessionOn(ctx)) return; // sin entreno no se manda nada
+        MediaMetadata m = hasSong(current) ? current.getMetadata() : null;
         if (m == null) {
-            if (!"".equals(lastSent)) clear(ctx);
+            if (!"".equals(lastSent)) delete(ctx);
             lastSent = "";
             return;
         }
         String title = title(m);
         String artist = first(m, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
         Bitmap art = scaled(art(m), ART_PX);
+        if (art == null) art = cover(m);
         String key = title + "\n" + artist + "\n" + print(art);
-        if (key.equals(lastSent)) return;
+        if (key.equals(lastSent) && !again) return;
         lastSent = key;
+        again = false;
 
         JSONObject j = new JSONObject();
         try {
@@ -241,16 +251,96 @@ final class MusicWatch {
                 req.putAsset("art", Asset.createFromBytes(jpeg(art, 72)));
             }
             req.setUrgent();
-            Wearable.getDataClient(ctx).putDataItem(req);
+            sends++;
+            boolean withArt = art != null;
+            Wearable.getDataClient(ctx).putDataItem(req)
+                .addOnSuccessListener(x -> note(title, withArt, true))
+                .addOnFailureListener(e -> { note(title, withArt, false); failed(key); });
         } catch (Exception ignored) {
             // Sin Google Play Services: no hay reloj.
         }
     }
 
+    /** No se ha podido mandar: se repite en la siguiente serie. */
+    void failed(String key) {
+        if (key.equals(lastSent)) again = true;
+    }
+
+    /** Se quita del reloj. Si el entreno sigue, la canción se vuelve a mandar aunque sea la misma. */
     static void clear(Context ctx) {
+        delete(ctx);
+        new Handler(Looper.getMainLooper()).post(() -> { if (instance != null) instance.again = true; });
+    }
+
+    private static void delete(Context ctx) {
         try {
             Wearable.getDataClient(ctx).deleteDataItems(new Uri.Builder().scheme("wear").path(MUSIC).build());
         } catch (Exception ignored) {}
+    }
+
+    // ─── Lo último que se mandó (Ajustes) ───────────────────────────────
+
+    private static android.content.SharedPreferences notes(Context ctx) { return ctx.getSharedPreferences("music_watch", Context.MODE_PRIVATE); }
+
+    private void note(String title, boolean art, boolean ok) {
+        try {
+            notes(ctx).edit().putString("last", new JSONObject()
+                .put("title", title).put("art", art).put("ok", ok).put("at", System.currentTimeMillis()).toString()).apply();
+        } catch (JSONException ignored) {}
+    }
+
+    /** Última canción mandada al reloj: { title, art, ok, at }, o null. */
+    static String last(Context ctx) { return notes(ctx).getString("last", null); }
+
+    // ─── Carátula por enlace ────────────────────────────────────────────
+
+    private static final java.util.concurrent.ExecutorService io = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final int MAX_COVER = 4_000_000; // bytes
+    private String coverOf = ""; // enlace pedido
+    private Bitmap cover = null;
+
+    /** Algunas apps mandan un enlace en vez de la imagen: se baja aparte y al llegar se vuelve a mandar. */
+    private Bitmap cover(MediaMetadata m) {
+        String uri = first(m, MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI);
+        if (!uri.equals(coverOf)) {
+            coverOf = uri;
+            cover = null;
+            if (!uri.isEmpty()) io.execute(() -> {
+                Bitmap b = scaled(load(ctx, uri), ART_PX);
+                if (b != null) main.post(() -> { if (uri.equals(coverOf)) { cover = b; settle(); } });
+            });
+        }
+        return cover;
+    }
+
+    private static Bitmap load(Context ctx, String uri) {
+        try (java.io.InputStream in = open(ctx, Uri.parse(uri))) {
+            if (in == null) return null;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] part = new byte[16_384];
+            for (int n; (n = in.read(part)) > 0; ) {
+                out.write(part, 0, n);
+                if (out.size() > MAX_COVER) return null;
+            }
+            byte[] all = out.toByteArray();
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeByteArray(all, 0, all.length, o);
+            o.inSampleSize = Math.max(1, Math.min(o.outWidth, o.outHeight) / ART_PX);
+            o.inJustDecodeBounds = false;
+            return android.graphics.BitmapFactory.decodeByteArray(all, 0, all.length, o);
+        } catch (Exception | OutOfMemoryError e) {
+            return null; // sin carátula
+        }
+    }
+
+    private static java.io.InputStream open(Context ctx, Uri u) throws java.io.IOException {
+        if ("content".equals(u.getScheme())) return ctx.getContentResolver().openInputStream(u);
+        if (!"https".equals(u.getScheme())) return null;
+        java.net.URLConnection c = new java.net.URL(u.toString()).openConnection();
+        c.setConnectTimeout(8_000);
+        c.setReadTimeout(8_000);
+        return c.getInputStream();
     }
 
     private static String first(MediaMetadata m, String... keys) {

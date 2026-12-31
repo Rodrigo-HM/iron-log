@@ -46,6 +46,14 @@ export function SpotifyLogout({ showToast }) {
   return <Row plain danger label="Desconectar Spotify" onClick={() => { logout(); spotifyChanged(); showToast('Spotify desconectado'); }} />;
 }
 
+function musicHint({ playing, last }) {
+  const now = playing && `Suena ahora: ${playing}`;
+  if (!last) return now || 'Desliza a la izquierda en el reloj para pasar canción';
+  const time = new Date(last.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const sent = `${last.ok ? 'Mandada' : 'No se pudo mandar'} al reloj: ${last.title}, a las ${time}${last.ok && !last.art ? ', sin carátula' : ''}`;
+  return now ? `${now}. ${sent}` : sent;
+}
+
 /** El permiso se da en un ajuste de Android; al volver se mira otra vez. */
 export function WatchMusic() {
   const [music, setMusic] = useState(null);
@@ -59,7 +67,7 @@ export function WatchMusic() {
   return (
     <SwitchRow label="Música en el reloj" on={music.allowed} onClick={openWatchMusicAccess}
       hint={music.allowed
-        ? (music.playing ? `Suena ahora: ${music.playing}` : 'Desliza a la izquierda en el reloj para pasar canción')
+        ? musicHint(music)
         : 'Android pide «Acceso a notificaciones»; solo se usa para saber qué suena. Si no te deja: Ajustes → Aplicaciones → Iron Log → ⋮ → Permitir ajustes restringidos'} />
   );
 }

@@ -235,6 +235,7 @@ public class WearBridgePlugin extends Plugin {
         String playing = MusicWatch.playing(getContext());
         res.put("allowed", playing != null);
         res.put("playing", playing);
+        res.put("last", MusicWatch.last(getContext()));
         MusicWatch.check(getContext());
         call.resolve(res);
     }
