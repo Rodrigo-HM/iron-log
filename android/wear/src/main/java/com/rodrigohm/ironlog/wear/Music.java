@@ -27,7 +27,7 @@ final class Music {
     interface Listener { void onMusic(); }
 
     private static final Handler main = new Handler(Looper.getMainLooper());
-    private static final ExecutorService io = Executors.newSingleThreadExecutor();
+    static final ExecutorService io = Executors.newSingleThreadExecutor();
 
     // Solo se tocan en el hilo principal.
     private static Listener listener;
@@ -55,34 +55,55 @@ final class Music {
         });
     }
 
+    /** Lee lo que mandó el móvil. false: no se ha podido del todo. */
+    interface Source { boolean read(Context ctx); }
+    static Source source = Music::read;
+
+    static final int RETRIES = 4;
+    private static final long RETRY_MS = 2_000;
+    private static Runnable retry = () -> {};
+
     /** Vuelve a leer lo último que mandó el móvil (o que ya no hay nada). */
-    static void refresh(Context c) {
-        Context ctx = c.getApplicationContext();
+    static void refresh(Context c) { refresh(c.getApplicationContext(), RETRIES); }
+
+    private static void refresh(Context ctx, int left) {
         io.execute(() -> {
-            DataItemBuffer buf = null;
-            try {
-                buf = Tasks.await(Wearable.getDataClient(ctx).getDataItems(
-                    new Uri.Builder().scheme("wear").path(PhoneLink.MUSIC).build()), 10, TimeUnit.SECONDS);
-                JSONObject best = null;
-                DataItemAsset asset = null;
-                for (DataItem item : buf) {
-                    if (item.getUri() == null || !PhoneLink.MUSIC.equals(item.getUri().getPath())) continue;
-                    JSONObject j = PhoneLink.json(item);
-                    if (j == null || (best != null && best.optLong("ts") >= j.optLong("ts"))) continue;
-                    best = j;
-                    asset = item.getAssets().get("art");
-                }
-                // La miniatura va con el título: se ve ya, mientras llega la carátula.
-                Bitmap mini = mini(best);
-                set(best, mini);
-                Bitmap cover = load(ctx, asset);
-                if (cover != null) set(best, cover);
-            } catch (Exception ignored) {
-                // Móvil lejos o sin Google Play Services: se queda como estaba.
-            } finally {
-                if (buf != null) buf.release();
-            }
+            boolean ok = source.read(ctx);
+            main.post(() -> {
+                main.removeCallbacks(retry);
+                if (ok || left == 0) return;
+                // Recién desbloqueado puede no contestar aún: se repite, solo si se está viendo.
+                retry = () -> { if (MainActivity.visible) refresh(ctx, left - 1); };
+                main.postDelayed(retry, RETRY_MS);
+            });
         });
+    }
+
+    private static boolean read(Context ctx) {
+        DataItemBuffer buf = null;
+        try {
+            buf = Tasks.await(Wearable.getDataClient(ctx).getDataItems(
+                new Uri.Builder().scheme("wear").path(PhoneLink.MUSIC).build()), 10, TimeUnit.SECONDS);
+            JSONObject best = null;
+            DataItemAsset asset = null;
+            for (DataItem item : buf) {
+                if (item.getUri() == null || !PhoneLink.MUSIC.equals(item.getUri().getPath())) continue;
+                JSONObject j = PhoneLink.json(item);
+                if (j == null || (best != null && best.optLong("ts") >= j.optLong("ts"))) continue;
+                best = j;
+                asset = item.getAssets().get("art");
+            }
+            // La miniatura va con el título: se ve ya, mientras llega la carátula.
+            Bitmap mini = mini(best);
+            set(best, mini);
+            Bitmap cover = load(ctx, asset);
+            if (cover != null) set(best, cover);
+            return cover != null || asset == null;
+        } catch (Exception e) {
+            return false; // Móvil lejos o sin Google Play Services: se queda como estaba.
+        } finally {
+            if (buf != null) buf.release();
+        }
     }
 
     static Bitmap mini(JSONObject info) {
