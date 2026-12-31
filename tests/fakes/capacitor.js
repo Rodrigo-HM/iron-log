@@ -11,6 +11,7 @@ const fresh = () => ({
   menu: null,
   cleared: 0,       // veces que se le ha dicho "sin entreno"
   watchNear: true,  // hay un reloj conectado
+  music: { allowed: true, playing: '' }, // qué suena y lo último mandado al reloj
   inSession: 0,     // veces que se ha dejado puesta la notificación del entreno
   notificationColor: null,
   files: [],        // lo guardado en Descargas
@@ -39,7 +40,7 @@ const plugins = {
   },
   WearBridge: {
     status: async () => ({ nodes: phone.watchNear ? 1 : 0 }),
-    musicStatus: async () => ({ allowed: true, playing: '' }),
+    musicStatus: async () => phone.music,
     openMusicAccess: async () => {},
     sync: async ({ json }) => { phone.snapshot = JSON.parse(json); },
     clear: async () => { phone.cleared++; phone.snapshot = null; },

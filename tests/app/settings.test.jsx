@@ -171,3 +171,31 @@ describe('borrar los entrenos', () => {
     expect(count()).toBe('2');
   });
 });
+
+describe('música en el reloj', () => {
+  const sentAt = (over) => JSON.stringify({ title: 'Uno', art: true, ok: true, at: new Date(2026, 5, 10, 18, 5).getTime(), ...over });
+  const row = () => screen.findByRole('switch', { name: /^Música en el reloj/ });
+  const hint = () => screen.getByRole('switch', { name: /^Música en el reloj/ }).parentElement.textContent;
+  const at = async (music) => { Object.assign(phone.music, music); await open(); await row(); };
+
+  it('dice qué suena y qué se mandó al reloj', async () => {
+    await at({ playing: 'Dos', last: sentAt() });
+    expect(hint()).toMatch('Suena ahora: Dos. Mandada al reloj: Uno, a las 18:05');
+    expect(hint()).not.toMatch('carátula');
+  });
+
+  it('avisa si fue sin carátula', async () => {
+    await at({ last: sentAt({ art: false }) });
+    expect(hint()).toMatch('Mandada al reloj: Uno, a las 18:05, sin carátula');
+  });
+
+  it('avisa si no se pudo mandar', async () => {
+    await at({ last: sentAt({ ok: false }) });
+    expect(hint()).toMatch('No se pudo mandar al reloj: Uno, a las 18:05');
+  });
+
+  it('sin nada mandado, explica cómo se pasa de canción', async () => {
+    await at({});
+    expect(hint()).toMatch('Desliza a la izquierda en el reloj');
+  });
+});
