@@ -21,7 +21,7 @@ import { ExerciseTarget, GoalBox, LiveTip, WarmupBox } from './Notices';
 
 const firstLeft = (sets) => { const i = sets.findIndex(s => !isDone(s)); return i === -1 ? sets.length : i; };
 
-export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, timerRecord, onTimerEndAtChange, onSetDone, onSetFixed, onSetUndone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet, onChangeExercise, onResume }) {
+export function ExerciseCard({ exercise, exDef, history, lastSession, lastDay, dayIndex, phase, trainingDates, started, expanded, isActive, isDeloadSession, bodyWeight, targetsEnabled, liveEnabled, warmup, supersetWith, forceActive, onToggle, onUpdateNote, setup, onUpdateSetup, onWarmupDone, timerSeconds, timerKey, timerEndAt, timerExtra, timerRecord, onTimerEndAtChange, onSetDone, onSetFixed, onSetUndone, onTimerDone, onUpdateSet, onAddSet, onRemoveSet, onChangeExercise, onResume }) {
   const [activeSet, setActiveSet] = useState(() => firstLeft(exercise.sets)); // la que toca
   const [fixing, setFixing] = useState(null); // la ya hecha que se está corrigiendo: { si, was }
 
@@ -166,7 +166,7 @@ export function ExerciseCard({ exercise, exDef, history, lastSession, dayIndex, 
           </div>
           {showGuide && <ExerciseGuide name={exercise.name} guide={guide} onClose={() => setShowGuide(false)} />}
           <WarmupBox sets={warmups} done={!!exercise.warmupDone} onDone={onWarmupDone} />
-          <GoalBox target={target} lastSession={lastSession} adjusted={started ? adjustedSummary(exercise, target, goalAt) : ''} />
+          <GoalBox target={target} lastSession={lastSession} lastDay={lastDay} adjusted={started ? adjustedSummary(exercise, target, goalAt) : ''} />
           {setup && <SetupLine value={setup} onChange={onUpdateSetup} />}
           <PrevNote history={history} setup={setup} onKeep={onUpdateSetup} />
 

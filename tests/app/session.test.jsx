@@ -56,6 +56,30 @@ describe('aviso de atasco', () => {
   });
 });
 
+// Lo vio Rodrigo el 31/12/2026: «llegaste a 12 en todas» y debajo «12 · 12 · 11», que era del otro día.
+describe('un ejercicio en dos días de la rutina', () => {
+  const press = (ago, day, reps) => session(isoDaysAgo(ago), day, { 'Press inclinado': reps.map(r => [60, r, 'hard']) });
+
+  it('la última vez es la del mismo día que el objetivo, y lo dice', () => {
+    open({ sessions: [press(3, 2, [10, 10, 9]), press(14, 0, [10, 10, 10])] });
+    expect(goal(0).textContent).toContain('llegaste a 10 en todas con 60 kg');
+    expect(goal(0).textContent).toContain('Última vez en Empuje: 60 × 10 · 10 · 10');
+    expect(goal(0).textContent).not.toContain('10 · 10 · 9');
+  });
+
+  it('si la última fue ese mismo día, no hace falta nombrarlo', () => {
+    open({ sessions: [press(3, 0, [10, 10, 9]), press(7, 2, [10, 10, 10])] });
+    expect(goal(0).textContent).toContain('Última vez: 60 × 10 · 10 · 9');
+  });
+
+  it('sin objetivo, las series en gris también son las de ese día', () => {
+    setOn('targets', false);
+    open({ sessions: [press(3, 2, [8, 8, 8]), press(7, 0, [10, 10, 9])] });
+    expect([0, 1, 2].map(i => shown(0, i)[1])).toEqual(['10', '10', '9']);
+    setOn('targets', true);
+  });
+});
+
 describe('récord al momento', () => {
   const WEEKS = [1, 2, 3].map(n => session(isoDaysAgo(7 * n), 0, { 'Press inclinado': same(3, 60, 9, 'hard'), 'Curl polea': same(3, 20, 11, 'hard'), 'Remo con barra': same(3, 70, 9, 'hard') }));
   const strip = () => document.querySelector('.record')?.textContent;

@@ -13,7 +13,8 @@ export function ExerciseTarget({ exDef, deloadSets }) {
   return <div className="exercise-target">{label}</div>;
 }
 
-export function GoalBox({ target, lastSession, adjusted }) {
+/** `lastDay`: nombre del día, si después lo ha hecho también en otro. */
+export function GoalBox({ target, lastSession, lastDay, adjusted }) {
   if (!target) return null;
   const last = lastSummary(lastSession);
   return (
@@ -21,7 +22,7 @@ export function GoalBox({ target, lastSession, adjusted }) {
       <div className="exercise-goal-text">{target.text}</div>
       <div className="exercise-goal-reason">{target.reason}</div>
       {adjusted && <div className="exercise-goal-now">Ahora te quedan: {adjusted}</div>}
-      {last && <div className="exercise-goal-last">Última vez: {last}</div>}
+      {last && <div className="exercise-goal-last">Última vez{lastDay && ` en ${lastDay}`}: {last}</div>}
     </div>
   );
 }

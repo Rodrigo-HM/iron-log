@@ -4,6 +4,7 @@ import { saveActiveSession, loadActiveSession, clearActiveSession, addDiaryTodo 
 import { cancelRest, ensureTimerPermissions, getRest, keepNotification, keepScreenOn } from '../adapters/restTimer';
 import { marksOutside, syncWatch, clearWatch, takeWatchActions, onWatchAction } from '../adapters/watch';
 import { FREE_DAY, getExerciseHistory } from '../domain/workouts';
+import { sameDay } from '../domain/target';
 import { needsWarmup } from '../domain/warmup';
 import { setRecord } from '../domain/record';
 import { restWarnings } from '../domain/recovery';
@@ -569,7 +570,8 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
       {session.exercises.map((ex, i) => {
         const exDef = defOf(day.exercises, ex, i);
         const history = getExerciseHistory(sessions, ex.name);
-        const lastSession = history.length > 0 ? history[0] : null;
+        // La de ese mismo día: el ejercicio puede estar en dos, y de ahí sale el objetivo.
+        const lastSession = sameDay(history, dayIndex)[0] ?? null;
         return (
           <ExerciseCard
             key={`${resumed}-${i}`}
@@ -577,6 +579,7 @@ export function SessionView({ day, dayIndex, days, nextDayIndex, onPickDay, sess
             exDef={exDef}
             history={history}
             lastSession={lastSession}
+            lastDay={lastSession && history[0].date > lastSession.date ? day.name : null}
             dayIndex={dayIndex}
             phase={settings?.phase}
             trainingDates={trainingDates}
