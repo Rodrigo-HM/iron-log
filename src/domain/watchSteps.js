@@ -58,20 +58,20 @@ export function setLabel(sets, si) {
 }
 
 const str = (v) => (v === null || v === undefined ? '' : String(v));
-const prevReps = (history, si) => str(history?.[0]?.sets?.[si]?.reps);
 
 /**
  * Lo que enseña el reloj: las series que faltan en el orden en que tocan,
  * con el peso y las reps propuestos y el descanso de después.
  *   exercises: los de la sesión en curso; defAt(i): su definición en la rutina;
  *   historyAt(i): historial del ejercicio (más reciente primero);
+ *   lastAt(i): su última vez ese día de la rutina (sameDay, target.js);
  *   targetAt(i): objetivo del programa o null; startIdx: ejercicio actual;
  *   warmupAt(i): series de aproximación que faltan antes del ejercicio ([] si no toca);
  *   failRestAt(i, si): descanso extra si la serie acaba en Fallo (live.js) o null.
  *   aimAt(i, si): el esfuerzo que toca (effort.js), o null en descarga;
  *   pickAt(i, si, { kg, reps }): de esos, el que sale puesto.
  */
-export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, targetAt, tipAt, failRestAt, aimAt, pickAt, warmupAt, startIdx, ack }) {
+export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, lastAt, targetAt, tipAt, failRestAt, aimAt, pickAt, warmupAt, startIdx, ack }) {
   const sim = exercises.map(ex => ({ ...ex, sets: ex.sets.map(s => ({ ...s })) }));
   let done = 0, total = 0;
   for (const ex of exercises) for (const s of ex.sets) { total++; if (isDone(s)) done++; }
@@ -95,12 +95,12 @@ export function buildWatchSnapshot({ sid, title, exercises, defAt, historyAt, ta
     const set = ex.sets[si];
     const def = defAt(cur) ?? {};
     const history = historyAt(cur) ?? [];
-    const prev = history[0]?.sets?.[si];
+    const prev = lastAt(cur)?.sets?.[si];
     // Aviso en directo (src/domain/live.js): su peso manda en las series que quedan.
     const tip = tipAt?.(cur) ?? null;
     const tipOn = !!tip && si > tip.at;
     const baseGoal = targetAt(cur)?.sets?.[si];
-    const goal = liveGoal({ exDef: def, base: baseGoal, prevReps: prevReps(history, si), tip, sets: exercises[cur].sets, si, live: !!tipAt });
+    const goal = liveGoal({ exDef: def, base: baseGoal, prevReps: str(prev?.reps), tip, sets: exercises[cur].sets, si, live: !!tipAt });
 
     // Peso propuesto: el ya escrito, el objetivo, el de la serie anterior de
     // hoy con el mismo papel (top / back-off / normal) o el de la última vez.

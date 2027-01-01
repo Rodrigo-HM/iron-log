@@ -81,6 +81,9 @@ export const extraHistories = (ctx, session) => Object.fromEntries(
 
 const historyFor = (ctx, session, i) => ctx.histories[session.exercises[i]?.name] ?? [];
 
+/** Su última vez ese día de la rutina: la misma de la que sale el objetivo. */
+const lastFor = (ctx, session, i) => sameDay(historyFor(ctx, session, i), ctx.dayIndex)[0];
+
 /** Objetivo de hoy del ejercicio `i` según el programa (sin descarga) o null. */
 function programTarget(ctx, session, i) {
   if (!ctx.opts.targets) return null;
@@ -111,7 +114,7 @@ export function snapshotOf(ctx, session, { sid, startIdx, ack }) {
     } catch { return null; }
   } : null;
   const warmupAt = warmup && !session.isDeload
-    ? (i) => pendingWarmup(session.exercises.map((e, k) => ({ ...e, main: defFor(ctx, session, k).main })), i, defFor(ctx, session, i), historyFor(ctx, session, i), targetFor(ctx, session, i))
+    ? (i) => pendingWarmup(session.exercises.map((e, k) => ({ ...e, main: defFor(ctx, session, k).main })), i, defFor(ctx, session, i), historyFor(ctx, session, i), targetFor(ctx, session, i), lastFor(ctx, session, i))
     : null;
   const aimAt = (i, si) => aimEffort(defFor(ctx, session, i), si, session.exercises[i].sets.length);
   return buildWatchSnapshot({
@@ -120,11 +123,12 @@ export function snapshotOf(ctx, session, { sid, startIdx, ack }) {
     exercises: session.exercises,
     defAt: (i) => defFor(ctx, session, i),
     historyAt: (i) => historyFor(ctx, session, i),
+    lastAt: (i) => lastFor(ctx, session, i),
     targetAt: (i) => targetFor(ctx, session, i),
     tipAt,
     failRestAt,
     aimAt: session.isDeload ? null : aimAt,
-    pickAt: (i, si, now) => pickEffort(aimAt(i, si), now, sameDay(historyFor(ctx, session, i), ctx.dayIndex)[0]?.sets[si]),
+    pickAt: (i, si, now) => pickEffort(aimAt(i, si), now, lastFor(ctx, session, i)?.sets[si]),
     warmupAt,
     startIdx,
     ack,

@@ -32,6 +32,15 @@ describe('menú del reloj', () => {
   });
 });
 
+describe('un ejercicio en dos días de la rutina', () => {
+  it('sin objetivo, el reloj enseña la última vez de ese día', () => {
+    const press = (ago, day, reps) => session(isoDaysAgo(ago), day, { 'Press inclinado': reps.map(r => [60 + day, r, 'hard']) });
+    const c = dayContext({ day: ROUTINE.days[0], dayIndex: 0, sessions: [press(3, 2, [8, 8, 8]), press(7, 0, [10, 10, 9])], opts: { ...opts, targets: false } });
+    const [step] = snapshotOf(c, buildEmptySession(ROUTINE.days[0], 0), { sid: 'x', startIdx: 0, ack: 0 }).steps;
+    expect(step).toMatchObject({ kg: '60', reps: '10' });
+  });
+});
+
 describe('entreno hecho en el reloj', () => {
   it('terminado: se guarda con sus series y su duración, sin marcas internas', () => {
     const { finished, active } = run(start(0), set(0, T + 1, 0, 60, 10, 'hard'), end(0, T + 1800000));

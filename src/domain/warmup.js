@@ -60,9 +60,9 @@ export function warmupText(sets) {
  * Las que faltan en el ejercicio `i` ahora mismo (vacío si no toca o ya están).
  * La misma cuenta para el móvil y el reloj. `target`: objetivo de hoy o null.
  */
-export function pendingWarmup(exercises, i, exDef, history, target) {
+export function pendingWarmup(exercises, i, exDef, history, target, last = history?.[0]) {
   if (exercises[i]?.warmupDone || !needsWarmup(exercises, i)) return [];
-  const kg = target?.sets?.[0]?.kg ?? workingSets(history?.[0]?.sets).w;
+  const kg = target?.sets?.[0]?.kg ?? workingSets(last?.sets).w;
   return warmupSets(exDef, history, kg);
 }
 
